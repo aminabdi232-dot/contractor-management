@@ -18,11 +18,11 @@ type Member = { name: string; title: string; voting: boolean; present: boolean }
 type Doc = { id: string; title: string; content: string; updated_at?: string };
 
 const DEFAULT_COMMISSION: Member[] = [
-  {name:"مدیرعامل",title:"رئیس کمیسیون",voting:true,present:false},
-  {name:"معاون فنی و اجرایی",title:"عضو کمیسیون",voting:true,present:false},
-  {name:"مدیر مالی",title:"عضو کمیسیون",voting:true,present:false},
-  {name:"مسئول حقوقی و امور قراردادها",title:"عضو کمیسیون",voting:true,present:false},
-  {name:"عضو هیئت‌مدیره منتخب هیئت‌مدیره",title:"عضو کمیسیون",voting:true,present:false}
+  {name:"",title:"مدیرعامل / رئیس کمیسیون",voting:true,present:false},
+  {name:"",title:"معاون فنی و اجرایی",voting:true,present:false},
+  {name:"",title:"مدیر مالی",voting:true,present:false},
+  {name:"",title:"مسئول حقوقی و امور قراردادها",voting:true,present:false},
+  {name:"",title:"عضو هیئت‌مدیره منتخب هیئت‌مدیره",voting:true,present:false}
 ];
 const DEFAULT_TECHNICAL = [
   "نماینده واحد فنی و اجرایی",
@@ -62,10 +62,10 @@ function makeDocs(data:any):Doc[] {
   const scope=b.scope_summary||"شرح کار و محدوده خدمات مطابق نقشه‌ها، مشخصات فنی و فهرست مقادیر پیوست اسناد مناقصه است.";
   const className=committee.transaction_class_label||"نیازمند تعیین طبقه معامله";
   const authority=committee.authority||"مرجع تصویب باید بر اساس آخرین نصاب و اختیارات معتبر شرکت تعیین شود.";
-  const memberText=members.map((m,i)=>(i+1).toLocaleString("fa-IR")+". "+m.name+"، "+m.title+(m.voting?"، دارای حق رأی":"، بدون حق رأی")+(m.present?"، حاضر":"، غایب")).join("\n");
-  const presentText=present.map(m=>m.name+" ("+m.title+")").join("، ")||"اعضای حاضر در جلسه ثبت نشده‌اند.";
+  const memberText=members.map((m,i)=>(i+1).toLocaleString("fa-IR")+". "+(m.name?m.name+"، ":"")+m.title+(m.voting?"، دارای حق رأی":"، بدون حق رأی")+(m.present?"، حاضر":"، غایب")).join("\n");
+  const presentText=present.map(m=>(m.name?m.name+"، ":"")+m.title).join("؛ ")||"اعضای حاضر در جلسه ثبت نشده‌اند.";
   const secretary=committee.secretary||"................";
-  const invitations=committee.all_members_invited===false?"دعوت از همه اعضا انجام نشده است":"دعوت از همه اعضای کمیسیون انجام شده است";
+  const invitations=committee.all_members_invited===true?"دعوت از همه اعضای کمیسیون انجام شده است":committee.all_members_invited===false?"دعوت از همه اعضا انجام نشده است":"وضعیت دعوت همه اعضا ثبت نشده است";
   const voteCounts="موافق: "+(committee.yes_votes||"....")+"، مخالف: "+(committee.no_votes||"....")+"، ممتنع: "+(committee.abstain_votes||"....");
   const agenda=committee.agenda||"بررسی گزارش ارزیابی پیشنهادها و اتخاذ تصمیم در خصوص نتیجه مناقصه";
   const meetingDate=committee.meeting_date?formatJalaliDate(committee.meeting_date):"................";
@@ -112,7 +112,7 @@ export function TenderDocumentsPanel({companyId,companyName,tender,base,canUpdat
   const [committee,setCommittee]=useState<any>(()=>{
     const saved=stored.committee_record||{};
     return {
-      meeting_no:"",meeting_date:"",location:"",secretary:"بالاترین مقام واحد فنی و اجرایی",all_members_invited:true,
+      meeting_no:"",meeting_date:"",location:"",secretary:"بالاترین مقام واحد فنی و اجرایی",all_members_invited:null,
       approval_reference:"",method_justification:"",offer_count:"",opening_date:"",evaluation_method:"دو مرحله‌ای، در صورت نیاز به ارزیابی فنی مستقل",
       yes_votes:"",no_votes:"",abstain_votes:"",
       agenda:"بررسی گزارش ارزیابی پیشنهادها و اتخاذ تصمیم در خصوص نتیجه مناقصه",
@@ -142,7 +142,7 @@ export function TenderDocumentsPanel({companyId,companyName,tender,base,canUpdat
   const authority=base.tender_type==="negotiated"?"هیئت‌مدیره؛ تصویب اختصاصی ترک تشریفات و غیرقابل تفویض":base.tender_type==="limited"?"مرجع تصویب بر اساس نصاب معامله؛ تأیید کمیسیون برای توجیه محدودیت دعوت نیز لازم است":category==="small"?"گردش تأییدهای مقرر برای معاملات کوچک":category==="medium"?"مدیرعامل، پس از تکمیل تأییدهای مقرر":category==="major"?"کمیسیون معاملات":category==="large"?"هیئت‌مدیره، پس از گزارش و پیشنهاد کمیسیون معاملات":"پس از تعیین نصاب و طبقه معامله مشخص می‌شود";
   const votingMembers=(committee.members||[]).filter((m:Member)=>m.voting);
   const presentVoting=votingMembers.filter((m:Member)=>m.present).length;
-  const quorumMet=votingMembers.length>0&&presentVoting>votingMembers.length/2&&committee.all_members_invited!==false;
+  const quorumMet=votingMembers.length>0&&presentVoting>votingMembers.length/2&&committee.all_members_invited===true;
 
   useEffect(()=>{
     let alive=true;
@@ -211,7 +211,7 @@ export function TenderDocumentsPanel({companyId,companyName,tender,base,canUpdat
         <label>تاریخ جلسه<PersianDatePicker value={committee.meeting_date||""} onChange={v=>updateCommittee("meeting_date",v)}/></label>
         <label>محل تشکیل جلسه<input value={committee.location||""} onChange={e=>updateCommittee("location",e.target.value)}/></label>
       </div>
-      <div className="td-grid"><label>دبیر جلسه<input value={committee.secretary||""} onChange={e=>updateCommittee("secretary",e.target.value)}/></label><label>وضعیت دعوت اعضا<select value={committee.all_members_invited===false?"no":"yes"} onChange={e=>updateCommittee("all_members_invited",e.target.value==="yes")}><option value="yes">همه اعضا دعوت شده‌اند</option><option value="no">همه اعضا دعوت نشده‌اند</option></select></label></div>
+      <div className="td-grid"><label>دبیر جلسه<input value={committee.secretary||""} onChange={e=>updateCommittee("secretary",e.target.value)}/></label><label>وضعیت دعوت اعضا<select value={committee.all_members_invited===true?"yes":committee.all_members_invited===false?"no":"unknown"} onChange={e=>updateCommittee("all_members_invited",e.target.value==="unknown"?null:e.target.value==="yes")}><option value="unknown">ثبت نشده</option><option value="yes">همه اعضا دعوت شده‌اند</option><option value="no">همه اعضا دعوت نشده‌اند</option></select></label></div>
       <label className="td-wide">دستور جلسه<textarea rows={2} value={committee.agenda||""} onChange={e=>updateCommittee("agenda",e.target.value)}/></label>
       <label className="td-wide">مذاکرات و توضیحات جلسه<textarea rows={3} value={committee.discussion||""} onChange={e=>updateCommittee("discussion",e.target.value)}/></label>
       <div className="td-grid">
