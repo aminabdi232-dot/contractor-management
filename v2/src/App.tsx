@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import {
   Activity, Archive, ArrowRight, BadgeCheck, BookOpen, Building2, Calculator, CalendarClock,
   CheckCircle2, ChevronDown, ClipboardList, FileCheck2, FileText, FolderKanban, Gauge,
@@ -251,7 +251,7 @@ export default function App() {
     return ()=>{alive=false;};
   },[company,moduleId]);
 
-  function notify(message:string){setToast(message);window.setTimeout(()=>setToast(""),3200);}
+  const notify=useCallback((message:string)=>{setToast(message);window.setTimeout(()=>setToast(""),3200);},[]);
   async function signup(e:FormEvent<HTMLFormElement>){
     e.preventDefault();setAuthBusy(true);setAuthError("");
     const data=new FormData(e.currentTarget);const email=String(data.get("identifier")||"").trim().toLowerCase();const password=String(data.get("password")||"");
@@ -307,11 +307,13 @@ export default function App() {
       if(activeModule.id==="documents"&&selectedFile){
         if(selectedFile.size>50*1024*1024)throw new Error("حجم فایل نباید بیشتر از ۵۰ مگابایت باشد.");
         const safeName=selectedFile.name.replace(/[^a-zA-Z0-9._-]/g,"_");
-        const storagePath=company.id+"/"+(payload.project_id||"general")+"/"+recordId+"/"+Date.now()+"-"+safeName;
+        const documentProjectId=payload.project_id||editing?.project_id||null;
+        const storagePath=company.id+"/"+(documentProjectId||"general")+"/"+recordId+"/"+Date.now()+"-"+safeName;
         const {error:uploadError}=await supabase.storage.from("project-documents").upload(storagePath,selectedFile,{contentType:selectedFile.type||"application/octet-stream",upsert:false});
         if(uploadError)throw uploadError;
-        const {error:pathError}=await supabase.from("project_documents").update({storage_path:storagePath}).eq("id",recordId).eq("company_id",company.id);
+        const {error:pathError}=await supabase.rpc("attach_project_document_file",{document_id:recordId,storage_path:storagePath});
         if(pathError)throw pathError;
+        if(editing?.storage_path&&editing.storage_path!==storagePath){await supabase.storage.from("project-documents").remove([editing.storage_path]);}
       }
       let request=supabase.from(activeModule.table).select("*").eq("company_id",company.id);
       if(activeModule.filter)request=request.eq(activeModule.filter.field,activeModule.filter.value);
