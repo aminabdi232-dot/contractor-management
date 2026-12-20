@@ -159,3 +159,12 @@ td{color:#243b56}
   .top-actions{gap:7px}
   .welcome-line h1,.section-heading h1{color:#f4f9ff}
 }
+
+
+.inline-entity-create{grid-column:1/-1;background:rgba(15,35,62,.62);border:1px solid rgba(105,190,190,.35);border-radius:14px;padding:16px;margin-top:-4px}
+.inline-entity-heading{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;color:#eaf6ff}
+.inline-entity-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.inline-entity-fields label{display:flex;flex-direction:column;gap:6px;color:#d9e8f4;font-size:13px}
+.inline-entity-fields input,.inline-entity-fields select{width:100%;min-width:0}
+.inline-entity-actions{display:flex;justify-content:flex-start;margin-top:14px}
+@media(max-width:640px){.inline-entity-fields{grid-template-columns:1fr}}
