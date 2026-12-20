@@ -180,12 +180,10 @@ export default function App() {
     if(!user){setCompany(null);setCompanies([]);return;}
     let alive=true;
     (async()=>{
-      const [{data:profile},{data:members,error}] = await Promise.all([
-        supabase.from("app_profiles").select("full_name").eq("id",user.id).maybeSingle(),
-        supabase.from("company_memberships").select("company_id,role,companies(id,name)").eq("user_id",user.id).eq("is_active",true)
-      ]);
+      setProfileName(user.user_metadata?.full_name||user.email||user.phone||"کاربر سامانه");
+      const {data:members,error}=await supabase.from("company_memberships")
+        .select("company_id,role,companies(id,name)").eq("user_id",user.id).eq("is_active",true);
       if(!alive)return;
-      if(profile?.full_name)setProfileName(profile.full_name);
       if(error){notify("خطا در دریافت شرکت‌ها: "+error.message);return;}
       const list=(members||[]).map((m:any)=>({id:m.companies?.id||m.company_id,name:m.companies?.name||"شرکت",role:m.role}));
       setCompanies(list);
