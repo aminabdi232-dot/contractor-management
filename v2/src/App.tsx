@@ -231,6 +231,9 @@ export default function App() {
   const [selectedCompanyId,setSelectedCompanyId] = useState("");
   const [showCreateCompany,setShowCreateCompany] = useState(false);
   const [showDeleteCompanyPicker,setShowDeleteCompanyPicker] = useState(false);
+  const [showRenameCompanyPicker,setShowRenameCompanyPicker] = useState(false);
+  const [renameCompanyTarget,setRenameCompanyTarget] = useState<Company|null>(null);
+  const [renameCompanyName,setRenameCompanyName] = useState("");
   const [deleteCompanyId,setDeleteCompanyId] = useState("");
   const [loading,setLoading] = useState(true);
   const [companiesLoading,setCompaniesLoading] = useState(false);
@@ -465,6 +468,21 @@ export default function App() {
     }catch(error:any){setAuthError("حذف شرکت انجام نشد: "+(error.message||"خطای نامشخص"));}
     finally{setAuthBusy(false);}
   }
+  async function renameCompany(e:FormEvent<HTMLFormElement>){
+    e.preventDefault();
+    if(!renameCompanyTarget||renameCompanyTarget.role!=="owner"||!renameCompanyName.trim())return;
+    setAuthBusy(true);setAuthError("");
+    try{
+      const nextName=renameCompanyName.trim();
+      const {error}=await supabase.rpc("rename_company_as_owner",{p_company_id:renameCompanyTarget.id,p_new_name:nextName});
+      if(error)throw error;
+      setCompanies(current=>current.map(c=>c.id===renameCompanyTarget.id?{...c,name:nextName}:c));
+      setCompany(current=>current?.id===renameCompanyTarget.id?{...current,name:nextName}:current);
+      setRenameCompanyTarget(null);setRenameCompanyName("");setShowRenameCompanyPicker(false);
+      notify("نام شرکت با موفقیت ویرایش شد.");
+    }catch(error:any){setAuthError("ویرایش نام شرکت انجام نشد: "+(error.message||"خطای نامشخص"));}
+    finally{setAuthBusy(false);}
+  }
   async function createCompany(e:FormEvent<HTMLFormElement>){
     e.preventDefault();if(!companyName.trim())return;setAuthBusy(true);
     try{
@@ -617,7 +635,8 @@ export default function App() {
   if(!user)return <div className="auth-screen"><div className="auth-card"><div className="brand-symbol"><Building2 size={30}/></div><div className="eyebrow">سامانه سازمانی</div><h1>{authMode==="signup"?"ایجاد حساب کاربری":"سامانه فنی و مهندسی"}</h1><p>{authMode==="signup"?"برای پیوستن به شرکت، با همان ایمیلی که دعوت‌نامه به آن ارسال شده ثبت‌نام کن.":"برای ورود به فضای کاری شرکت، اطلاعات حساب خود را وارد کن."}</p><form onSubmit={authMode==="signup"?signup:login}><label>{authMode==="signup"?"ایمیل":"شماره همراه یا ایمیل"}<input name="identifier" type={authMode==="signup"?"email":"text"} autoComplete="username" required placeholder={authMode==="signup"?"name@example.com":"شماره همراه یا ایمیل"}/></label><label>رمز عبور<input name="password" type="password" autoComplete={authMode==="signup"?"new-password":"current-password"} minLength={authMode==="signup"?8:undefined} required placeholder="رمز عبور"/></label>{authError&&<div className="error">{authError}</div>}<button className="primary full" disabled={authBusy}>{authBusy?(authMode==="signup"?"در حال ساخت حساب...":"در حال ورود..."):(authMode==="signup"?"ایجاد حساب":"ورود به سامانه")} <ArrowRight size={17}/></button></form><button className="text-button" onClick={()=>{setAuthMode(authMode==="signup"?"login":"signup");setAuthError("");}}>{authMode==="signup"?"حساب کاربری داری؟ ورود":"حساب نداری؟ ثبت‌نام با ایمیل"}</button><small>دسترسی کاربران بر اساس نقش سازمانی و عضویت در پروژه‌ها کنترل می‌شود.</small></div></div>;
 
   if(!company)return <div className="auth-screen"><div className="auth-card company-picker-card"><div className="brand-symbol"><Building2 size={30}/></div><div className="eyebrow">فضای کاری شما</div><h1>انتخاب شرکت</h1>{authError&&<div className="error">{authError}</div>}<p>شرکت موردنظر را انتخاب کن تا وارد محیط کاری مستقل همان شرکت شوی. می‌توانی چند شرکت را با همین حساب مدیریت کنی.</p>
-    {companies.length>0&&<div className="company-picker"><label>شرکت</label><select value={selectedCompanyId} onChange={e=>setSelectedCompanyId(e.target.value)}>{companies.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select><button className="primary full" onClick={enterSelectedCompany} disabled={!selectedCompanyId}>ورود به شرکت انتخاب‌شده <ArrowRight size={17}/></button>{companies.some(c=>c.role==="owner")&&<><button type="button" className="danger-outline company-delete-button" title="حذف شرکت" aria-label="حذف شرکت" disabled={authBusy} onClick={()=>setShowDeleteCompanyPicker(v=>!v)}><X size={17}/></button>{showDeleteCompanyPicker&&<div className="company-delete-picker"><label>انتخاب شرکت برای حذف</label>{companies.filter(c=>c.role==="owner").map(c=><button type="button" className="company-delete-option" key={c.id} disabled={authBusy} onClick={()=>void deleteCompany(c)}>{c.name}</button>)}</div>}</>}</div>}
+    {companies.length>0&&<div className="company-picker"><label>شرکت</label><select value={selectedCompanyId} onChange={e=>setSelectedCompanyId(e.target.value)}>{companies.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select><button className="primary full" onClick={enterSelectedCompany} disabled={!selectedCompanyId}>ورود به شرکت انتخاب‌شده <ArrowRight size={17}/></button>{companies.some(c=>c.role==="owner")&&<><button type="button" className="outline-button company-rename-button" title="ویرایش نام شرکت" disabled={authBusy} onClick={()=>setShowRenameCompanyPicker(v=>!v)}><Pencil size={15}/> ویرایش نام</button>{showRenameCompanyPicker&&<div className="company-delete-picker"><label>انتخاب شرکت برای ویرایش نام</label>{companies.filter(c=>c.role==="owner").map(c=><button type="button" className="company-delete-option" key={c.id} disabled={authBusy} onClick={()=>{setRenameCompanyTarget(c);setRenameCompanyName(c.name);setAuthError("");}}>{c.name}</button>)}</div>}<button type="button" className="danger-outline company-delete-button" title="حذف شرکت" aria-label="حذف شرکت" disabled={authBusy} onClick={()=>setShowDeleteCompanyPicker(v=>!v)}><X size={17}/></button>{showDeleteCompanyPicker&&<div className="company-delete-picker"><label>انتخاب شرکت برای حذف</label>{companies.filter(c=>c.role==="owner").map(c=><button type="button" className="company-delete-option" key={c.id} disabled={authBusy} onClick={()=>void deleteCompany(c)}>{c.name}</button>)}</div>}</>}</div>}
+    {renameCompanyTarget&&<form className="company-create-form" onSubmit={renameCompany}><label>نام جدید شرکت<input value={renameCompanyName} onChange={e=>setRenameCompanyName(e.target.value)} minLength={2} maxLength={160} required autoFocus /></label><div className="company-rename-actions"><button type="submit" className="primary" disabled={authBusy||!renameCompanyName.trim()}>{authBusy?"در حال ذخیره...":"ذخیره نام جدید"}</button><button type="button" className="text-button" disabled={authBusy} onClick={()=>{setRenameCompanyTarget(null);setRenameCompanyName("");}}>انصراف</button></div></form>}
     {(showCreateCompany||companies.length===0)&&<form className="company-create-form" onSubmit={createCompany}><label>نام شرکت جدید<input value={companyName} onChange={e=>{setCompanyName(e.target.value);setAuthError("");}} required placeholder="مثلاً شرکت پیمانکاری ..." /></label><button className="primary full" disabled={authBusy}>{authBusy?"در حال ایجاد شرکت...":"ثبت شرکت جدید"} <Plus size={17}/></button></form>}
     {companies.length>0&&!showCreateCompany&&<button className="text-button" onClick={()=>setShowCreateCompany(true)}><Plus size={16}/> افزودن شرکت جدید</button>}
     {companies.length>0&&showCreateCompany&&<button className="text-button" onClick={()=>setShowCreateCompany(false)}>بازگشت به فهرست شرکت‌ها</button>}
