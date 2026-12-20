@@ -41,3 +41,26 @@ The frontend only contains a Supabase Publishable key. Never put a Supabase Secr
 - Enable Supabase Auth's leaked-password protection in the project's Auth password security settings before production use. The current Supabase security advisor reports this setting as disabled.
 - Project-level membership restrictions and invitation/acceptance workflows are not yet enabled. Current database authorization enforces company membership and role/module permissions.
 - Configure a production domain and add it to Supabase Auth's allowed redirect URLs before enabling email-based recovery or magic-link flows.
+
+## Current deployment additions
+
+- Migration: `migrations/20261220090000_enterprise_workflow_completion.sql`
+- Edge Function source: `functions/invite-company-member/index.ts`
+- Private Storage bucket: `project-documents`, maximum file size 50 MB.
+- The adjustment engine currently calculates:
+  `base_amount × coefficient × ((current_index / base_index) - 1)`
+  Configure the coefficient and index values from the applicable contract. It does not fetch official index tables or replace the contract-specific adjustment formula.
+
+## One-time Auth dashboard configuration
+
+Before sending invitations or using email sign-up, open Supabase Dashboard → Authentication → URL Configuration and set the Site URL to:
+
+`https://aminabdi232-dot.github.io/contractor-management/v2/`
+
+Add the same URL (and, if needed, its wildcard path) to the Redirect URLs allow-list. Then open Authentication → Security and enable leaked-password protection. These Auth security controls are not exposed through the connected database deployment tools, so they remain dashboard-side settings.
+
+## Operational notes
+
+- Email delivery depends on the project's configured SMTP provider and its sending limits.
+- If the project is used in production, configure a custom domain and production SMTP before inviting large numbers of users.
+- Project role labels currently describe the assignment; module permissions still come from the user's company role.
