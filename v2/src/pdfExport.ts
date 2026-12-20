@@ -1,5 +1,9 @@
 import bNazaninFontUrl from "./assets/BNazanin.ttf?url";
 
+export function escapePdfHtml(value: unknown): string {
+  return String(value ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/\u0027/g, "&#39;");
+}
+
 let fontDataUrlPromise: Promise<string> | null = null;
 
 export async function getBNazaninFontDataUrl(): Promise<string> {
