@@ -190,7 +190,7 @@ export function TenderWorkflowPanel({companyId,mode,archiveOnly=false,canCreate,
         tender_type:form.tender_type||"other",submission_deadline:form.submission_deadline||null,
         estimated_amount:form.estimated_amount?Number(form.estimated_amount.replace(/,/g,"")):null,
         status:form.status||"draft",notes:form.notes.trim()||null,
-        workflow_data:{invited_bidders:form.invited_bidders,scope_summary:form.scope_summary,documents_delivery_deadline:form.documents_delivery_deadline||null,deadline_reminder_days:form.deadline_reminder_days||null},workflow_checklist:checklist
+        workflow_data:{...(selected?.workflow_data||{}),invited_bidders:form.invited_bidders,scope_summary:form.scope_summary,documents_delivery_deadline:form.documents_delivery_deadline||null,deadline_reminder_days:form.deadline_reminder_days||null},workflow_checklist:checklist
       };
       const result=selected
         ? await supabase.from("tenders").update(payload).eq("id",selected.id).eq("company_id",companyId).select("*").single()
@@ -340,7 +340,7 @@ export function TenderWorkflowPanel({companyId,mode,archiveOnly=false,canCreate,
         <div className="tender-record-top"><span>{row.tender_no||"بدون شماره"}</span><b>{({draft:"پیش‌نویس",preparing:mode==="participating"?"در حال تهیه پیشنهاد":"در حال تهیه اسناد",submitted:"پیشنهاد ارائه‌شده",receiving_offers:"در حال دریافت پیشنهادها",evaluation:"در حال ارزیابی",awarded:"انتخاب پیمانکار",won:"برنده",lost:"عدم انتخاب",cancelled:"لغوشده",converted:"متصل به قرارداد",completed:"تکمیل‌شده",terminated:"متوقف‌شده"} as Record<string,string>)[row.status]||"نامشخص"}</b></div>
         <h3>{row.title}</h3><p>{row.submission_deadline?formatJalaliDate(row.submission_deadline):"مهلت ثبت نشده"} · {pr.percent.toLocaleString("fa-IR")}٪ تکمیل چک‌لیست</p>
         <div className="tender-progress-track"><span style={{width:pr.percent+"%"}}/></div>
-        <div className="tender-record-actions">{canUpdate&&<button className="outline-button" onClick={()=>openEditor(row)}><Pencil size={14}/> بازکردن پرونده</button>}{canDelete&&<button className="danger-outline" onClick={()=>void deleteRecord(row)}><Trash2 size={14}/> حذف</button>}</div>
+        <div className="tender-record-actions">{canUpdate&&<button className="outline-button" onClick={()=>openEditor(row)}><Pencil size={14}/> ویرایش اطلاعات پایه و پرونده</button>}{canDelete&&<button className="danger-outline" onClick={()=>void deleteRecord(row)}><Trash2 size={14}/> حذف</button>}</div>
       </article>;
     })}</div>:<div className="tender-empty"><FolderOpen size={30}/><b>هنوز پرونده‌ای ثبت نشده است</b><span>برای شروع، یک پرونده مناقصه ایجاد کن.</span>{canCreate&&<button className="primary" onClick={()=>openEditor(null)}><Plus size={16}/> ایجاد اولین پرونده</button>}</div>}
   </div>;
