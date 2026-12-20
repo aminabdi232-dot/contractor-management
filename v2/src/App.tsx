@@ -317,7 +317,7 @@ export default function App() {
       if(!alive)return;
       if(error){notify("دریافت اطلاعات ناموفق بود: "+error.message);setRows([]);return;}
       setRows((data||[]) as Row[]);
-      const needed=new Set((activeModule.fields||[]).map(f=>f.lookup).filter(Boolean) as string[]);
+      const needed=new Set((activeModule.fields||[]).map(f=>f.lookup).filter(Boolean) as string[]);if(needed.has("contract_items"))needed.add("contracts");
       const next:Lookup={};
       for(const key of needed){
         const table=key;
