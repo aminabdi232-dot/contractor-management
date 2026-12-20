@@ -64,3 +64,7 @@ Add the same URL (and, if needed, its wildcard path) to the Redirect URLs allow-
 - Email delivery depends on the project's configured SMTP provider and its sending limits.
 - If the project is used in production, configure a custom domain and production SMTP before inviting large numbers of users.
 - Project role labels currently describe the assignment; module permissions still come from the user's company role.
+
+## Progress bill item totals
+
+The `progress_bill_items` register stores each work item, quantity and unit rate. The database trigger recalculates the parent progress bill's gross amount after item insert, edit or deletion. The net amount remains the generated value `gross_amount - deductions`.
