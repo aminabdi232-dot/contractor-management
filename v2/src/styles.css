@@ -419,3 +419,154 @@ td{color:#243b56}
 .tender-empty{min-height:180px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:#fff;border:1px dashed #cfdfd8;border-radius:14px;color:#71868b;font-size:11px}
 .tender-empty b{font-size:13px;color:#34535c}
 @media(max-width:760px){.tender-workspace-head{display:grid}.tender-head-actions{justify-content:flex-start}.tender-task{grid-template-columns:1fr}.tender-summary-grid{grid-template-columns:1fr}.tender-summary-grid label.wide{grid-column:auto}.tender-list-toolbar{align-items:stretch;flex-direction:column}.tender-list-toolbar input{max-width:none}.tender-workspace-foot{align-items:flex-start;flex-direction:column}}
+
+
+/* Readability pass: stronger hierarchy, darker text and clearer surfaces */
+.app-shell{
+  color:#172f3b;
+  font-size:1.04em;
+}
+.app-shell :is(h1,h2,h3,h4,b,strong,label,th){
+  color:#142d39;
+}
+.app-shell :is(p,small,.muted,.field-hint,.helper-text){
+  color:#405966;
+}
+.app-shell :is(input,select,textarea){
+  color:#172f3b;
+  background-color:#ffffff;
+  border-color:#b9cbd1;
+  font-size:1.04em;
+}
+.app-shell :is(input,select,textarea)::placeholder{color:#71838b;opacity:1}
+.app-shell :is(button,.button,.outline-button,.primary){font-weight:700}
+.app-shell :is(.table-card,.form-card,.panel,.modal-card,.home-customize-panel){
+  background:linear-gradient(145deg,#ffffff 0%,#f4faf8 100%);
+  border-color:#c8dcd5;
+  box-shadow:0 5px 18px #183e3810,inset 0 1px 0 #fff;
+}
+.app-shell table thead th{
+  color:#173b48;
+  background:#e4f2ed;
+  font-weight:800;
+}
+.app-shell table tbody td{color:#243f4b;font-weight:600}
+.app-shell table tbody tr:nth-child(even){background:#f4f9f7}
+.app-shell table tbody tr:hover{background:#e8f5f0}
+.app-shell .field label,.app-shell .form-field label{
+  color:#183844;
+  font-weight:800;
+  font-size:1.04em;
+}
+.app-shell .empty-state b,.app-shell .section-title,.app-shell .panel-title{
+  color:#173743;
+  font-weight:800;
+}
+
+/* Tender workflow: all nested labels and instructions high-contrast and bold */
+.app-shell .tender-workspace{color:#142f3b}
+.app-shell .tender-workspace :is(h2,h3,b,strong,label,.tender-step-title,.tender-step-status,.tender-task-check,.tender-summary-grid label,.tender-record-top,.tender-record-card p,.tender-workspace-foot,.tender-list-toolbar span,.tender-empty){
+  color:#111f26!important;
+  font-weight:800!important;
+}
+.app-shell .tender-workspace :is(p,small,.tender-step-title small,.tender-step-body>p){
+  color:#263f49!important;
+  font-weight:700!important;
+}
+.app-shell .tender-workspace-head{
+  background:linear-gradient(135deg,#ffffff 0%,#e9f7f2 100%);
+  border-color:#b9d9ce;
+}
+.app-shell .tender-progress{
+  background:linear-gradient(145deg,#ffffff,#edf7f3);
+  border-color:#bdd8ce;
+}
+.app-shell .tender-progress>div:first-child{color:#1b3944;font-weight:800}
+.app-shell .tender-progress-track{background:#d8e9e2}
+.app-shell .tender-tabs button{
+  color:#263f49;
+  font-size:1.04em;
+  font-weight:800;
+}
+.app-shell .tender-tabs button.active{
+  color:#075d53;
+  background:#e2f4ed;
+  border-radius:8px 8px 0 0;
+}
+.app-shell .tender-step{
+  background:linear-gradient(145deg,#ffffff 0%,#f3faf7 100%);
+  border-color:#bfd8ce;
+  box-shadow:0 3px 12px #163e3510;
+}
+.app-shell .tender-step.open{
+  border-color:#70b9a2;
+  box-shadow:0 7px 20px #17634e18;
+}
+.app-shell .tender-step-toggle{
+  color:#142f3b;
+  background:linear-gradient(100deg,#e7f4ef,#e5f0f7);
+  font-weight:800;
+}
+.app-shell .tender-step-number{
+  color:#073f3b;
+  background:linear-gradient(145deg,#c7efdf,#c9e6f2);
+  box-shadow:0 2px 5px #174b3c18,inset 0 1px 0 #fff;
+}
+.app-shell .tender-step-body{background:#fbfefd}
+.app-shell .tender-task{
+  border-bottom-color:#dce9e4;
+  background:transparent;
+}
+.app-shell .tender-task-check{
+  font-size:1.04em;
+  line-height:2;
+}
+.app-shell .tender-task-check input{accent-color:#087c68}
+.app-shell .tender-upload{
+  color:#064e46;
+  background:linear-gradient(145deg,#e7f8f0,#e4f1f8);
+  border-color:#80bba7;
+  font-size:1em;
+  font-weight:800;
+  box-shadow:0 2px 5px #164c3b12,inset 0 1px 0 #fff;
+}
+.app-shell .tender-file{
+  color:#172f3b;
+  background:#eaf3ef;
+  border-color:#c8ddd3;
+  font-size:1em;
+  font-weight:700;
+}
+.app-shell .tender-summary-grid{
+  background:linear-gradient(145deg,#ffffff,#f0f8f5);
+  border-color:#bfd8ce;
+}
+.app-shell .tender-summary-grid input,
+.app-shell .tender-summary-grid select,
+.app-shell .tender-summary-grid textarea,
+.app-shell .tender-list-toolbar input{
+  background:#fff;
+  color:#142f3b;
+  border-color:#aec8bd;
+  font-weight:700;
+}
+.app-shell .tender-record-card{
+  background:linear-gradient(145deg,#ffffff,#eaf6f1);
+  border-color:#bdd9ce;
+  box-shadow:0 4px 13px #163e3512,inset 0 1px 0 #fff;
+}
+.app-shell .tender-record-card h3{color:#102d38;font-weight:900}
+.app-shell .tender-record-top b{color:#075b50!important}
+.app-shell .tender-empty{
+  background:linear-gradient(145deg,#ffffff,#edf7f3);
+  border-color:#b9d7ca;
+}
+.app-shell .scope-choice-card{
+  color:#122f3a;
+}
+.app-shell .scope-choice-card b{color:#102c38;font-weight:900}
+.app-shell .scope-choice-card small{color:#294751;font-weight:700}
+@media(max-width:680px){
+  .app-shell{font-size:1.02em}
+  .app-shell .tender-task-check{font-size:1em}
+}
