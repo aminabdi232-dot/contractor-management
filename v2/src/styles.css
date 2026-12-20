@@ -796,3 +796,63 @@ td{color:#243b56}
   background:linear-gradient(180deg,#d9eaf2 0%,#bdd7e4 100%)!important;
   border-color:#6f9fb3!important;
 }
+
+
+/* Home module tiles: identical icon dimensions with distinct, calm color families */
+.app-shell .module-grid .module-tile{
+  min-height:166px;
+  border-width:1px;
+}
+.app-shell .module-grid .tile-icon{
+  width:48px!important;
+  height:48px!important;
+  min-width:48px!important;
+  min-height:48px!important;
+  display:grid!important;
+  place-items:center!important;
+  border-radius:14px!important;
+  margin-bottom:13px!important;
+}
+.app-shell .module-grid .tile-icon svg{
+  width:25px!important;
+  height:25px!important;
+  min-width:25px!important;
+  min-height:25px!important;
+  stroke-width:2.1;
+}
+.app-shell .module-grid .module-tile-wrap:nth-child(6n+1) .module-tile{
+  background:linear-gradient(145deg,#f7fcff 0%,#e6f2fb 100%);
+  border-color:#c8ddeb;
+}
+.app-shell .module-grid .module-tile-wrap:nth-child(6n+1) .tile-icon{background:#d6eafa;color:#28658d}
+.app-shell .module-grid .module-tile-wrap:nth-child(6n+2) .module-tile{
+  background:linear-gradient(145deg,#f7fffb 0%,#e4f4eb 100%);
+  border-color:#c7e2d2;
+}
+.app-shell .module-grid .module-tile-wrap:nth-child(6n+2) .tile-icon{background:#d2eddd;color:#28744e}
+.app-shell .module-grid .module-tile-wrap:nth-child(6n+3) .module-tile{
+  background:linear-gradient(145deg,#fffaf5 0%,#f8eadc 100%);
+  border-color:#ead5bd;
+}
+.app-shell .module-grid .module-tile-wrap:nth-child(6n+3) .tile-icon{background:#f4dfc8;color:#96602d}
+.app-shell .module-grid .module-tile-wrap:nth-child(6n+4) .module-tile{
+  background:linear-gradient(145deg,#fbf9ff 0%,#eee9fb 100%);
+  border-color:#d9d0ed;
+}
+.app-shell .module-grid .module-tile-wrap:nth-child(6n+4) .tile-icon{background:#e2dafa;color:#66529a}
+.app-shell .module-grid .module-tile-wrap:nth-child(6n+5) .module-tile{
+  background:linear-gradient(145deg,#fff9fa 0%,#f8e9ed 100%);
+  border-color:#ebd0d8;
+}
+.app-shell .module-grid .module-tile-wrap:nth-child(6n+5) .tile-icon{background:#f3dce3;color:#98556a}
+.app-shell .module-grid .module-tile-wrap:nth-child(6n) .module-tile{
+  background:linear-gradient(145deg,#f7fcfc 0%,#e3f1f1 100%);
+  border-color:#c8dfdf;
+}
+.app-shell .module-grid .module-tile-wrap:nth-child(6n) .tile-icon{background:#d5eaea;color:#347777}
+.app-shell .module-grid .module-tile b{color:#183342!important}
+.app-shell .module-grid .module-tile small{color:#405967!important}
+.app-shell .module-grid .module-tile:hover{
+  transform:translateY(-4px);
+  box-shadow:0 10px 24px rgba(29,66,82,.13);
+}
