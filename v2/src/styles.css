@@ -618,3 +618,68 @@ td{color:#243b56}
   .tender-deadline-alert>div{flex-basis:100%}
   .tender-deadline-alert strong{margin-left:auto}
 }
+
+
+/* Company selection and management controls: unified centered typography */
+.company-picker-card,
+.company-picker-card :is(h1,h2,h3,p,label,small,b,strong,button,select,input){
+  font-family:"Vazirmatn",Tahoma,sans-serif!important;
+  font-size:14.5px!important;
+  text-align:center!important;
+}
+.company-picker-card :is(button,select,input){
+  font-weight:750!important;
+}
+.company-picker-card .company-picker>label,
+.company-picker-card .company-delete-picker label,
+.company-picker-card .company-create-form>label{
+  display:block;
+  width:100%;
+  color:#243d4a!important;
+  font-weight:800!important;
+}
+.company-picker-card .company-picker select,
+.company-picker-card .company-delete-picker select,
+.company-picker-card .company-create-form input{
+  text-align:center!important;
+  font-size:14.5px!important;
+}
+.company-picker-card .company-picker .primary,
+.company-picker-card .company-rename-button,
+.company-picker-card .company-delete-button,
+.company-picker-card .company-delete-option,
+.company-picker-card .company-rename-actions button,
+.company-picker-card .company-create-form button{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:8px;
+  width:100%;
+  min-height:44px;
+  font-size:14.5px!important;
+  font-weight:800!important;
+  text-align:center!important;
+}
+.company-picker-card .company-delete-picker{
+  justify-items:stretch;
+}
+.company-picker-card .company-delete-option{
+  text-align:center!important;
+}
+.company-picker-card .company-rename-actions{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:9px;
+}
+.company-picker-card .company-create-form{
+  text-align:center;
+}
+.company-picker-card .company-create-form input{
+  width:100%;
+}
+@media(max-width:680px){
+  .company-picker-card,
+  .company-picker-card :is(h1,h2,h3,p,label,small,b,strong,button,select,input){
+    font-size:14px!important;
+  }
+}
