@@ -189,7 +189,7 @@ function PersianDatePicker({ value, onChange }: { value: string; onChange: (valu
   const selected = value ? new Date(value + "T12:00:00Z") : null;
   const monthTitle = new Intl.DateTimeFormat("fa-IR-u-ca-persian", { month: "long", year: "numeric", timeZone: "UTC" }).format(monthStart);
   const shiftMonth = (amount: number) => {
-    const d = new Date(monthStart); d.setUTCDate(d.getUTCDate() + amount * 20); setVisibleDate(d);
+    const d = new Date(monthStart); d.setUTCDate(d.getUTCDate() + (amount < 0 ? -1 : 35)); setVisibleDate(d);
   };
   return <div className="persian-date-wrap">
     <div className="persian-date-input">
