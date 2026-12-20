@@ -176,11 +176,12 @@ export function TenderWorkflowPanel({companyId,mode,archiveOnly=false,canCreate,
     });
     setChecklist(row.workflow_checklist||{});
     setFiles(Array.isArray(row.workflow_files)?row.workflow_files:[]);
-    setPendingFiles({});setExpanded(steps[0].id);setDetailTab("workflow");
+    setPendingFiles({});setExpanded(steps[0].id);setDetailTab("summary");
   };
 
   const save = async()=>{
     if(!form.title.trim()){notify("عنوان مناقصه الزامی است.");return;}
+    const editingExisting=!!selected;
     setSaving(true);
     try{
       const payload:any={
@@ -195,10 +196,10 @@ export function TenderWorkflowPanel({companyId,mode,archiveOnly=false,canCreate,
         ? await supabase.from("tenders").update(payload).eq("id",selected.id).eq("company_id",companyId).select("*").single()
         : await supabase.from("tenders").insert(payload).select("*").single();
       if(result.error)throw result.error;
-      setSelected(result.data as TenderRow);setDetailTab("workflow");
+      setSelected(result.data as TenderRow);setDetailTab(editingExisting?"summary":"workflow");
       setFiles(Array.isArray(result.data.workflow_files)?result.data.workflow_files:files);
       await refresh();
-      notify(selected?"پرونده مناقصه ذخیره شد.":"پرونده مناقصه ایجاد شد. اکنون می‌توانی مراحل و مدارک آن را تکمیل کنی.");
+      notify(editingExisting?"اطلاعات پایه مناقصه با موفقیت ویرایش و ذخیره شد.":"پرونده مناقصه ایجاد شد. اکنون می‌توانی مراحل و مدارک آن را تکمیل کنی.");
     }catch(error:any){notify("ذخیره پرونده ناموفق بود: "+(error.message||"خطای نامشخص"));}
     finally{setSaving(false);}
   };
@@ -336,7 +337,7 @@ export function TenderWorkflowPanel({companyId,mode,archiveOnly=false,canCreate,
     {loading?<div className="tender-empty">در حال دریافت پرونده‌ها...</div>:filtered.length?<div className="tender-record-grid">{filtered.map(row=>{
       const check=row.workflow_checklist||{};const pr=progressFor(steps,check);
       return <article className="tender-record-card" key={row.id}>
-        <div className="tender-record-top"><span>{row.tender_no||"بدون شماره"}</span><b>{row.status||"draft"}</b></div>
+        <div className="tender-record-top"><span>{row.tender_no||"بدون شماره"}</span><b>{({draft:"پیش‌نویس",preparing:mode==="participating"?"در حال تهیه پیشنهاد":"در حال تهیه اسناد",submitted:"پیشنهاد ارائه‌شده",receiving_offers:"در حال دریافت پیشنهادها",evaluation:"در حال ارزیابی",awarded:"انتخاب پیمانکار",won:"برنده",lost:"عدم انتخاب",cancelled:"لغوشده",converted:"متصل به قرارداد",completed:"تکمیل‌شده",terminated:"متوقف‌شده"} as Record<string,string>)[row.status]||"نامشخص"}</b></div>
         <h3>{row.title}</h3><p>{row.submission_deadline?formatJalaliDate(row.submission_deadline):"مهلت ثبت نشده"} · {pr.percent.toLocaleString("fa-IR")}٪ تکمیل چک‌لیست</p>
         <div className="tender-progress-track"><span style={{width:pr.percent+"%"}}/></div>
         <div className="tender-record-actions">{canUpdate&&<button className="outline-button" onClick={()=>openEditor(row)}><Pencil size={14}/> بازکردن پرونده</button>}{canDelete&&<button className="danger-outline" onClick={()=>void deleteRecord(row)}><Trash2 size={14}/> حذف</button>}</div>
