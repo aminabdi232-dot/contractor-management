@@ -10,7 +10,7 @@ import { supabase } from "./supabase";
 
 type FieldType = "text" | "number" | "date" | "textarea" | "select";
 type Field = { name: string; label: string; type?: FieldType; required?: boolean; options?: { value: string; label: string }[]; lookup?: "entities" | "projects" | "tenders" | "contracts" };
-type ModuleDef = { id: string; title: string; desc: string; icon: LucideIcon; table?: string; fields?: Field[]; columns?: string[] };
+type ModuleDef = { id: string; title: string; desc: string; icon: LucideIcon; table?: string; fields?: Field[]; columns?: string[]; filter?: { field: string; value: string }; fixed?: Record<string, any> };
 
 const statusOptions = [
   { value: "planning", label: "در مرحله برنامه‌ریزی" }, { value: "active", label: "فعال" },
@@ -53,16 +53,70 @@ const modules: ModuleDef[] = [
     {name:"status",label:"وضعیت",type:"select",options:[{value:"draft",label:"پیش‌نویس"},{value:"submitted",label:"ارسال‌شده"},{value:"under_review",label:"در حال بررسی"},{value:"approved",label:"تأییدشده"},{value:"rejected",label:"ردشده"},{value:"superseded",label:"منسوخ"}]},
     {name:"description",label:"توضیحات",type:"textarea"}
   ]},
-  { id: "technical", title: "مدیریت فنی", desc: "نقشه‌ها، شاپ‌دراوینگ، مدارک فنی و مصالح", icon: Wrench },
-  { id: "quantities", title: "متره و برآورد", desc: "فهرست‌بها، ریزمتره و آنالیز قیمت", icon: Calculator },
-  { id: "planning", title: "برنامه‌ریزی و کنترل پروژه", desc: "زمان‌بندی، پیشرفت و منابع", icon: CalendarClock },
-  { id: "billing", title: "صورت‌وضعیت", desc: "صورت‌وضعیت‌های موقت و قطعی", icon: Wallet },
-  { id: "adjustment", title: "تعدیل", desc: "محاسبه و پیگیری تعدیل پیمان", icon: ChartNoAxesCombined },
-  { id: "correspondence", title: "مکاتبات", desc: "نامه‌های وارده، صادره و گردش کار", icon: Mail },
-  { id: "claims", title: "ادعاها و تأخیرات", desc: "تمدید مدت، تغییرات و مستندات ادعا", icon: Activity },
-  { id: "subcontractors", title: "پیمانکاران جزء", desc: "واگذاری‌ها، صورت‌وضعیت و عملکرد", icon: BriefcaseBusiness },
-  { id: "quality", title: "کنترل کیفیت", desc: "بازرسی، عدم انطباق و تأیید عملیات", icon: BadgeCheck },
-  { id: "handover", title: "تحویل پروژه", desc: "تحویل موقت، رفع نقص و تحویل قطعی", icon: FileCheck2 },
+  { id: "technical", title: "مدیریت فنی", desc: "بررسی نقشه‌ها، شاپ‌دراوینگ، RFI و تأییدیه مصالح", icon: Wrench, table: "technical_reviews", columns: ["reference_no","title","review_type","review_status","decision_date"], fields: [
+    {name:"project_id",label:"پروژه",type:"select",lookup:"projects"},{name:"contract_id",label:"قرارداد",type:"select",lookup:"contracts"},{name:"document_id",label:"مدرک مرتبط",type:"select",lookup:"project_documents"},
+    {name:"review_type",label:"نوع بررسی",type:"select",options:[{value:"drawing",label:"نقشه"},{value:"shop_drawing",label:"شاپ‌دراوینگ"},{value:"material_submittal",label:"تأییدیه مصالح"},{value:"rfi",label:"RFI"},{value:"technical_query",label:"استعلام فنی"},{value:"method_statement",label:"روش اجرا"},{value:"other",label:"سایر"}]},
+    {name:"title",label:"عنوان موضوع",required:true},{name:"reference_no",label:"شماره ارجاع"},{name:"review_status",label:"وضعیت بررسی",type:"select",options:[{value:"draft",label:"پیش‌نویس"},{value:"submitted",label:"ارسال‌شده"},{value:"under_review",label:"در حال بررسی"},{value:"approved",label:"تأییدشده"},{value:"approved_with_comments",label:"تأیید با اصلاحات"},{value:"rejected",label:"ردشده"},{value:"resubmit",label:"ارسال مجدد"}]},
+    {name:"submitted_at",label:"تاریخ ارسال",type:"date"},{name:"decision_date",label:"تاریخ اعلام نظر",type:"date"},{name:"responsible",label:"مسئول پیگیری"},{name:"comments",label:"شرح و نظرات",type:"textarea"}
+  ]},
+  { id: "quantities", title: "متره و برآورد", desc: "ردیف‌های قراردادی، مقادیر و آنالیز قیمت", icon: Calculator, table: "contract_items", columns: ["item_no","description","unit","quantity","unit_price","amount"], fields: [
+    {name:"contract_id",label:"قرارداد",type:"select",lookup:"contracts",required:true},{name:"item_no",label:"شماره ردیف"},{name:"description",label:"شرح ردیف",required:true},{name:"unit",label:"واحد"},
+    {name:"quantity",label:"مقدار",type:"number"},{name:"unit_price",label:"بهای واحد",type:"number"},{name:"notes",label:"توضیحات",type:"textarea"}
+  ]},
+  { id: "planning", title: "برنامه‌ریزی و کنترل پروژه", desc: "ساختار شکست کار، زمان‌بندی و پیشرفت", icon: CalendarClock, table: "project_tasks", columns: ["task_code","title","baseline_start","baseline_finish","progress_percent","status"], fields: [
+    {name:"project_id",label:"پروژه",type:"select",lookup:"projects",required:true},{name:"task_code",label:"کد فعالیت"},{name:"title",label:"عنوان فعالیت",required:true},
+    {name:"baseline_start",label:"شروع مبنا",type:"date"},{name:"baseline_finish",label:"پایان مبنا",type:"date"},{name:"actual_start",label:"شروع واقعی",type:"date"},{name:"actual_finish",label:"پایان واقعی",type:"date"},
+    {name:"weight",label:"وزن فعالیت (درصد)",type:"number"},{name:"progress_percent",label:"پیشرفت (درصد)",type:"number"},
+    {name:"status",label:"وضعیت",type:"select",options:[{value:"not_started",label:"شروع‌نشده"},{value:"in_progress",label:"در حال اجرا"},{value:"delayed",label:"دارای تأخیر"},{value:"completed",label:"تکمیل‌شده"},{value:"on_hold",label:"متوقف"}]},
+    {name:"responsible",label:"مسئول"},{name:"notes",label:"توضیحات",type:"textarea"}
+  ]},
+  { id: "billing", title: "صورت‌وضعیت", desc: "صورت‌وضعیت‌های موقت، قطعی و پیش‌پرداخت", icon: Wallet, table: "progress_bills", columns: ["bill_no","bill_type","contract_id","gross_amount","net_amount","status"], fields: [
+    {name:"project_id",label:"پروژه (اختیاری)",type:"select",lookup:"projects"},{name:"contract_id",label:"قرارداد (اختیاری)",type:"select",lookup:"contracts"},
+    {name:"bill_no",label:"شماره صورت‌وضعیت"},{name:"bill_type",label:"نوع صورت‌وضعیت",type:"select",options:[{value:"interim",label:"موقت"},{value:"final",label:"قطعی"},{value:"advance",label:"پیش‌پرداخت"},{value:"settlement",label:"تسویه"}]},
+    {name:"period_start",label:"شروع دوره کارکرد",type:"date"},{name:"period_end",label:"پایان دوره کارکرد",type:"date"},{name:"gross_amount",label:"مبلغ ناخالص",type:"number"},{name:"deductions",label:"کسورات",type:"number"},
+    {name:"status",label:"وضعیت",type:"select",options:[{value:"draft",label:"پیش‌نویس"},{value:"submitted",label:"ارسال‌شده"},{value:"under_review",label:"در حال رسیدگی"},{value:"approved",label:"تأییدشده"},{value:"rejected",label:"مردود"},{value:"paid",label:"پرداخت‌شده"}]},
+    {name:"submission_date",label:"تاریخ ارسال",type:"date"},{name:"approval_date",label:"تاریخ تأیید",type:"date"},{name:"notes",label:"توضیحات",type:"textarea"}
+  ]},
+  { id: "adjustment", title: "تعدیل", desc: "ثبت دوره شاخص‌ها و مبالغ تعدیل پیمان", icon: ChartNoAxesCombined, table: "adjustments", columns: ["contract_id","index_period","base_index","current_index","adjusted_amount","status"], fields: [
+    {name:"contract_id",label:"قرارداد",type:"select",lookup:"contracts"},{name:"progress_bill_id",label:"صورت‌وضعیت مرتبط",type:"select",lookup:"progress_bills"},
+    {name:"index_period",label:"دوره شاخص",required:true},{name:"base_index",label:"شاخص مبنا",type:"number"},{name:"current_index",label:"شاخص دوره",type:"number"},
+    {name:"adjusted_amount",label:"مبلغ تعدیل",type:"number"},{name:"status",label:"وضعیت",type:"select",options:[{value:"draft",label:"پیش‌نویس"},{value:"calculated",label:"محاسبه‌شده"},{value:"submitted",label:"ارسال‌شده"},{value:"approved",label:"تأییدشده"},{value:"paid",label:"پرداخت‌شده"}]},{name:"notes",label:"توضیحات",type:"textarea"}
+  ]},
+  { id: "correspondence", title: "مکاتبات", desc: "نامه‌های وارده، صادره، پاسخ و مهلت پیگیری", icon: Mail, table: "correspondence", columns: ["letter_no","subject","direction","letter_date","response_due","status"], fields: [
+    {name:"project_id",label:"پروژه",type:"select",lookup:"projects"},{name:"contract_id",label:"قرارداد",type:"select",lookup:"contracts"},{name:"letter_no",label:"شماره نامه"},{name:"subject",label:"موضوع نامه",required:true},
+    {name:"direction",label:"نوع نامه",type:"select",options:[{value:"incoming",label:"وارده"},{value:"outgoing",label:"صادره"},{value:"internal",label:"داخلی"}]},
+    {name:"sender_entity_id",label:"فرستنده",type:"select",lookup:"entities"},{name:"receiver_entity_id",label:"گیرنده",type:"select",lookup:"entities"},
+    {name:"letter_date",label:"تاریخ نامه",type:"date"},{name:"response_due",label:"مهلت پاسخ",type:"date"},{name:"status",label:"وضعیت پیگیری",type:"select",options:[{value:"open",label:"باز"},{value:"in_progress",label:"در حال پیگیری"},{value:"answered",label:"پاسخ داده‌شده"},{value:"closed",label:"بسته‌شده"},{value:"archived",label:"بایگانی"}]},
+    {name:"body",label:"متن / خلاصه نامه",type:"textarea"}
+  ]},
+  { id: "claims", title: "ادعاها و تأخیرات", desc: "ثبت ادعاهای زمانی و مالی و وضعیت رسیدگی", icon: Activity, table: "claims", columns: ["claim_no","title","requested_days","approved_days","requested_amount","status"], fields: [
+    {name:"project_id",label:"پروژه",type:"select",lookup:"projects"},{name:"contract_id",label:"قرارداد",type:"select",lookup:"contracts"},{name:"claim_no",label:"شماره ادعا"},{name:"title",label:"عنوان ادعا",required:true},
+    {name:"cause",label:"علت / مبنای ادعا"},{name:"event_date",label:"تاریخ رویداد",type:"date"},{name:"requested_days",label:"مدت درخواستی (روز)",type:"number"},{name:"approved_days",label:"مدت تأییدشده (روز)",type:"number"},
+    {name:"requested_amount",label:"مبلغ درخواستی",type:"number"},{name:"approved_amount",label:"مبلغ تأییدشده",type:"number"},
+    {name:"status",label:"وضعیت",type:"select",options:[{value:"draft",label:"پیش‌نویس"},{value:"submitted",label:"ارسال‌شده"},{value:"under_review",label:"در حال بررسی"},{value:"partially_approved",label:"تأیید جزئی"},{value:"approved",label:"تأییدشده"},{value:"rejected",label:"ردشده"},{value:"closed",label:"مختومه"}]},
+    {name:"description",label:"شرح و مستندات ادعا",type:"textarea"}
+  ]},
+  { id: "subcontractors", title: "پیمانکاران جزء", desc: "قراردادهای واگذاری و پیمانکاران جزء", icon: BriefcaseBusiness, table: "contracts", filter:{field:"contract_kind",value:"subcontract"}, fixed:{contract_kind:"subcontract"}, columns: ["contract_no","title","counterparty_entity_id","contract_amount","start_date","status"], fields: [
+    {name:"contract_no",label:"شماره قرارداد جزء"},{name:"title",label:"موضوع واگذاری",required:true},{name:"project_id",label:"پروژه",type:"select",lookup:"projects"},{name:"parent_contract_id",label:"قرارداد مادر",type:"select",lookup:"contracts"},
+    {name:"counterparty_entity_id",label:"پیمانکار جزء",type:"select",lookup:"entities"},{name:"contract_amount",label:"مبلغ قرارداد",type:"number"},{name:"start_date",label:"تاریخ شروع",type:"date"},{name:"end_date",label:"تاریخ پایان",type:"date"},
+    {name:"status",label:"وضعیت",type:"select",options:[{value:"draft",label:"پیش‌نویس"},{value:"active",label:"فعال"},{value:"suspended",label:"تعلیق"},{value:"completed",label:"تکمیل‌شده"},{value:"terminated",label:"خاتمه‌یافته"},{value:"closed",label:"مختومه"}]},{name:"description",label:"توضیحات",type:"textarea"}
+  ]},
+  { id: "quality", title: "کنترل کیفیت", desc: "بازرسی، عدم انطباق و سوابق کنترل کیفیت", icon: BadgeCheck, table: "quality_records", columns: ["record_no","title","inspection_type","inspected_at","inspector","status"], fields: [
+    {name:"project_id",label:"پروژه",type:"select",lookup:"projects"},{name:"document_id",label:"مدرک مرتبط",type:"select",lookup:"project_documents"},{name:"record_no",label:"شماره گزارش"},{name:"title",label:"عنوان بازرسی",required:true},
+    {name:"inspection_type",label:"نوع بازرسی"},{name:"inspected_at",label:"تاریخ بازرسی",type:"date"},{name:"inspector",label:"بازرس"},
+    {name:"status",label:"نتیجه",type:"select",options:[{value:"pending",label:"در انتظار"},{value:"accepted",label:"مورد تأیید"},{value:"rejected",label:"ردشده"},{value:"nonconformity",label:"عدم انطباق"},{value:"closed",label:"بسته‌شده"}]},
+    {name:"nonconformity_no",label:"شماره عدم انطباق"},{name:"description",label:"شرح",type:"textarea"}
+  ]},
+  { id: "handover", title: "تحویل پروژه", desc: "تحویل موقت، تحویل جزئی، رفع نقص و تحویل قطعی", icon: FileCheck2, table: "handover_events", columns: ["project_id","event_type","event_date","status","outstanding_items"], fields: [
+    {name:"project_id",label:"پروژه",type:"select",lookup:"projects",required:true},{name:"event_type",label:"نوع تحویل",type:"select",options:[{value:"temporary",label:"تحویل موقت"},{value:"partial",label:"تحویل جزئی"},{value:"final",label:"تحویل قطعی"},{value:"defects_clearance",label:"رفع نواقص"}]},
+    {name:"event_date",label:"تاریخ",type:"date"},{name:"status",label:"وضعیت",type:"select",options:[{value:"planned",label:"برنامه‌ریزی‌شده"},{value:"requested",label:"درخواست‌شده"},{value:"inspected",label:"بازدیدشده"},{value:"accepted",label:"پذیرفته‌شده"},{value:"rejected",label:"ردشده"},{value:"completed",label:"تکمیل‌شده"}]},
+    {name:"outstanding_items",label:"تعداد نواقص باز",type:"number"},{name:"description",label:"توضیحات",type:"textarea"}
+  ]},
+  { id: "finance", title: "هزینه‌ها و درآمدها", desc: "ثبت گردش مالی، هزینه‌ها و تعهدات پروژه", icon: Landmark, table: "project_cost_entries", columns: ["entry_type","title","project_id","contract_id","amount","entry_date","status"], fields: [
+    {name:"project_id",label:"پروژه",type:"select",lookup:"projects"},{name:"contract_id",label:"قرارداد",type:"select",lookup:"contracts"},{name:"entry_type",label:"نوع گردش",type:"select",options:[{value:"income",label:"درآمد"},{value:"cost",label:"هزینه"},{value:"payment",label:"پرداخت"},{value:"receipt",label:"دریافت"},{value:"commitment",label:"تعهد"}]},
+    {name:"title",label:"شرح گردش مالی",required:true},{name:"amount",label:"مبلغ",type:"number"},{name:"entry_date",label:"تاریخ",type:"date"},{name:"reference_no",label:"شماره مرجع"},
+    {name:"status",label:"وضعیت",type:"select",options:[{value:"draft",label:"پیش‌نویس"},{value:"registered",label:"ثبت‌شده"},{value:"approved",label:"تأییدشده"},{value:"paid",label:"پرداخت‌شده"},{value:"cancelled",label:"لغوشده"}]},{name:"notes",label:"توضیحات",type:"textarea"}
+  ]},
   { id: "reports", title: "گزارش‌های مدیریتی", desc: "گزارش‌ها و شاخص‌های عملکرد", icon: Gauge },
   { id: "settings", title: "تنظیمات و دسترسی‌ها", desc: "کاربران، نقش‌ها و تنظیمات شرکت", icon: Settings }
 ];
@@ -134,7 +188,9 @@ export default function App() {
     if(!company||!activeModule?.table)return;
     let alive=true;
     (async()=>{
-      const {data,error}=await supabase.from(activeModule.table!).select("*").eq("company_id",company.id).order("created_at",{ascending:false});
+      let request=supabase.from(activeModule.table!).select("*").eq("company_id",company.id);
+      if(activeModule.filter)request=request.eq(activeModule.filter.field,activeModule.filter.value);
+      const {data,error}=await request.order("created_at",{ascending:false});
       if(!alive)return;
       if(error){notify("دریافت اطلاعات ناموفق بود: "+error.message);setRows([]);return;}
       setRows((data||[]) as Row[]);
@@ -180,7 +236,7 @@ export default function App() {
   }
   async function saveRecord(e:FormEvent<HTMLFormElement>){
     e.preventDefault();if(!company||!activeModule?.table)return;setSaving(true);
-    const payload:Record<string,any>={company_id:company.id};
+    const payload:Record<string,any>={company_id:company.id,...(activeModule.fixed||{})};
     (activeModule.fields||[]).forEach(f=>{
       const value=form[f.name]?.trim()||null;
       payload[f.name]=f.type==="number"?(value===null?0:Number(value)):value;
@@ -190,7 +246,9 @@ export default function App() {
         ? await supabase.from(activeModule.table).update(payload).eq("id",editing.id).eq("company_id",company.id)
         : await supabase.from(activeModule.table).insert(payload);
       if(result.error)throw result.error;
-      const {data,error}=await supabase.from(activeModule.table).select("*").eq("company_id",company.id).order("created_at",{ascending:false});
+      let request=supabase.from(activeModule.table).select("*").eq("company_id",company.id);
+      if(activeModule.filter)request=request.eq(activeModule.filter.field,activeModule.filter.value);
+      const {data,error}=await request.order("created_at",{ascending:false});
       if(error)throw error;
       setRows((data||[]) as Row[]);setModal(false);notify(editing?"تغییرات ذخیره شد.":"اطلاعات ثبت شد.");
     }catch(error:any){notify("ذخیره انجام نشد: "+error.message);}
@@ -203,7 +261,7 @@ export default function App() {
     setRows(old=>old.filter(x=>x.id!==row.id));notify("مورد حذف شد.");
   }
   function lookupLabel(field:string,value:any){
-    const map:Record<string,string>={employer_entity_id:"entities",consultant_entity_id:"entities",counterparty_entity_id:"entities",entity_id:"entities",project_id:"projects",tender_id:"tenders",parent_contract_id:"contracts"};
+    const map:Record<string,string>={employer_entity_id:"entities",consultant_entity_id:"entities",counterparty_entity_id:"entities",sender_entity_id:"entities",receiver_entity_id:"entities",entity_id:"entities",project_id:"projects",tender_id:"tenders",parent_contract_id:"contracts",contract_id:"contracts",progress_bill_id:"progress_bills",document_id:"project_documents"};
     const key=map[field];return key?lookups[key]?.find(x=>x.id===value)?.label||"—":pretty(value);
   }
   function cellLabel(field:string,value:any){
