@@ -571,26 +571,25 @@ CREATE OR REPLACE FUNCTION private.accept_company_invitations()
  SECURITY DEFINER
  SET search_path TO ''
 AS $function$
-declare v_uid uuid := (select auth.uid()); v_email text; v_count integer := 0;
+declare v_uid uuid:=(select auth.uid()); v_email text; v_count integer:=0;
 begin
  if v_uid is null then raise exception 'Authentication required'; end if;
  select lower(u.email) into v_email from auth.users u where u.id=v_uid;
  if v_email is null or v_email='' then raise exception 'An email address is required to accept company invitations'; end if;
+ update public.company_invitations set status='expired'
+ where lower(email)=v_email and status='pending' and expires_at<=now();
  with pending as (
-   select i.id,i.company_id,i.role
-   from public.company_invitations i
-   where lower(i.email)=v_email and i.status='pending' and i.expires_at>now()
-   for update
+  select i.id,i.company_id,i.role from public.company_invitations i
+  where lower(i.email)=v_email and i.status='pending' and i.expires_at>now() for update
  ), memberships as (
-   insert into public.company_memberships(company_id,user_id,role,is_active,email)
-   select p.company_id,v_uid,p.role,true,v_email from pending p
-   on conflict(company_id,user_id) do update
-     set is_active=true,role=excluded.role,email=excluded.email
-   returning company_id
+  insert into public.company_memberships(company_id,user_id,role,is_active,email)
+  select p.company_id,v_uid,p.role,true,v_email from pending p
+  on conflict(company_id,user_id) do update set is_active=true,role=excluded.role,email=excluded.email
+  returning company_id
  )
  update public.company_invitations i set status='accepted',accepted_at=now()
- where i.id in (select id from pending);
- get diagnostics v_count = row_count;
+ where i.id in(select id from pending);
+ get diagnostics v_count=row_count;
  return v_count;
 end;
 $function$
@@ -893,7 +892,7 @@ CREATE POLICY company_memberships_protect_owner_delete ON public.company_members
 CREATE POLICY company_memberships_protect_owner_update ON public.company_memberships AS restrictive FOR UPDATE TO authenticated USING (((role <> 'owner'::text) AND ((role <> 'company_admin'::text) OR private.is_company_owner(company_id)))) WITH CHECK (((role <> 'owner'::text) AND ((role <> 'company_admin'::text) OR private.is_company_owner(company_id))));
 CREATE POLICY memberships_admin_delete ON public.company_memberships AS permissive FOR DELETE TO authenticated USING (private.is_company_admin(company_id));
 CREATE POLICY memberships_admin_manage ON public.company_memberships AS permissive FOR UPDATE TO authenticated USING (private.is_company_admin(company_id)) WITH CHECK (private.is_company_admin(company_id));
-CREATE POLICY memberships_read_company ON public.company_memberships AS permissive FOR SELECT TO authenticated USING (private.is_company_member(company_id));
+CREATE POLICY memberships_read_company ON public.company_memberships AS permissive FOR SELECT TO authenticated USING (((user_id = ( SELECT auth.uid() AS uid)) OR private.is_company_admin(company_id)));
 CREATE POLICY company_role_permissions_delete_admin ON public.company_role_permissions AS permissive FOR DELETE TO authenticated USING ((private.is_company_admin(company_id) AND (role <> ALL (ARRAY['owner'::text, 'company_admin'::text]))));
 CREATE POLICY company_role_permissions_insert_admin ON public.company_role_permissions AS permissive FOR INSERT TO authenticated WITH CHECK (private.is_company_admin(company_id));
 CREATE POLICY company_role_permissions_read_role ON public.company_role_permissions AS permissive FOR SELECT TO authenticated USING ((private.is_company_admin(company_id) OR (private.is_company_member(company_id) AND (EXISTS ( SELECT 1
