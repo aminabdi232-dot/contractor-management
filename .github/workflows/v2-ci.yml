@@ -9,6 +9,8 @@ on:
     paths:
       - "v2/**"
       - ".github/workflows/v2-ci.yml"
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -21,4 +23,16 @@ jobs:
         with:
           node-version: 20
       - run: npm install
+      - name: Apply non-breaking dependency security fixes
+        run: npm audit fix || true
       - run: npm run build
+      - name: Save reproducible dependency lockfile
+        if: success()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package.json package-lock.json
+          if ! git diff --cached --quiet; then
+            git commit -m "chore: lock V2 dependencies [skip ci]"
+            git push origin HEAD:${GITHUB_REF_NAME}
+          fi
