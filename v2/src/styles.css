@@ -683,3 +683,44 @@ td{color:#243b56}
     font-size:14px!important;
   }
 }
+
+
+/* Compact company actions: half-width compared with the full-width enter button */
+.company-picker-card .company-picker .company-add-button,
+.company-picker-card .company-picker .company-rename-button,
+.company-picker-card .company-picker .company-delete-button{
+  width:50%!important;
+  min-height:36px!important;
+  height:36px!important;
+  justify-self:center;
+  margin-left:auto!important;
+  margin-right:auto!important;
+  padding:6px 10px!important;
+  border-radius:10px!important;
+  font-size:13px!important;
+}
+.company-picker-card .company-picker .company-add-button{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  border:1px solid #c9e2d9;
+  background:#eff9f5;
+  color:#176b59;
+  font-weight:800;
+}
+.company-picker-card .company-picker .company-rename-button,
+.company-picker-card .company-picker .company-delete-button{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+}
+@media(max-width:680px){
+  .company-picker-card .company-picker .company-add-button,
+  .company-picker-card .company-picker .company-rename-button,
+  .company-picker-card .company-picker .company-delete-button{
+    width:50%!important;
+    min-height:34px!important;
+    height:34px!important;
+    font-size:12.5px!important;
+  }
+}
