@@ -780,3 +780,19 @@ td{color:#243b56}
   .app-shell .tender-tabs{gap:6px;padding:7px 7px 0}
   .app-shell .tender-tabs button{flex:1;min-height:42px;padding:8px 7px;font-size:12.5px!important}
 }
+
+
+/* Make inactive tender tabs unmistakably distinct from the tab rail */
+.app-shell .tender-tabs button:not(.active){
+  color:#183d50!important;
+  background:linear-gradient(180deg,#c8dce8 0%,#a9c8d8 100%)!important;
+  border:1px solid #86aebe!important;
+  border-bottom:1px solid #789eaf!important;
+  text-shadow:0 1px 0 rgba(255,255,255,.72);
+  box-shadow:0 3px 7px rgba(28,66,84,.18),inset 0 1px 0 rgba(255,255,255,.9),inset 0 -2px 0 rgba(74,119,139,.12);
+}
+.app-shell .tender-tabs button:not(.active):hover{
+  color:#10384c!important;
+  background:linear-gradient(180deg,#d9eaf2 0%,#bdd7e4 100%)!important;
+  border-color:#6f9fb3!important;
+}
