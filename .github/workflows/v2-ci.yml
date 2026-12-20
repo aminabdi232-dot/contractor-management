@@ -25,6 +25,8 @@ jobs:
       - run: npm install
       - name: Apply non-breaking dependency security fixes
         run: npm audit fix || true
+      - name: Fail on high or critical dependency advisories
+        run: npm audit --audit-level=high
       - run: npm run build
       - name: Save reproducible dependency lockfile
         if: success()
