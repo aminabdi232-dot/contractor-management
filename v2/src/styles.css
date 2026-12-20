@@ -257,9 +257,6 @@ td{color:#243b56}
 @media(max-width:390px){.home-head-actions{flex-direction:column-reverse;align-items:flex-end}.home-head-actions .company-mark{display:none}.home-customize-list{grid-template-columns:1fr}}
 
 
-/* Unified soft mint icon color across the entire interface */
-.app-shell svg,.app-shell svg *,.auth-screen svg,.auth-screen svg *{color:#79ad98!important;stroke:#79ad98!important}
-
 /* Soft mint navigation rail coordinated with the teal interface */
 .app-shell .sidebar{
   background:linear-gradient(180deg,#e1eee9 0%,#e9f2ee 58%,#dceae4 100%);
@@ -277,12 +274,8 @@ td{color:#243b56}
   background:linear-gradient(90deg,#cce2d7,#c2ddcf);
   box-shadow:inset -3px 0 #5caa87;
   color:#214c3b;
-}
-.app-shell .side-link.selected svg{color:#438c6c}
-.app-shell .side-caption{color:#718f82}
-.app-shell .sidebar-bottom{border-top-color:#c5d9cf;color:#58836e}
-.app-shell .sidebar-bottom svg{color:#58836e}
-.app-shell .module-tile .tile-icon{
+}.app-shell .side-caption{color:#718f82}
+.app-shell .sidebar-bottom{border-top-color:#c5d9cf;color:#58836e}.app-shell .module-tile .tile-icon{
   width:52px;height:52px;min-width:52px;min-height:52px;flex:0 0 52px;
   display:grid;place-items:center;
 }
@@ -295,7 +288,19 @@ td{color:#243b56}
 }
 
 
-/* Force icon tint even when an SVG has a hard-coded white stroke */
-.app-shell svg,.auth-screen svg{
-  filter:brightness(0) saturate(100%) invert(69%) sepia(11%) saturate(750%) hue-rotate(103deg) brightness(91%) contrast(88%) !important;
+/* Soft coordinated background for module and record tiles */
+.app-shell .module-tile,
+.app-shell .scope-choice-card,
+.app-shell .record-card{
+  background:#eaf2ee;
+  border-color:#d6e5dc;
 }
+.app-shell .module-tile:hover,
+.app-shell .scope-choice-card:hover{
+  background:#e2eee7;
+  border-color:#b9d4c5;
+}
+.app-shell .record-card-head{border-bottom-color:#d6e5dc}
+.app-shell .record-card-actions{border-top-color:#d6e5dc}
+.app-shell .record-card-actions button{background:#f5f8f6;border-color:#d3e1d8}
+.app-shell .record-card-actions button:hover{background:#e2eee7}
