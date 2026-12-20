@@ -229,6 +229,9 @@ export default function App() {
   const [form,setForm] = useState<Record<string,string>>({});
   const [authMode,setAuthMode] = useState<"login"|"signup">("login");
   const [selectedFile,setSelectedFile] = useState<File|null>(null);
+  const [addingEntityFor,setAddingEntityFor] = useState<string|null>(null);
+  const [newEntity,setNewEntity] = useState({entity_type:"organization",display_name:"",phone:"",mobile:"",email:"",national_id:""});
+  const [entitySaving,setEntitySaving] = useState(false);
 
   const currentCompanyRole=companies.find(c=>c.id===company?.id)?.role;
   const isCompanyAdmin=currentCompanyRole==="owner"||currentCompanyRole==="company_admin";
@@ -379,6 +382,21 @@ export default function App() {
     const next:Record<string,string>={};
     (activeModule?.fields||[]).forEach(f=>{next[f.name]=row?.[f.name]===null||row?.[f.name]===undefined?"":String(row[f.name]);});
     setForm(next);setSelectedFile(null);setModal(true);
+  }
+  async function saveNewEntity(){
+    if(!company||!addingEntityFor||!newEntity.display_name.trim())return;
+    setEntitySaving(true);
+    try{
+      const payload={company_id:company.id,entity_type:newEntity.entity_type,display_name:newEntity.display_name.trim(),phone:newEntity.phone.trim()||null,mobile:newEntity.mobile.trim()||null,email:newEntity.email.trim()||null,national_id:newEntity.national_id.trim()||null};
+      const {data,error}=await supabase.from("entities").insert(payload).select("id,display_name").single();
+      if(error)throw error;
+      setLookups(old=>({...old,entities:[...(old.entities||[]),{id:data.id,label:data.display_name}].sort((a,b)=>a.label.localeCompare(b.label,"fa"))}));
+      setForm(old=>({...old,[addingEntityFor]:data.id}));
+      setAddingEntityFor(null);
+      setNewEntity({entity_type:"organization",display_name:"",phone:"",mobile:"",email:"",national_id:""});
+      notify("شخص یا سازمان ثبت شد و به فهرست اشخاص اضافه شد.");
+    }catch(error:any){notify("ثبت شخص/سازمان ناموفق بود: "+(error.message||"خطای نامشخص"));}
+    finally{setEntitySaving(false);}
   }
   async function saveRecord(e:FormEvent<HTMLFormElement>){
     e.preventDefault();if(!company||!activeModule?.table)return;setSaving(true);
