@@ -68,7 +68,7 @@ const issuingSteps: StepDef[] = [
     {id:"drawings_uploaded",label:"نقشه‌ها، مشخصات فنی و مدارک مرجع پیوست شد",fileHint:"نقشه‌ها و مشخصات فنی"},
     {id:"budget_approved",label:"بودجه و سقف اعتبار واگذاری تأیید شد"}
   ]},
-  {id:"documents",title:"۲. تهیه اسناد مناقصه",description:"مدارک یکسان و قابل ارزیابی برای همه دعوت‌شدگان تهیه شود.",tasks:[
+  {id:"documents",title:"۲. تهیه اسناد مناقصه",description:"مدارک یکسان و قابل ارزیابی برای انتشار و دریافت پیشنهادها تهیه شود.",tasks:[
     {id:"instructions",label:"دستورالعمل شرکت در مناقصه تدوین شد",fileHint:"دستورالعمل مناقصه"},
     {id:"conditions",label:"شرایط عمومی و خصوصی و الزامات قراردادی تنظیم شد",fileHint:"شرایط و پیش‌نویس قرارداد"},
     {id:"technical_specs",label:"شرح خدمات و مشخصات فنی تهیه شد",fileHint:"شرح کار و مشخصات فنی"},
@@ -85,7 +85,7 @@ const issuingSteps: StepDef[] = [
     {id:"offers_log",label:"تعداد و مشخصات کلی پیشنهادهای دریافتی ثبت شد",fileHint:"گزارش دریافت پیشنهادها"},
     {id:"technical_envelopes",label:"پاکت‌های فنی دریافت و وضعیت پلمب ثبت شد",fileHint:"مدارک پاکت فنی"},
     {id:"financial_envelopes",label:"پاکت‌های مالی دریافت و تا زمان مجاز حفاظت شد",fileHint:"مدارک پاکت مالی"},
-    {id:"guarantees",label:"ضمانت‌نامه‌ها و اعتبار آن‌ها کنترل شد",fileHint:"ضمانت‌نامه‌های شرکت‌کنندگان"}
+    {id:"guarantees",label:"ضمانت‌نامه‌های دریافتی و اعتبار آن‌ها کنترل شد",fileHint:"گزارش کنترل ضمانت‌نامه‌ها"}
   ]},
   {id:"evaluation",title:"۵. ارزیابی فنی و مالی",description:"ارزیابی مستند، قابل ردیابی و بر اساس معیارهای اعلام‌شده انجام شود.",tasks:[
     {id:"admin_check",label:"کامل‌بودن مدارک پیشنهادهای دریافتی کنترل شد",fileHint:"چک‌لیست کنترل مدارک"},
@@ -112,7 +112,7 @@ const issuingSteps: StepDef[] = [
 
 const emptyForm = {
   tender_no:"",title:"",project_id:"",employer_entity_id:"",tender_type:"public_single_stage",
-  submission_deadline:"",estimated_amount:"",status:"draft",notes:"",invited_bidders:"",scope_summary:""
+  submission_deadline:"",estimated_amount:"",status:"draft",notes:"",scope_summary:""
 };
 
 function normalizeTenderNumber(value:string){return value.replace(/[۰-۹]/g,d=>String("۰۱۲۳۴۵۶۷۸۹".indexOf(d))).replace(/[٠-٩]/g,d=>String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/[٬,،\s]/g,"").replace(/٫/g,".");}
@@ -189,7 +189,7 @@ export function TenderWorkflowPanel({companyId,companyName,mode,archiveOnly=fals
     try{
       const payload:any={
         company_id:companyId,tender_role:mode,tender_no:form.tender_no.trim()||null,title:form.title.trim(),
-        project_id:form.project_id||null,employer_entity_id:form.employer_entity_id||null,
+        project_id:form.project_id||null,employer_entity_id:mode==="participating"?(form.employer_entity_id||null):null,
         tender_type:form.tender_type||"other",submission_deadline:form.submission_deadline||null,
         estimated_amount:form.estimated_amount?Number(form.estimated_amount.replace(/,/g,"")):null,
         status:form.status||"draft",notes:form.notes.trim()||null,
