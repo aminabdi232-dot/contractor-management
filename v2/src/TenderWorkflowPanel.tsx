@@ -136,7 +136,7 @@ export function TenderWorkflowPanel({companyId,mode,archiveOnly=false,canCreate,
   const [uploading,setUploading]=useState<string|null>(null);
   const [search,setSearch]=useState("");
   const [pendingFiles,setPendingFiles]=useState<Record<string,File|null>>({});
-  const [detailTab,setDetailTab]=useState<"workflow"|"summary">("workflow");
+  const [detailTab,setDetailTab]=useState<"workflow"|"summary">("summary");
 
   const refresh=async()=>{
     setLoading(true);
@@ -161,7 +161,7 @@ export function TenderWorkflowPanel({companyId,mode,archiveOnly=false,canCreate,
 
   const filtered=useMemo(()=>records.filter(r=>JSON.stringify(r).toLowerCase().includes(search.toLowerCase())),[records,search]);
   const resetEditor=()=>{
-    setSelected(null);setEditorOpen(false);setForm({...emptyForm});setChecklist({});setFiles([]);setPendingFiles({});setExpanded(steps[0].id);setDetailTab("workflow");
+    setSelected(null);setEditorOpen(false);setForm({...emptyForm});setChecklist({});setFiles([]);setPendingFiles({});setExpanded(steps[0].id);setDetailTab("summary");
   };
   const openEditor=(row:TenderRow|null)=>{
     if(!row){resetEditor();setEditorOpen(true);return;}
@@ -171,7 +171,7 @@ export function TenderWorkflowPanel({companyId,mode,archiveOnly=false,canCreate,
       tender_no:row.tender_no||"",title:row.title||"",project_id:row.project_id||"",employer_entity_id:row.employer_entity_id||"",
       tender_type:row.tender_type||"public_single_stage",submission_deadline:row.submission_deadline||"",
       estimated_amount:row.estimated_amount===null||row.estimated_amount===undefined?"":String(row.estimated_amount),
-      status:row.status||"draft",notes:row.notes||"",invited_bidders:d.invited_bidders||"",scope_summary:d.scope_summary||""
+      status:row.status||"draft",notes:row.notes||"",invited_bidders:d.invited_bidders||"",scope_summary:d.scope_summary||"",documents_delivery_deadline:d.documents_delivery_deadline||"",deadline_reminder_days:d.deadline_reminder_days||""
     });
     setChecklist(row.workflow_checklist||{});
     setFiles(Array.isArray(row.workflow_files)?row.workflow_files:[]);
@@ -188,13 +188,13 @@ export function TenderWorkflowPanel({companyId,mode,archiveOnly=false,canCreate,
         tender_type:form.tender_type||"other",submission_deadline:form.submission_deadline||null,
         estimated_amount:form.estimated_amount?Number(form.estimated_amount.replace(/,/g,"")):null,
         status:form.status||"draft",notes:form.notes.trim()||null,
-        workflow_data:{invited_bidders:form.invited_bidders,scope_summary:form.scope_summary},workflow_checklist:checklist
+        workflow_data:{invited_bidders:form.invited_bidders,scope_summary:form.scope_summary,documents_delivery_deadline:form.documents_delivery_deadline||null,deadline_reminder_days:form.deadline_reminder_days||null},workflow_checklist:checklist
       };
       const result=selected
         ? await supabase.from("tenders").update(payload).eq("id",selected.id).eq("company_id",companyId).select("*").single()
         : await supabase.from("tenders").insert(payload).select("*").single();
       if(result.error)throw result.error;
-      setSelected(result.data as TenderRow);
+      setSelected(result.data as TenderRow);setDetailTab("workflow");
       setFiles(Array.isArray(result.data.workflow_files)?result.data.workflow_files:files);
       await refresh();
       notify(selected?"پرونده مناقصه ذخیره شد.":"پرونده مناقصه ایجاد شد. اکنون می‌توانی مراحل و مدارک آن را تکمیل کنی.");
@@ -284,7 +284,7 @@ export function TenderWorkflowPanel({companyId,mode,archiveOnly=false,canCreate,
         <div className="tender-head-actions">{selected&&<button className="outline-button" onClick={exportReport}><Download size={15}/> دریافت گزارش پرونده</button>}<button className="outline-button" onClick={()=>{resetEditor();}}><ArrowRight size={16}/> فهرست پرونده‌ها</button><button className="primary" onClick={()=>void save()} disabled={saving||!(selected?canUpdate:canCreate)}><Save size={16}/> ذخیره اطلاعات پایه</button></div>
       </div>
       <div className="tender-progress"><div><span>پیشرفت چک‌لیست</span><b>{p.percent.toLocaleString("fa-IR")}٪</b></div><div className="tender-progress-track"><span style={{width:p.percent+"%"}}/></div></div>
-      <div className="tender-tabs"><button className={detailTab==="workflow"?"active":""} onClick={()=>setDetailTab("workflow")}>مراحل و مدارک</button><button className={detailTab==="summary"?"active":""} onClick={()=>setDetailTab("summary")}>خلاصه پرونده</button></div>
+      <div className="tender-tabs"><button className={detailTab==="summary"?"active":""} onClick={()=>setDetailTab("summary")}>۱. اطلاعات پایه مناقصه</button><button className={detailTab==="workflow"?"active":""} onClick={()=>setDetailTab("workflow")}>۲. مراحل و مدارک</button></div>
       {detailTab==="workflow"?<>
         <div className="tender-steps">{steps.map((step,index)=>{
           const done=step.tasks.filter(t=>checklist[t.id]).length;
@@ -313,7 +313,9 @@ export function TenderWorkflowPanel({companyId,mode,archiveOnly=false,canCreate,
         <label>پروژه مرتبط<select value={form.project_id} onChange={e=>setForm(v=>({...v,project_id:e.target.value}))}><option value="">بدون پروژه</option>{projects.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
         <label>{mode==="participating"?"کارفرما":"واحد برگزارکننده / طرف دعوت‌شونده"}<select value={form.employer_entity_id} onChange={e=>setForm(v=>({...v,employer_entity_id:e.target.value}))}><option value="">انتخاب کنید</option>{entities.map(x=><option key={x.id} value={x.id}>{x.display_name}</option>)}</select></label>
         <label>نوع مناقصه<select value={form.tender_type} onChange={e=>setForm(v=>({...v,tender_type:e.target.value}))}><option value="public_single_stage">عمومی تک‌مرحله‌ای</option><option value="public_two_stage">عمومی دو‌مرحله‌ای</option><option value="limited">محدود</option><option value="price_inquiry">استعلام قیمت</option><option value="negotiated">ترک تشریفات</option><option value="other">سایر</option></select></label>
-        <label>مهلت ارائه / دریافت پیشنهاد<input type="date" value={form.submission_deadline} onChange={e=>setForm(v=>({...v,submission_deadline:e.target.value}))}/></label>
+        <label>زمان تحویل اسناد مناقصه<input type="date" value={form.documents_delivery_deadline||""} onChange={e=>setForm(v=>({...v,documents_delivery_deadline:e.target.value}))}/></label>
+        <label>مهلت نهایی ارائه / دریافت پیشنهاد<input type="date" value={form.submission_deadline} onChange={e=>setForm(v=>({...v,submission_deadline:e.target.value}))}/></label>
+        <label>هشدار صفحه اصلی<select value={form.deadline_reminder_days||""} onChange={e=>setForm(v=>({...v,deadline_reminder_days:e.target.value}))}><option value="">بدون هشدار</option><option value="1">۱ روز مانده</option><option value="2">۲ روز مانده</option><option value="3">۳ روز مانده</option><option value="5">۵ روز مانده</option><option value="7">۷ روز مانده</option><option value="10">۱۰ روز مانده</option><option value="14">۱۴ روز مانده</option></select></label>
         <label>برآورد اولیه (ریال)<input inputMode="decimal" value={form.estimated_amount} onChange={e=>setForm(v=>({...v,estimated_amount:e.target.value.replace(/[^0-9,]/g,"")}))}/></label>
         <label>وضعیت<select value={form.status} onChange={e=>setForm(v=>({...v,status:e.target.value}))}>{(mode==="participating"?[{value:"draft",label:"پیش‌نویس"},{value:"preparing",label:"در حال تهیه پیشنهاد"},{value:"submitted",label:"پیشنهاد ارائه‌شده"},{value:"won",label:"برنده"},{value:"lost",label:"عدم انتخاب"},{value:"cancelled",label:"لغوشده"}]:[{value:"draft",label:"پیش‌نویس"},{value:"preparing",label:"در حال تهیه اسناد"},{value:"receiving_offers",label:"دریافت پیشنهادها"},{value:"evaluation",label:"در حال ارزیابی"},{value:"awarded",label:"انتخاب پیمانکار"},{value:"cancelled",label:"لغوشده"}]).map(x=><option key={x.value} value={x.value}>{x.label}</option>)}</select></label>
         <label className="wide">پیمانکاران دعوت‌شونده / فهرست پیشنهاددهندگان<input value={form.invited_bidders} onChange={e=>setForm(v=>({...v,invited_bidders:e.target.value}))} placeholder="نام شرکت‌ها را با ویرگول جدا کن"/></label>
