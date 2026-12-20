@@ -31,7 +31,10 @@ Deno.serve(async(req:Request)=>{
    if(change.error)throw change.error;
    return json({ok:true,added_existing:true,message:"کاربر موجود به شرکت اضافه یا عضویت غیرفعال او فعال شد."});
   }
-  const {data:pending,error:pendingError}=await admin.from("company_invitations").select("id").eq("company_id",companyId).eq("email",email).eq("status","pending").maybeSingle();
+  const now=new Date().toISOString();
+  const {error:expireError}=await admin.from("company_invitations").update({status:"expired"}).eq("company_id",companyId).eq("email",email).eq("status","pending").lte("expires_at",now);
+  if(expireError)throw expireError;
+  const {data:pending,error:pendingError}=await admin.from("company_invitations").select("id").eq("company_id",companyId).eq("email",email).eq("status","pending").gt("expires_at",now).maybeSingle();
   if(pendingError)throw pendingError;if(pending)return json({error:"برای این ایمیل دعوت‌نامه فعال وجود دارد."},409);
   const {data:invitation,error:insertError}=await admin.from("company_invitations").insert({company_id:companyId,email,role,invited_by:user.id}).select("id").single();
   if(insertError)throw insertError;
