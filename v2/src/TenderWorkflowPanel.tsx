@@ -15,6 +15,7 @@ type Props = {
   canCreate: boolean;
   canUpdate: boolean;
   canDelete: boolean;
+  canManageDefaults: boolean;
   notify: (message: string) => void;
   onBack: () => void;
 };
@@ -126,7 +127,7 @@ function progressFor(steps: StepDef[], checklist: Record<string, boolean>) {
   return {done,total:all.length,percent:all.length?Math.round(done*100/all.length):0};
 }
 
-export function TenderWorkflowPanel({companyId,companyName,mode,archiveOnly=false,canCreate,canUpdate,canDelete,notify,onBack}:Props) {
+export function TenderWorkflowPanel({companyId,companyName,mode,archiveOnly=false,canCreate,canUpdate,canDelete,canManageDefaults,notify,onBack}:Props) {
   const steps=mode==="participating"?participatingSteps:issuingSteps;
   const [records,setRecords]=useState<TenderRow[]>([]);
   const [loading,setLoading]=useState(true);
