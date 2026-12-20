@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Activity, BadgeCheck, Building2, CalendarDays, CheckCircle2, ClipboardList, Clock3, FileText, Plus, RefreshCw, ShieldCheck, Trash2, Wallet } from "lucide-react";
 import { supabase } from "./supabase";
+import { openPdfPrintWindow, escapePdfHtml } from "./pdfExport";
+import { formatJalaliDate } from "./PersianDatePicker";
 
 type Props={companyId:string; isOwner?:boolean; notify:(message:string)=>void};
 const roles=[
@@ -48,7 +50,7 @@ export function TeamPanel({companyId,isOwner=false,notify}:Props){
  }
  return <div className="advanced-stack">
   <section className="advanced-card">
-   <div className="advanced-title"><div><span className="eyebrow">مدیریت سازمان</span><h2>اعضای شرکت و دعوت کاربران</h2><p>کاربران موجود را اضافه کن یا برای کاربران جدید دعوت‌نامه ایمیلی بفرست.</p></div><button className="outline-button" onClick={()=>void refresh()}><RefreshCw size={15}/> بروزرسانی</button></div>
+   <div className="advanced-title"><div><span className="eyebrow">مدیریت سازمان</span><h2>اعضای شرکت و دعوت کاربران</h2><p>کاربران موجود را اضافه کن یا برای کاربران جدید دعوت‌نامه ایمیلی بفرست.</p></div><div style={{display:"flex",gap:8,flexWrap:"wrap"}}><button className="outline-button" onClick={()=>void exportPdf()}><FileText size={15}/> خروجی PDF</button><button className="outline-button" onClick={()=>void refresh()}><RefreshCw size={15}/> بروزرسانی</button></div></div>
    <form className="invite-form" onSubmit={invite}>
     <label>ایمیل کاربر<input type="email" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="user@example.com"/></label>
     <label>نقش سازمانی<select value={role} onChange={e=>setRole(e.target.value)}>{roles.filter(r=>r.value!=="company_admin"||isOwner).map(r=><option key={r.value} value={r.value}>{r.label}</option>)}</select></label>
@@ -153,6 +155,13 @@ export function ReportsPanel({companyId}:{companyId:string}){
  const cards=[
   ["پروژه‌ها",data.projects,Building2],["قراردادها",data.contracts,FileText],["مناقصات",data.tenders,ClipboardList],["صورت‌وضعیت‌ها",data.bills,Wallet],["ادعاها",data.claims,Clock3],["گردش‌های مالی",data.finance,Activity]
  ];
+ const exportPdf=async()=>{
+  const rows=cards.map(([label,value]:any)=>"<tr><td>"+escapePdfHtml(label)+"</td><td>"+escapePdfHtml(fmt(Number(value)||0))+"</td></tr>").join("");
+  const today=new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Tehran"});
+  const body="<article class='page'><h1>گزارش عملکرد شرکت</h1><p class='meta'>تاریخ تهیه گزارش: "+escapePdfHtml(formatJalaliDate(today))+"</p><table><thead><tr><th>شاخص</th><th>مقدار</th></tr></thead><tbody>"+rows+"</tbody></table><h2>خلاصه مالی ثبت‌شده</h2><table><tbody><tr><th>درآمد / دریافت</th><td>"+escapePdfHtml(fmt(data.income))+"</td></tr><tr><th>هزینه / پرداخت</th><td>"+escapePdfHtml(fmt(data.cost))+"</td></tr><tr><th>تعهدات و سایر گردش‌ها</th><td>"+escapePdfHtml(fmt(data.commitment))+"</td></tr><tr><th>مانده ساده درآمد منهای هزینه</th><td>"+escapePdfHtml(fmt(data.income-data.cost))+"</td></tr></tbody></table><p class='note'>مبالغ به واحد پول ثبت‌شده در گردش‌های مالی هستند؛ تبدیل ارز انجام نمی‌شود.</p></article>";
+  try{const opened=await openPdfPrintWindow("گزارش عملکرد شرکت",body);if(!opened)window.alert("مرورگر پنجره خروجی PDF را مسدود کرد. اجازه بازشدن پنجره جدید را فعال کن.");}
+  catch(error:any){window.alert("ساخت گزارش PDF ناموفق بود: "+(error.message||"خطای نامشخص"));}
+ };
  return <div className="advanced-stack"><div className="advanced-title"><div><span className="eyebrow">نمای کلی</span><h2>گزارش عملکرد شرکت</h2><p>اطلاعات تجمیعی بر اساس دسترسی کاربر فعلی</p></div><button className="outline-button" onClick={()=>void refresh()}><RefreshCw size={15}/> بروزرسانی</button></div>
   <div className="report-grid">{cards.map(([label,value,Icon]:any)=><div className="report-card" key={label}><span><Icon size={20}/></span><small>{label}</small><b>{fmt(value)}</b></div>)}</div>
   <section className="advanced-card"><div className="advanced-title"><div><h2>خلاصه مالی ثبت‌شده</h2><p>مبالغ به واحد پول ثبت‌شده در گردش‌های مالی هستند؛ تبدیل ارز انجام نمی‌شود.</p></div></div>
