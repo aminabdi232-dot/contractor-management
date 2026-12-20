@@ -106,9 +106,6 @@ export function TenderDocumentsPanel({companyId,companyName,tender,base,canUpdat
   const [committee,setCommittee]=useState<any>(()=>{
     const saved=stored.committee_record||{};
     return {
-      thresholds:{...DEFAULT_THRESHOLDS,...(saved.thresholds||{})},
-      members:Array.isArray(saved.members)?saved.members:DEFAULT_COMMISSION,
-      technical_members:Array.isArray(saved.technical_members)?saved.technical_members:DEFAULT_TECHNICAL,
       meeting_no:"",meeting_date:"",location:"",secretary:"بالاترین مقام واحد فنی و اجرایی",all_members_invited:true,
       yes_votes:"",no_votes:"",abstain_votes:"",
       agenda:"بررسی گزارش ارزیابی پیشنهادها و اتخاذ تصمیم در خصوص نتیجه مناقصه",
