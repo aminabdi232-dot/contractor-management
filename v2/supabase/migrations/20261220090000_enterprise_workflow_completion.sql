@@ -226,3 +226,31 @@ BEGIN
  RETURN v_count;
 END;
 $$;
+
+-- Keep a progress bill's gross amount synchronized with its detailed work items.
+CREATE OR REPLACE FUNCTION private.sync_progress_bill_gross_amount()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=''
+AS $$
+DECLARE old_bill uuid; new_bill uuid;
+BEGIN
+ IF TG_OP IN ('UPDATE','DELETE') THEN old_bill:=OLD.progress_bill_id; END IF;
+ IF TG_OP IN ('INSERT','UPDATE') THEN new_bill:=NEW.progress_bill_id; END IF;
+ IF old_bill IS NOT NULL THEN
+  UPDATE public.progress_bills b SET gross_amount=coalesce((SELECT sum(i.amount) FROM public.progress_bill_items i WHERE i.progress_bill_id=old_bill),0)
+  WHERE b.id=old_bill;
+ END IF;
+ IF new_bill IS NOT NULL AND new_bill IS DISTINCT FROM old_bill THEN
+  UPDATE public.progress_bills b SET gross_amount=coalesce((SELECT sum(i.amount) FROM public.progress_bill_items i WHERE i.progress_bill_id=new_bill),0)
+  WHERE b.id=new_bill;
+ ELSIF new_bill IS NOT NULL AND old_bill IS NULL THEN
+  UPDATE public.progress_bills b SET gross_amount=coalesce((SELECT sum(i.amount) FROM public.progress_bill_items i WHERE i.progress_bill_id=new_bill),0)
+  WHERE b.id=new_bill;
+ END IF;
+ IF TG_OP='DELETE' THEN RETURN OLD; END IF;
+ RETURN NEW;
+END;
+$$;
+REVOKE ALL ON FUNCTION private.sync_progress_bill_gross_amount() FROM PUBLIC,anon,authenticated;
+DROP TRIGGER IF EXISTS progress_bill_items_sync_gross ON public.progress_bill_items;
+CREATE TRIGGER progress_bill_items_sync_gross AFTER INSERT OR UPDATE OR DELETE ON public.progress_bill_items
+FOR EACH ROW EXECUTE FUNCTION private.sync_progress_bill_gross_amount();
