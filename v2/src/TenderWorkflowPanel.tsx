@@ -115,6 +115,9 @@ const emptyForm = {
   submission_deadline:"",estimated_amount:"",status:"draft",notes:"",invited_bidders:"",scope_summary:""
 };
 
+function normalizeTenderNumber(value:string){return value.replace(/[۰-۹]/g,d=>String("۰۱۲۳۴۵۶۷۸۹".indexOf(d))).replace(/[٠-٩]/g,d=>String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/[٬,،\s]/g,"").replace(/٫/g,".");}
+function formatTenderNumber(value:string){const raw=normalizeTenderNumber(value).replace(/[^0-9.-]/g,"");if(!raw||raw==="-"||raw===".")return raw;const negative=raw.startsWith("-");const unsigned=raw.replace(/-/g,"");const parts=unsigned.split(".");const grouped=(parts[0]||"0").replace(/\B(?=(\d{3})+(?!\d))/g,"٬");return ((negative?"-":"")+grouped+(parts.length>1?"٫"+parts.slice(1).join(""):"")).replace(/[0-9]/g,d=>"۰۱۲۳۴۵۶۷۸۹"[Number(d)]);}
+
 function progressFor(steps: StepDef[], checklist: Record<string, boolean>) {
   const all=steps.flatMap(s=>s.tasks);
   const done=all.filter(t=>checklist[t.id]).length;
@@ -318,7 +321,7 @@ export function TenderWorkflowPanel({companyId,mode,archiveOnly=false,canCreate,
         <label>زمان تحویل اسناد مناقصه<PersianDatePicker value={form.documents_delivery_deadline||""} onChange={value=>setForm(v=>({...v,documents_delivery_deadline:value}))}/></label>
         <label>مهلت نهایی ارائه / دریافت پیشنهاد<PersianDatePicker value={form.submission_deadline||""} onChange={value=>setForm(v=>({...v,submission_deadline:value}))}/></label>
         <label>هشدار صفحه اصلی<select value={form.deadline_reminder_days||""} onChange={e=>setForm(v=>({...v,deadline_reminder_days:e.target.value}))}><option value="">بدون هشدار</option><option value="1">۱ روز مانده</option><option value="2">۲ روز مانده</option><option value="3">۳ روز مانده</option><option value="5">۵ روز مانده</option><option value="7">۷ روز مانده</option><option value="10">۱۰ روز مانده</option><option value="14">۱۴ روز مانده</option></select></label>
-        <label>برآورد اولیه (ریال)<input inputMode="decimal" value={form.estimated_amount} onChange={e=>setForm(v=>({...v,estimated_amount:e.target.value.replace(/[^0-9,]/g,"")}))}/></label>
+        <label>برآورد اولیه (ریال)<input type="text" inputMode="decimal" value={formatTenderNumber(form.estimated_amount||"")} onChange={e=>setForm(v=>({...v,estimated_amount:normalizeTenderNumber(e.target.value).replace(/[^0-9.-]/g,"")}))}/></label>
         <label>وضعیت<select value={form.status} onChange={e=>setForm(v=>({...v,status:e.target.value}))}>{(mode==="participating"?[{value:"draft",label:"پیش‌نویس"},{value:"preparing",label:"در حال تهیه پیشنهاد"},{value:"submitted",label:"پیشنهاد ارائه‌شده"},{value:"won",label:"برنده"},{value:"lost",label:"عدم انتخاب"},{value:"cancelled",label:"لغوشده"}]:[{value:"draft",label:"پیش‌نویس"},{value:"preparing",label:"در حال تهیه اسناد"},{value:"receiving_offers",label:"دریافت پیشنهادها"},{value:"evaluation",label:"در حال ارزیابی"},{value:"awarded",label:"انتخاب پیمانکار"},{value:"cancelled",label:"لغوشده"}]).map(x=><option key={x.value} value={x.value}>{x.label}</option>)}</select></label>
         <label className="wide">پیمانکاران دعوت‌شونده / فهرست پیشنهاددهندگان<input value={form.invited_bidders} onChange={e=>setForm(v=>({...v,invited_bidders:e.target.value}))} placeholder="نام شرکت‌ها را با ویرگول جدا کن"/></label>
         <label className="wide">شرح محدوده کار / توضیحات<textarea rows={3} value={form.scope_summary} onChange={e=>setForm(v=>({...v,scope_summary:e.target.value}))}/></label>
