@@ -724,3 +724,59 @@ td{color:#243b56}
     font-size:12.5px!important;
   }
 }
+
+
+/* Tender tabs: high-contrast labels and raised, dimensional tab surfaces */
+.app-shell .tender-tabs{
+  display:flex;
+  align-items:flex-end;
+  gap:10px;
+  padding:9px 10px 0;
+  border:1px solid #c5ddd4;
+  border-bottom:0;
+  border-radius:14px 14px 0 0;
+  background:linear-gradient(180deg,#e7f2ee 0%,#dcebe5 100%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.95),0 3px 8px rgba(27,65,57,.08);
+}
+.app-shell .tender-tabs button{
+  position:relative;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  min-height:43px;
+  padding:10px 22px 11px;
+  margin:0 0 -1px;
+  border:1px solid #b5cdc3!important;
+  border-bottom:1px solid #a9c5ba!important;
+  border-radius:11px 11px 0 0!important;
+  background:linear-gradient(180deg,#f9fffc 0%,#dcece5 100%)!important;
+  color:#183b38!important;
+  text-shadow:0 1px 0 rgba(255,255,255,.9);
+  font-family:"Vazirmatn",Tahoma,sans-serif;
+  font-size:14px!important;
+  font-weight:900!important;
+  line-height:1.6;
+  box-shadow:0 3px 6px rgba(26,67,57,.13),inset 0 1px 0 #fff;
+  transition:transform .16s ease,box-shadow .16s ease,background .16s ease;
+}
+.app-shell .tender-tabs button:hover{
+  color:#0d5148!important;
+  background:linear-gradient(180deg,#ffffff 0%,#e1f4ec 100%)!important;
+  transform:translateY(-2px);
+  box-shadow:0 6px 11px rgba(26,67,57,.16),inset 0 1px 0 #fff;
+}
+.app-shell .tender-tabs button.active{
+  z-index:1;
+  color:#073f38!important;
+  background:linear-gradient(180deg,#ffffff 0%,#f4fffa 58%,#e5f5ee 100%)!important;
+  border-color:#83bba7!important;
+  border-bottom:1px solid #f4fffa!important;
+  font-weight:950!important;
+  text-shadow:0 1px 0 #fff;
+  box-shadow:0 5px 12px rgba(20,83,65,.17),inset 0 1px 0 #fff,inset 0 -2px 0 #b5dfcd;
+  transform:translateY(-2px);
+}
+@media(max-width:680px){
+  .app-shell .tender-tabs{gap:6px;padding:7px 7px 0}
+  .app-shell .tender-tabs button{flex:1;min-height:42px;padding:8px 7px;font-size:12.5px!important}
+}
