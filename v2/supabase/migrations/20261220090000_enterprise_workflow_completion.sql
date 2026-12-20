@@ -193,3 +193,36 @@ begin
  return new_company;
 end;
 $$;
+
+-- Limit the membership directory to the member themselves and company administrators.
+DROP POLICY IF EXISTS memberships_read_company ON public.company_memberships;
+CREATE POLICY memberships_read_company ON public.company_memberships
+FOR SELECT TO authenticated
+USING (user_id=(SELECT auth.uid()) OR private.is_company_admin(company_id));
+
+-- Expire old invitations before accepting new ones for the same email.
+CREATE OR REPLACE FUNCTION private.accept_company_invitations()
+RETURNS integer LANGUAGE plpgsql SECURITY DEFINER SET search_path=''
+AS $$
+DECLARE v_uid uuid:=(SELECT auth.uid()); v_email text; v_count integer:=0;
+BEGIN
+ IF v_uid IS NULL THEN RAISE EXCEPTION 'Authentication required'; END IF;
+ SELECT lower(u.email) INTO v_email FROM auth.users u WHERE u.id=v_uid;
+ IF v_email IS NULL OR v_email='' THEN RAISE EXCEPTION 'An email address is required to accept company invitations'; END IF;
+ UPDATE public.company_invitations SET status='expired'
+ WHERE lower(email)=v_email AND status='pending' AND expires_at<=now();
+ WITH pending AS (
+  SELECT i.id,i.company_id,i.role FROM public.company_invitations i
+  WHERE lower(i.email)=v_email AND i.status='pending' AND i.expires_at>now() FOR UPDATE
+ ), memberships AS (
+  INSERT INTO public.company_memberships(company_id,user_id,role,is_active,email)
+  SELECT p.company_id,v_uid,p.role,true,v_email FROM pending p
+  ON CONFLICT(company_id,user_id) DO UPDATE SET is_active=true,role=excluded.role,email=excluded.email
+  RETURNING company_id
+ )
+ UPDATE public.company_invitations i SET status='accepted',accepted_at=now()
+ WHERE i.id IN(SELECT id FROM pending);
+ GET DIAGNOSTICS v_count=ROW_COUNT;
+ RETURN v_count;
+END;
+$$;
