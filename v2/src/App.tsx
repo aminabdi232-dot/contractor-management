@@ -268,7 +268,19 @@ export default function App() {
   const visibleModules = permittedModules.filter(m=>homePrefs.visible.includes(m.id)).sort((a,b)=>{const ai=homePrefs.order.indexOf(a.id),bi=homePrefs.order.indexOf(b.id);return (ai<0?999:ai)-(bi<0?999:bi);});
   const saveHomePrefs = (next:{visible:string[];order:string[]}) => {setHomePrefs(next);try{if(company)localStorage.setItem("eng-v2-home-"+company.id,JSON.stringify(next));}catch{}};
   const toggleHomeModule = (id:string,checked:boolean) => {const current=homePrefs.visible;saveHomePrefs({...homePrefs,visible:checked?[...current,id]:current.filter(x=>x!==id)});};
-  const moveHomeModule = (from:string,to:string) => {if(from===to)return;const next=[...homePrefs.order];const a=next.indexOf(from),b=next.indexOf(to);if(a<0||b<0)return;next.splice(a,1);next.splice(b,0,from);saveHomePrefs({...homePrefs,order:next});};
+  const moveHomeModule = (from:string,to:string) => {
+    if(from===to)return;
+    setHomePrefs(current=>{
+      const next=[...current.order];
+      const a=next.indexOf(from),b=next.indexOf(to);
+      if(a<0||b<0)return current;
+      next.splice(a,1);
+      next.splice(b,0,from);
+      const updated={...current,order:next};
+      try{if(company)localStorage.setItem("eng-v2-home-"+company.id,JSON.stringify(updated));}catch{}
+      return updated;
+    });
+  };
   const restoreHomeModules = () => {const all=permittedModules.map(m=>m.id);saveHomePrefs({visible:all,order:modules.map(m=>m.id)});setContextModule(null);};
   const activeModule = visibleModules.find(m=>m.id===moduleId) || null;
   const workingModules = visibleModules.filter(m=>m.table);
@@ -611,7 +623,7 @@ export default function App() {
       </div></header>
       {!activeModule?<section className="home-content"><div className="welcome-line"><div><div className="eyebrow">محیط کاری شما</div><h1>{company.name}</h1><p>آیکون‌ها را با کشیدن جابه‌جا کن؛ با راست‌کلیک می‌توانی آن‌ها را از صفحه اصلی حذف کنی.</p></div><div className="home-head-actions"><button className="outline-button" onClick={()=>{setCustomizeHome(v=>!v);setContextModule(null);}}><Settings size={16}/> سفارشی‌سازی صفحه اصلی</button><div className="company-mark"><Building2 size={34}/></div></div></div>
         {customizeHome&&<div className="home-customize-panel"><div className="home-customize-head"><div><b>نمایش آیکون‌های صفحه اصلی</b><small>با تیک زدن، آیکون‌ها را اضافه یا مخفی کن.</small></div><button className="text-button" onClick={restoreHomeModules}>بازگردانی همه</button></div><div className="home-customize-list">{permittedModules.map(m=><label key={m.id} className="home-module-check"><input type="checkbox" checked={homePrefs.visible.includes(m.id)} onChange={e=>toggleHomeModule(m.id,e.target.checked)}/><m.icon size={17}/><span>{m.title}</span></label>)}</div></div>}
-        <div className="module-grid">{visibleModules.map(m=><div className="module-tile-wrap" key={m.id} data-module-id={m.id} draggable onTouchStart={()=>setDraggingModule(m.id)} onTouchEnd={e=>{const t=e.changedTouches[0];const target=document.elementFromPoint(t.clientX,t.clientY)?.closest("[data-module-id]") as HTMLElement|null;const to=target?.dataset.moduleId;if(to&&draggingModule)moveHomeModule(draggingModule,to);setDraggingModule(null);}} onDragStart={e=>{setDraggingModule(m.id);e.dataTransfer.effectAllowed="move";e.dataTransfer.setData("text/plain",m.id);}} onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();const from=e.dataTransfer.getData("text/plain")||draggingModule;if(from)moveHomeModule(from,m.id);setDraggingModule(null);}} onDragEnd={()=>setDraggingModule(null)} onContextMenu={e=>{e.preventDefault();setContextModule(contextModule===m.id?null:m.id);}}>
+        <div className="module-grid">{visibleModules.map(m=><div className="module-tile-wrap" key={m.id} data-module-id={m.id} draggable onTouchStart={()=>setDraggingModule(m.id)} onTouchEnd={e=>{const t=e.changedTouches[0];const target=document.elementFromPoint(t.clientX,t.clientY)?.closest("[data-module-id]") as HTMLElement|null;const to=target?.dataset.moduleId;if(to&&draggingModule)moveHomeModule(draggingModule,to);setDraggingModule(null);}} onDragStart={e=>{setDraggingModule(m.id);e.dataTransfer.effectAllowed="move";e.dataTransfer.setData("text/plain",m.id);}} onDragOver={e=>{e.preventDefault();e.dataTransfer.dropEffect="move";}} onDragEnter={e=>{e.preventDefault();const from=e.dataTransfer.getData("text/plain")||draggingModule;if(from&&from!==m.id)moveHomeModule(from,m.id);}} onDrop={e=>{e.preventDefault();const from=e.dataTransfer.getData("text/plain")||draggingModule;if(from)moveHomeModule(from,m.id);setDraggingModule(null);}} onDragEnd={()=>setDraggingModule(null)} onContextMenu={e=>{e.preventDefault();setContextModule(contextModule===m.id?null:m.id);}}>
           <button className={"module-tile "+(draggingModule===m.id?"is-dragging":"")} onClick={()=>openModule(m.id)}><span className="tile-icon"><m.icon size={25}/></span><b>{m.title}</b><small>{m.desc}</small><span className="tile-arrow"><ArrowRight size={16}/></span></button>
           {contextModule===m.id&&<div className="module-context-menu"><button onClick={()=>{toggleHomeModule(m.id,false);setContextModule(null);}}><X size={14}/> حذف از صفحه اصلی</button></div>}
         </div>)}</div></section>
