@@ -841,3 +841,15 @@ REVOKE ALL ON FUNCTION public.set_updated_at() FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.write_activity_log() FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.create_company_with_owner(text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.create_company_with_owner(text) TO authenticated;
+
+DROP TRIGGER IF EXISTS contract_items_activity_log ON public.contract_items;
+CREATE TRIGGER contract_items_activity_log AFTER INSERT OR UPDATE OR DELETE ON public.contract_items
+FOR EACH ROW EXECUTE FUNCTION public.write_activity_log();
+
+DROP TRIGGER IF EXISTS project_members_activity_log ON public.project_members;
+CREATE TRIGGER project_members_activity_log AFTER INSERT OR UPDATE OR DELETE ON public.project_members
+FOR EACH ROW EXECUTE FUNCTION public.write_activity_log();
+
+DROP TRIGGER IF EXISTS company_memberships_activity_log ON public.company_memberships;
+CREATE TRIGGER company_memberships_activity_log AFTER INSERT OR UPDATE OR DELETE ON public.company_memberships
+FOR EACH ROW EXECUTE FUNCTION public.write_activity_log();
