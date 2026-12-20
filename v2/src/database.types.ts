@@ -439,6 +439,54 @@ export type Database = {
         }
         Relationships: []
       }
+      company_role_permissions: {
+        Row: {
+          can_create: boolean
+          can_delete: boolean
+          can_update: boolean
+          can_view: boolean
+          company_id: string
+          created_at: string
+          id: string
+          module_key: string
+          role: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          can_create?: boolean
+          can_delete?: boolean
+          can_update?: boolean
+          can_view?: boolean
+          company_id: string
+          created_at?: string
+          id?: string
+          module_key: string
+          role: string
+          updated_at?: string
+        }
+        Update: {
+          can_create?: boolean
+          can_delete?: boolean
+          can_update?: boolean
+          can_view?: boolean
+          company_id?: string
+          created_at?: string
+          id?: string
+          module_key?: string
+          role?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "company_role_permissions_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       contract_items: {
         Row: {
           amount: number | null
