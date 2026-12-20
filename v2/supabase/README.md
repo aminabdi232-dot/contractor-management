@@ -7,7 +7,7 @@ This folder documents the V2 database model for the contractor/project managemen
 - `schema_snapshot.sql` is a generated snapshot of the V2 tables, constraints, indexes, RLS policies, functions, grants and triggers as applied to the connected Supabase project on 2026-12-20.
 - The connected project already had legacy tables from the earlier prototype. The V2 schema was added alongside them; no legacy tables or user records were deleted.
 - The application uses the `public` schema for data and a non-exposed `private` schema for security helper functions.
-- Every V2 business table is protected by RLS. Company membership and role/module permissions are checked in the database, not trusted to the browser.
+- Every V2 business table is protected by RLS. Company membership and role/module permissions are checked in the database, not trusted to the browser. Project membership records are modeled; project-by-project RLS restrictions and the user invitation flow remain part of the next security phase.
 
 ## Core data model
 
