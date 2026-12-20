@@ -84,7 +84,7 @@ const modules: ModuleDef[] = [
   ]},
   { id: "correspondence", title: "مکاتبات", desc: "نامه‌های وارده، صادره، پاسخ و مهلت پیگیری", icon: Mail, table: "correspondence", columns: ["letter_no","subject","direction","letter_date","response_due","status"], fields: [
     {name:"project_id",label:"پروژه",type:"select",lookup:"projects"},{name:"contract_id",label:"قرارداد",type:"select",lookup:"contracts"},{name:"letter_no",label:"شماره نامه"},{name:"subject",label:"موضوع نامه",required:true},
-    {name:"direction",label:"نوع نامه",type:"select",options:[{value:"incoming",label:"وارده"},{value:"outgoing",label:"صادره"},{value:"internal",label:"داخلی"}]},
+    {name:"direction",label:"نوع نامه",type:"select",required:true,options:[{value:"incoming",label:"وارده"},{value:"outgoing",label:"صادره"},{value:"internal",label:"داخلی"}]},
     {name:"sender_entity_id",label:"فرستنده",type:"select",lookup:"entities"},{name:"receiver_entity_id",label:"گیرنده",type:"select",lookup:"entities"},
     {name:"letter_date",label:"تاریخ نامه",type:"date"},{name:"response_due",label:"مهلت پاسخ",type:"date"},{name:"status",label:"وضعیت پیگیری",type:"select",options:[{value:"open",label:"باز"},{value:"in_progress",label:"در حال پیگیری"},{value:"answered",label:"پاسخ داده‌شده"},{value:"closed",label:"بسته‌شده"},{value:"archived",label:"بایگانی"}]},
     {name:"body",label:"متن / خلاصه نامه",type:"textarea"}
@@ -108,12 +108,12 @@ const modules: ModuleDef[] = [
     {name:"nonconformity_no",label:"شماره عدم انطباق"},{name:"description",label:"شرح",type:"textarea"}
   ]},
   { id: "handover", title: "تحویل پروژه", desc: "تحویل موقت، تحویل جزئی، رفع نقص و تحویل قطعی", icon: FileCheck2, table: "handover_events", columns: ["project_id","event_type","event_date","status","outstanding_items"], fields: [
-    {name:"project_id",label:"پروژه",type:"select",lookup:"projects",required:true},{name:"event_type",label:"نوع تحویل",type:"select",options:[{value:"temporary",label:"تحویل موقت"},{value:"partial",label:"تحویل جزئی"},{value:"final",label:"تحویل قطعی"},{value:"defects_clearance",label:"رفع نواقص"}]},
+    {name:"project_id",label:"پروژه",type:"select",lookup:"projects",required:true},{name:"event_type",label:"نوع تحویل",type:"select",required:true,options:[{value:"temporary",label:"تحویل موقت"},{value:"partial",label:"تحویل جزئی"},{value:"final",label:"تحویل قطعی"},{value:"defects_clearance",label:"رفع نواقص"}]},
     {name:"event_date",label:"تاریخ",type:"date"},{name:"status",label:"وضعیت",type:"select",options:[{value:"planned",label:"برنامه‌ریزی‌شده"},{value:"requested",label:"درخواست‌شده"},{value:"inspected",label:"بازدیدشده"},{value:"accepted",label:"پذیرفته‌شده"},{value:"rejected",label:"ردشده"},{value:"completed",label:"تکمیل‌شده"}]},
     {name:"outstanding_items",label:"تعداد نواقص باز",type:"number"},{name:"description",label:"توضیحات",type:"textarea"}
   ]},
   { id: "finance", title: "هزینه‌ها و درآمدها", desc: "ثبت گردش مالی، هزینه‌ها و تعهدات پروژه", icon: Landmark, table: "project_cost_entries", columns: ["entry_type","title","project_id","contract_id","amount","entry_date","status"], fields: [
-    {name:"project_id",label:"پروژه",type:"select",lookup:"projects"},{name:"contract_id",label:"قرارداد",type:"select",lookup:"contracts"},{name:"entry_type",label:"نوع گردش",type:"select",options:[{value:"income",label:"درآمد"},{value:"cost",label:"هزینه"},{value:"payment",label:"پرداخت"},{value:"receipt",label:"دریافت"},{value:"commitment",label:"تعهد"}]},
+    {name:"project_id",label:"پروژه",type:"select",lookup:"projects"},{name:"contract_id",label:"قرارداد",type:"select",lookup:"contracts"},{name:"entry_type",label:"نوع گردش",type:"select",required:true,options:[{value:"income",label:"درآمد"},{value:"cost",label:"هزینه"},{value:"payment",label:"پرداخت"},{value:"receipt",label:"دریافت"},{value:"commitment",label:"تعهد"}]},
     {name:"title",label:"شرح گردش مالی",required:true},{name:"amount",label:"مبلغ",type:"number"},{name:"entry_date",label:"تاریخ",type:"date"},{name:"reference_no",label:"شماره مرجع"},
     {name:"status",label:"وضعیت",type:"select",options:[{value:"draft",label:"پیش‌نویس"},{value:"registered",label:"ثبت‌شده"},{value:"approved",label:"تأییدشده"},{value:"paid",label:"پرداخت‌شده"},{value:"cancelled",label:"لغوشده"}]},{name:"notes",label:"توضیحات",type:"textarea"}
   ]},
@@ -289,7 +289,7 @@ export default function App() {
     const payload:Record<string,any>={company_id:company.id,...(activeModule.fixed||{})};
     (activeModule.fields||[]).forEach(f=>{
       const value=form[f.name]?.trim()||null;
-      payload[f.name]=["can_view","can_create","can_update","can_delete"].includes(f.name)?value==="true":f.type==="number"?(value===null?0:Number(value)):value;
+      if(value===null)return;\n      payload[f.name]=["can_view","can_create","can_update","can_delete"].includes(f.name)?value==="true":f.type==="number"?Number(value):value;
     });
     try{
       const result=editing
