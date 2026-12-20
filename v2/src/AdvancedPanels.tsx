@@ -50,7 +50,7 @@ export function TeamPanel({companyId,isOwner=false,notify}:Props){
  }
  return <div className="advanced-stack">
   <section className="advanced-card">
-   <div className="advanced-title"><div><span className="eyebrow">مدیریت سازمان</span><h2>اعضای شرکت و دعوت کاربران</h2><p>کاربران موجود را اضافه کن یا برای کاربران جدید دعوت‌نامه ایمیلی بفرست.</p></div><div style={{display:"flex",gap:8,flexWrap:"wrap"}}><button className="outline-button" onClick={()=>void exportPdf()}><FileText size={15}/> خروجی PDF</button><button className="outline-button" onClick={()=>void refresh()}><RefreshCw size={15}/> بروزرسانی</button></div></div>
+   <div className="advanced-title"><div><span className="eyebrow">مدیریت سازمان</span><h2>اعضای شرکت و دعوت کاربران</h2><p>کاربران موجود را اضافه کن یا برای کاربران جدید دعوت‌نامه ایمیلی بفرست.</p></div><button className="outline-button" onClick={()=>void refresh()}><RefreshCw size={15}/> بروزرسانی</button></div>
    <form className="invite-form" onSubmit={invite}>
     <label>ایمیل کاربر<input type="email" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="user@example.com"/></label>
     <label>نقش سازمانی<select value={role} onChange={e=>setRole(e.target.value)}>{roles.filter(r=>r.value!=="company_admin"||isOwner).map(r=><option key={r.value} value={r.value}>{r.label}</option>)}</select></label>
@@ -162,7 +162,7 @@ export function ReportsPanel({companyId}:{companyId:string}){
   try{const opened=await openPdfPrintWindow("گزارش عملکرد شرکت",body);if(!opened)window.alert("مرورگر پنجره خروجی PDF را مسدود کرد. اجازه بازشدن پنجره جدید را فعال کن.");}
   catch(error:any){window.alert("ساخت گزارش PDF ناموفق بود: "+(error.message||"خطای نامشخص"));}
  };
- return <div className="advanced-stack"><div className="advanced-title"><div><span className="eyebrow">نمای کلی</span><h2>گزارش عملکرد شرکت</h2><p>اطلاعات تجمیعی بر اساس دسترسی کاربر فعلی</p></div><button className="outline-button" onClick={()=>void refresh()}><RefreshCw size={15}/> بروزرسانی</button></div>
+ return <div className="advanced-stack"><div className="advanced-title"><div><span className="eyebrow">نمای کلی</span><h2>گزارش عملکرد شرکت</h2><p>اطلاعات تجمیعی بر اساس دسترسی کاربر فعلی</p></div><div style={{display:"flex",gap:8,flexWrap:"wrap"}}><button className="outline-button" onClick={()=>void exportPdf()}><FileText size={15}/> خروجی PDF</button><button className="outline-button" onClick={()=>void refresh()}><RefreshCw size={15}/> بروزرسانی</button></div></div>
   <div className="report-grid">{cards.map(([label,value,Icon]:any)=><div className="report-card" key={label}><span><Icon size={20}/></span><small>{label}</small><b>{fmt(value)}</b></div>)}</div>
   <section className="advanced-card"><div className="advanced-title"><div><h2>خلاصه مالی ثبت‌شده</h2><p>مبالغ به واحد پول ثبت‌شده در گردش‌های مالی هستند؛ تبدیل ارز انجام نمی‌شود.</p></div></div>
    <div className="money-grid"><div><small>درآمد / دریافت</small><b>{fmt(data.income)}</b></div><div><small>هزینه / پرداخت</small><b>{fmt(data.cost)}</b></div><div><small>تعهدات و سایر گردش‌ها</small><b>{fmt(data.commitment)}</b></div><div><small>مانده ساده درآمد منهای هزینه</small><b>{fmt(data.income-data.cost)}</b></div></div>
