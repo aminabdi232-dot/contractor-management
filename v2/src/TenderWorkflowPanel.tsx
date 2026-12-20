@@ -188,7 +188,7 @@ export function TenderWorkflowPanel({companyId,mode,archiveOnly=false,canCreate,
         tender_type:form.tender_type||"other",submission_deadline:form.submission_deadline||null,
         estimated_amount:form.estimated_amount?Number(form.estimated_amount.replace(/,/g,"")):null,
         status:form.status||"draft",notes:form.notes.trim()||null,
-        workflow_data:{invited_bidders:form.invited_bidders,scope_summary:form.scope_summary}
+        workflow_data:{invited_bidders:form.invited_bidders,scope_summary:form.scope_summary},workflow_checklist:checklist
       };
       const result=selected
         ? await supabase.from("tenders").update(payload).eq("id",selected.id).eq("company_id",companyId).select("*").single()
@@ -243,6 +243,25 @@ export function TenderWorkflowPanel({companyId,mode,archiveOnly=false,canCreate,
     window.open(data.signedUrl,"_blank","noopener,noreferrer");
   };
 
+  const exportReport=()=>{
+    if(!selected)return;
+    const escapeHtml=(value:any)=>String(value??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+    const statusLabels:Record<string,string>={draft:"پیش‌نویس",preparing:mode==="participating"?"در حال تهیه پیشنهاد":"در حال تهیه اسناد",submitted:"پیشنهاد ارائه‌شده",receiving_offers:"در حال دریافت پیشنهادها",evaluation:"در حال ارزیابی",awarded:"انتخاب پیمانکار",won:"برنده",lost:"عدم انتخاب",cancelled:"لغوشده",converted:"متصل به قرارداد"};
+    const sections=steps.map(step=>{
+      const tasks=step.tasks.map(task=>{
+        const attached=files.filter(file=>file.step_id===step.id&&file.task_id===task.id).map(file=>escapeHtml(file.name));
+        return "<li>"+(checklist[task.id]?"☑ ":"☐ ")+escapeHtml(task.label)+(attached.length?"<br><small>مدارک: "+attached.join("، ")+"</small>":"")+"</li>";
+      }).join("");
+      return "<section><h2>"+escapeHtml(step.title)+"</h2><ol>"+tasks+"</ol></section>";
+    }).join("");
+    const html="<!doctype html><html lang='fa' dir='rtl'><meta charset='utf-8'><title>گزارش پرونده مناقصه</title><style>body{font-family:Tahoma,Arial,sans-serif;direction:rtl;color:#203746;line-height:2;margin:32px}h1{color:#087d70;border-bottom:2px solid #cfe5dc;padding-bottom:12px}h2{font-size:17px;color:#245c55;background:#eef7f3;padding:8px 12px;border-radius:8px}section{page-break-inside:avoid;margin:18px 0}li{margin:8px 0}small{color:#607b78}table{border-collapse:collapse;width:100%}td{border:1px solid #dce8e2;padding:7px}.print{position:fixed;left:20px;top:20px}@media print{.print{display:none}body{margin:12mm}}</style><button class='print' onclick='window.print()'>چاپ / ذخیره PDF</button><h1>گزارش پرونده "+(mode==="participating"?"شرکت در مناقصه":"برگزاری مناقصه")+"</h1><table><tr><td>شماره مناقصه</td><td>"+escapeHtml(selected.tender_no||"—")+"</td></tr><tr><td>عنوان</td><td>"+escapeHtml(selected.title)+"</td></tr><tr><td>مهلت</td><td>"+escapeHtml(selected.submission_deadline||"—")+"</td></tr><tr><td>وضعیت</td><td>"+escapeHtml(statusLabels[selected.status]||selected.status)+"</td></tr><tr><td>پیشرفت چک‌لیست</td><td>"+p.percent+"٪ ("+p.done+" از "+p.total+")</td></tr></table>"+sections+"</html>";
+    const blob=new Blob([html],{type:"text/html;charset=utf-8"});
+    const url=URL.createObjectURL(blob);
+    const link=document.createElement("a");
+    link.href=url;link.download="tender-"+(selected.tender_no||selected.id.slice(0,8))+"-report.html";
+    document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url);
+  };
+
   const deleteRecord=async(row:TenderRow)=>{
     if(!canDelete||!window.confirm("پرونده مناقصه و تمام فایل‌های پیوست آن حذف شود؟"))return;
     const rowFiles=Array.isArray(row.workflow_files)?row.workflow_files:[];
@@ -262,7 +281,7 @@ export function TenderWorkflowPanel({companyId,mode,archiveOnly=false,canCreate,
     return <div className="tender-workspace" dir="rtl">
       <div className="tender-workspace-head">
         <div><div className="eyebrow">{mode==="participating"?"فرآیند شرکت در مناقصه":"فرآیند برگزاری مناقصه"}</div><h2>{selected?.title||"پرونده جدید مناقصه"}</h2><p>{selected?.tender_no||"شماره پس از ثبت تعیین می‌شود"} · {p.done.toLocaleString("fa-IR")} از {p.total.toLocaleString("fa-IR")} اقدام انجام‌شده</p></div>
-        <div className="tender-head-actions"><button className="outline-button" onClick={()=>{resetEditor();}}><ArrowRight size={16}/> فهرست پرونده‌ها</button><button className="primary" onClick={()=>void save()} disabled={saving||!(selected?canUpdate:canCreate)}><Save size={16}/> ذخیره اطلاعات پایه</button></div>
+        <div className="tender-head-actions">{selected&&<button className="outline-button" onClick={exportReport}><Download size={15}/> دریافت گزارش پرونده</button>}<button className="outline-button" onClick={()=>{resetEditor();}}><ArrowRight size={16}/> فهرست پرونده‌ها</button><button className="primary" onClick={()=>void save()} disabled={saving||!(selected?canUpdate:canCreate)}><Save size={16}/> ذخیره اطلاعات پایه</button></div>
       </div>
       <div className="tender-progress"><div><span>پیشرفت چک‌لیست</span><b>{p.percent.toLocaleString("fa-IR")}٪</b></div><div className="tender-progress-track"><span style={{width:p.percent+"%"}}/></div></div>
       <div className="tender-tabs"><button className={detailTab==="workflow"?"active":""} onClick={()=>setDetailTab("workflow")}>مراحل و مدارک</button><button className={detailTab==="summary"?"active":""} onClick={()=>setDetailTab("summary")}>خلاصه پرونده</button></div>
@@ -281,7 +300,7 @@ export function TenderWorkflowPanel({companyId,mode,archiveOnly=false,canCreate,
               {step.tasks.map(task=><div className="tender-task" key={task.id}>
                 <label className="tender-task-check"><input type="checkbox" checked={!!checklist[task.id]} disabled={!canUpdate} onChange={e=>void saveChecklist({...checklist,[task.id]:e.target.checked})}/><span>{task.label}</span></label>
                 <div className="tender-task-files">
-                  {files.filter(f=>f.step_id===step.id&&(!f.task_id||f.task_id===task.id)).map(file=><div className="tender-file" key={file.id}><FileText size={15}/><span>{file.name}</span><button type="button" onClick={()=>void downloadFile(file)} title="دریافت"><Download size={14}/></button>{canUpdate&&<button type="button" onClick={()=>void removeFile(file)} title="حذف"><Trash2 size={14}/></button>}</div>)}
+                  {files.filter(f=>f.step_id===step.id&&(!f.task_id||f.task_id===task.id)).map(file=><div className="tender-file" key={file.id}><FileText size={15}/><span>{file.name}</span><button type="button" onClick={()=>void downloadFile(file)} title="دریافت"><Download size={14}/></button>{canDelete&&<button type="button" onClick={()=>void removeFile(file)} title="حذف"><Trash2 size={14}/></button>}</div>)}
                   {canUpdate&&<label className="tender-upload"><Upload size={14}/>{uploading===task.id?"در حال بارگذاری...":task.fileHint?"بارگذاری: "+task.fileHint:"افزودن فایل"}<input type="file" hidden disabled={!selected||!!uploading} onChange={(e:ChangeEvent<HTMLInputElement>)=>{const f=e.target.files?.[0];if(f)void uploadFile(step.id,task.id,f);e.target.value="";}}/></label>}
                 </div>
               </div>)}
