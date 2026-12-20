@@ -1,0 +1,45 @@
+name: V2 build check
+on:
+  push:
+    branches: [foundation-v1]
+    paths:
+      - "v2/**"
+      - ".github/workflows/v2-ci.yml"
+  pull_request:
+    paths:
+      - "v2/**"
+      - ".github/workflows/v2-ci.yml"
+permissions:
+  contents: write
+concurrency:
+  group: v2-build-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: v2
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+      - name: Apply non-breaking dependency security fixes
+        run: npm audit fix || true
+      - name: Fail on high or critical dependency advisories
+        run: npm audit --audit-level=high
+      - run: npm run build
+      - name: Save reproducible dependency lockfile
+        if: success()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package.json package-lock.json
+          if ! git diff --cached --quiet; then
+            git commit -m "chore: lock V2 dependencies [skip ci]"
+            git fetch origin "${GITHUB_REF_NAME}"
+            git rebase FETCH_HEAD
+            git push origin HEAD:${GITHUB_REF_NAME}
+          fi

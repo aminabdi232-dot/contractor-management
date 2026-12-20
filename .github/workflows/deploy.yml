@@ -1,4 +1,4 @@
-name: Deploy static site to GitHub Pages
+name: Deploy static site and V2 to GitHub Pages
 
 on:
   push:
@@ -23,6 +23,21 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Setup Node for V2
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build V2 application
+        working-directory: v2
+        run: |
+          npm ci
+          npm run build
+      - name: Assemble Pages artifact
+        run: |
+          mkdir -p site
+          rsync -a --exclude='.git/' --exclude='.github/' --exclude='v2/' --exclude='node_modules/' --exclude='site/' ./ site/
+          mkdir -p site/v2
+          cp -a v2/dist/. site/v2/
       - name: Configure Pages
         uses: actions/configure-pages@v5
         with:
@@ -30,7 +45,7 @@ jobs:
       - name: Upload site
         uses: actions/upload-pages-artifact@v3
         with:
-          path: .
+          path: site
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4

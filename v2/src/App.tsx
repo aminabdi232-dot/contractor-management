@@ -1,0 +1,351 @@
+import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
+import {
+  Activity, Archive, ArrowRight, BadgeCheck, BookOpen, Building2, Calculator, CalendarClock,
+  CheckCircle2, ChevronDown, ClipboardList, FileCheck2, FileText, FolderKanban, Gauge,
+  HardHat, Landmark, LayoutGrid, LogOut, Mail, Menu, Plus, Search, Settings, ShieldCheck,
+  Users, Wallet, X, Wrench, BriefcaseBusiness, Handshake, ChartNoAxesCombined
+} from "lucide-react";
+import type { LucideIcon } from "lucide-react";
+import { supabase } from "./supabase";
+
+type FieldType = "text" | "number" | "date" | "textarea" | "select";
+type Field = { name: string; label: string; type?: FieldType; required?: boolean; options?: { value: string; label: string }[]; lookup?: "entities" | "projects" | "tenders" | "contracts" | "progress_bills" | "project_documents" };
+type ModuleDef = { id: string; title: string; desc: string; icon: LucideIcon; table?: string; fields?: Field[]; columns?: string[]; filter?: { field: string; value: string }; fixed?: Record<string, any> };
+
+const statusOptions = [
+  { value: "planning", label: "در مرحله برنامه‌ریزی" }, { value: "active", label: "فعال" },
+  { value: "paused", label: "متوقف" }, { value: "completed", label: "تکمیل‌شده" },
+  { value: "cancelled", label: "لغوشده" }, { value: "archived", label: "بایگانی" }
+];
+const modules: ModuleDef[] = [
+  { id: "projects", title: "مدیریت پروژه‌ها", desc: "پرونده پروژه، کارفرما، مشاور و وضعیت اجرا", icon: FolderKanban, table: "projects", columns: ["code","name","project_type","status","execution_location"], fields: [
+    {name:"code",label:"کد پروژه"},{name:"name",label:"نام پروژه",required:true},{name:"project_type",label:"حوزه پروژه",type:"select",options:[{value:"building",label:"ساختمان و ابنیه"},{value:"road",label:"راه و زیرساخت"},{value:"mep",label:"تأسیسات"},{value:"oil_gas",label:"نفت و گاز"},{value:"power",label:"نیروگاه و انرژی"},{value:"industrial",label:"صنعتی"},{value:"general",label:"عمومی"}]},
+    {name:"execution_location",label:"محل اجرای پروژه"},{name:"employer_entity_id",label:"کارفرما",type:"select",lookup:"entities"},{name:"consultant_entity_id",label:"مشاور",type:"select",lookup:"entities"},
+    {name:"status",label:"وضعیت",type:"select",options:statusOptions},{name:"start_date",label:"تاریخ شروع",type:"date"},{name:"planned_end_date",label:"پایان برنامه‌ای",type:"date"},{name:"description",label:"شرح پروژه",type:"textarea"}
+  ]},
+  { id: "entities", title: "اشخاص و سازمان‌ها", desc: "بانک یکپارچه اشخاص، کارفرمایان، مشاوران و پیمانکاران", icon: Users, table: "entities", columns: ["entity_type","display_name","national_id","phone","email"], fields: [
+    {name:"entity_type",label:"نوع موجودیت",type:"select",required:true,options:[{value:"organization",label:"سازمان / شرکت"},{value:"person",label:"شخص حقیقی"}]},
+    {name:"display_name",label:"نام و نام خانوادگی / نام شرکت",required:true},{name:"first_name",label:"نام"},{name:"last_name",label:"نام خانوادگی"},
+    {name:"national_id",label:"کد ملی"},{name:"registration_no",label:"شماره ثبت"},{name:"economic_code",label:"کد اقتصادی"},
+    {name:"phone",label:"تلفن ثابت"},{name:"mobile",label:"تلفن همراه"},{name:"email",label:"ایمیل"},{name:"address",label:"نشانی",type:"textarea"},{name:"notes",label:"توضیحات",type:"textarea"}
+  ]},
+  { id: "tenders", title: "مناقصات", desc: "ثبت و پیگیری مناقصات مستقل یا مرتبط با پروژه", icon: ClipboardList, table: "tenders", columns: ["tender_no","title","tender_type","estimated_amount","submission_deadline","status"], fields: [
+    {name:"tender_no",label:"شماره مناقصه"},{name:"title",label:"عنوان مناقصه",required:true},{name:"project_id",label:"پروژه مرتبط (اختیاری)",type:"select",lookup:"projects"},
+    {name:"employer_entity_id",label:"کارفرما",type:"select",lookup:"entities"},{name:"tender_type",label:"نوع مناقصه"},
+    {name:"submission_deadline",label:"مهلت ارائه پیشنهاد",type:"date"},{name:"estimated_amount",label:"برآورد اولیه",type:"number"},
+    {name:"status",label:"وضعیت",type:"select",options:[{value:"draft",label:"پیش‌نویس"},{value:"preparing",label:"در حال تهیه پیشنهاد"},{value:"submitted",label:"پیشنهاد ارائه‌شده"},{value:"won",label:"برنده"},{value:"lost",label:"بازنده"},{value:"cancelled",label:"لغوشده"},{value:"converted",label:"متصل به قرارداد"}]},{name:"notes",label:"توضیحات",type:"textarea"}
+  ]},
+  { id: "contracts", title: "قراردادها", desc: "قراردادهای اصلی، جزء و واگذاری‌های چندسطحی", icon: Handshake, table: "contracts", columns: ["contract_no","title","contract_kind","contract_amount","start_date","status"], fields: [
+    {name:"contract_no",label:"شماره قرارداد"},{name:"title",label:"موضوع قرارداد",required:true},{name:"contract_kind",label:"نوع قرارداد",type:"select",options:[{value:"main",label:"قرارداد اصلی"},{value:"subcontract",label:"پیمان جزء"},{value:"secondary_subcontract",label:"واگذاری فرعی"},{value:"supply",label:"تأمین کالا"},{value:"consultancy",label:"مشاوره"},{value:"other",label:"سایر"}]},
+    {name:"project_id",label:"پروژه مرتبط (اختیاری)",type:"select",lookup:"projects"},{name:"tender_id",label:"مناقصه مرتبط (اختیاری)",type:"select",lookup:"tenders"},{name:"parent_contract_id",label:"قرارداد مادر (اختیاری)",type:"select",lookup:"contracts"},{name:"counterparty_entity_id",label:"طرف قرارداد",type:"select",lookup:"entities"},
+    {name:"contract_amount",label:"مبلغ قرارداد",type:"number"},{name:"currency",label:"واحد پول",type:"select",options:[{value:"IRR",label:"ریال"},{value:"IRT",label:"تومان"},{value:"USD",label:"دلار"},{value:"EUR",label:"یورو"}]},
+    {name:"sign_date",label:"تاریخ امضا",type:"date"},{name:"start_date",label:"تاریخ شروع",type:"date"},{name:"end_date",label:"تاریخ پایان",type:"date"},
+    {name:"status",label:"وضعیت",type:"select",options:[{value:"draft",label:"پیش‌نویس"},{value:"active",label:"فعال"},{value:"suspended",label:"تعلیق"},{value:"completed",label:"تکمیل‌شده"},{value:"terminated",label:"خاتمه‌یافته"},{value:"closed",label:"مختومه"}]},{name:"description",label:"شرح و شرایط",type:"textarea"}
+  ]},
+  { id: "employees", title: "پرسنل و منابع انسانی", desc: "پرونده پرسنلی، سمت، واحد سازمانی و وضعیت همکاری", icon: HardHat, table: "employees", columns: ["employee_no","entity_id","job_title","department","employment_status"], fields: [
+    {name:"entity_id",label:"شخص",type:"select",lookup:"entities",required:true},{name:"employee_no",label:"شماره پرسنلی"},{name:"job_title",label:"سمت سازمانی"},{name:"department",label:"واحد سازمانی"},
+    {name:"employment_status",label:"وضعیت همکاری",type:"select",options:[{value:"active",label:"فعال"},{value:"inactive",label:"غیرفعال"},{value:"on_leave",label:"مرخصی"}]},{name:"hire_date",label:"تاریخ شروع همکاری",type:"date"},{name:"notes",label:"توضیحات",type:"textarea"}
+  ]},
+  { id: "documents", title: "مدیریت اسناد", desc: "ثبت مدارک، نقشه‌ها، نسخه‌ها و وضعیت بررسی", icon: FileText, table: "project_documents", columns: ["document_no","title","document_type","discipline","revision","status"], fields: [
+    {name:"document_no",label:"شماره مدرک"},{name:"title",label:"عنوان مدرک",required:true},{name:"project_id",label:"پروژه",type:"select",lookup:"projects"},{name:"contract_id",label:"قرارداد",type:"select",lookup:"contracts"},
+    {name:"document_type",label:"نوع مدرک",type:"select",options:[{value:"drawing",label:"نقشه"},{value:"shop_drawing",label:"شاپ‌دراوینگ"},{value:"submittal",label:"تأییدیه مصالح"},{value:"letter",label:"نامه"},{value:"minutes",label:"صورت‌جلسه"},{value:"contract",label:"قرارداد"},{value:"other",label:"سایر"}]},
+    {name:"discipline",label:"رشته"},{name:"revision",label:"شماره ویرایش"},{name:"document_date",label:"تاریخ مدرک",type:"date"},
+    {name:"status",label:"وضعیت",type:"select",options:[{value:"draft",label:"پیش‌نویس"},{value:"submitted",label:"ارسال‌شده"},{value:"under_review",label:"در حال بررسی"},{value:"approved",label:"تأییدشده"},{value:"rejected",label:"ردشده"},{value:"superseded",label:"منسوخ"}]},
+    {name:"description",label:"توضیحات",type:"textarea"}
+  ]},
+  { id: "technical", title: "مدیریت فنی", desc: "بررسی نقشه‌ها، شاپ‌دراوینگ، RFI و تأییدیه مصالح", icon: Wrench, table: "technical_reviews", columns: ["reference_no","title","review_type","review_status","decision_date"], fields: [
+    {name:"project_id",label:"پروژه",type:"select",lookup:"projects"},{name:"contract_id",label:"قرارداد",type:"select",lookup:"contracts"},{name:"document_id",label:"مدرک مرتبط",type:"select",lookup:"project_documents"},
+    {name:"review_type",label:"نوع بررسی",type:"select",options:[{value:"drawing",label:"نقشه"},{value:"shop_drawing",label:"شاپ‌دراوینگ"},{value:"material_submittal",label:"تأییدیه مصالح"},{value:"rfi",label:"RFI"},{value:"technical_query",label:"استعلام فنی"},{value:"method_statement",label:"روش اجرا"},{value:"other",label:"سایر"}]},
+    {name:"title",label:"عنوان موضوع",required:true},{name:"reference_no",label:"شماره ارجاع"},{name:"review_status",label:"وضعیت بررسی",type:"select",options:[{value:"draft",label:"پیش‌نویس"},{value:"submitted",label:"ارسال‌شده"},{value:"under_review",label:"در حال بررسی"},{value:"approved",label:"تأییدشده"},{value:"approved_with_comments",label:"تأیید با اصلاحات"},{value:"rejected",label:"ردشده"},{value:"resubmit",label:"ارسال مجدد"}]},
+    {name:"submitted_at",label:"تاریخ ارسال",type:"date"},{name:"decision_date",label:"تاریخ اعلام نظر",type:"date"},{name:"responsible",label:"مسئول پیگیری"},{name:"comments",label:"شرح و نظرات",type:"textarea"}
+  ]},
+  { id: "quantities", title: "متره و برآورد", desc: "ردیف‌های قراردادی، مقادیر و آنالیز قیمت", icon: Calculator, table: "contract_items", columns: ["item_no","description","unit","quantity","unit_price","amount"], fields: [
+    {name:"contract_id",label:"قرارداد",type:"select",lookup:"contracts",required:true},{name:"item_no",label:"شماره ردیف"},{name:"description",label:"شرح ردیف",required:true},{name:"unit",label:"واحد"},
+    {name:"quantity",label:"مقدار",type:"number"},{name:"unit_price",label:"بهای واحد",type:"number"},{name:"notes",label:"توضیحات",type:"textarea"}
+  ]},
+  { id: "planning", title: "برنامه‌ریزی و کنترل پروژه", desc: "ساختار شکست کار، زمان‌بندی و پیشرفت", icon: CalendarClock, table: "project_tasks", columns: ["task_code","title","baseline_start","baseline_finish","progress_percent","status"], fields: [
+    {name:"project_id",label:"پروژه",type:"select",lookup:"projects",required:true},{name:"task_code",label:"کد فعالیت"},{name:"title",label:"عنوان فعالیت",required:true},
+    {name:"baseline_start",label:"شروع مبنا",type:"date"},{name:"baseline_finish",label:"پایان مبنا",type:"date"},{name:"actual_start",label:"شروع واقعی",type:"date"},{name:"actual_finish",label:"پایان واقعی",type:"date"},
+    {name:"weight",label:"وزن فعالیت (درصد)",type:"number"},{name:"progress_percent",label:"پیشرفت (درصد)",type:"number"},
+    {name:"status",label:"وضعیت",type:"select",options:[{value:"not_started",label:"شروع‌نشده"},{value:"in_progress",label:"در حال اجرا"},{value:"delayed",label:"دارای تأخیر"},{value:"completed",label:"تکمیل‌شده"},{value:"on_hold",label:"متوقف"}]},
+    {name:"responsible",label:"مسئول"},{name:"notes",label:"توضیحات",type:"textarea"}
+  ]},
+  { id: "billing", title: "صورت‌وضعیت", desc: "صورت‌وضعیت‌های موقت، قطعی و پیش‌پرداخت", icon: Wallet, table: "progress_bills", columns: ["bill_no","bill_type","contract_id","gross_amount","net_amount","status"], fields: [
+    {name:"project_id",label:"پروژه (اختیاری)",type:"select",lookup:"projects"},{name:"contract_id",label:"قرارداد (اختیاری)",type:"select",lookup:"contracts"},
+    {name:"bill_no",label:"شماره صورت‌وضعیت"},{name:"bill_type",label:"نوع صورت‌وضعیت",type:"select",options:[{value:"interim",label:"موقت"},{value:"final",label:"قطعی"},{value:"advance",label:"پیش‌پرداخت"},{value:"settlement",label:"تسویه"}]},
+    {name:"period_start",label:"شروع دوره کارکرد",type:"date"},{name:"period_end",label:"پایان دوره کارکرد",type:"date"},{name:"gross_amount",label:"مبلغ ناخالص",type:"number"},{name:"deductions",label:"کسورات",type:"number"},
+    {name:"status",label:"وضعیت",type:"select",options:[{value:"draft",label:"پیش‌نویس"},{value:"submitted",label:"ارسال‌شده"},{value:"under_review",label:"در حال رسیدگی"},{value:"approved",label:"تأییدشده"},{value:"rejected",label:"مردود"},{value:"paid",label:"پرداخت‌شده"}]},
+    {name:"submission_date",label:"تاریخ ارسال",type:"date"},{name:"approval_date",label:"تاریخ تأیید",type:"date"},{name:"notes",label:"توضیحات",type:"textarea"}
+  ]},
+  { id: "adjustment", title: "تعدیل", desc: "ثبت دوره شاخص‌ها و مبالغ تعدیل پیمان", icon: ChartNoAxesCombined, table: "adjustments", columns: ["contract_id","index_period","base_index","current_index","adjusted_amount","status"], fields: [
+    {name:"contract_id",label:"قرارداد",type:"select",lookup:"contracts"},{name:"progress_bill_id",label:"صورت‌وضعیت مرتبط",type:"select",lookup:"progress_bills"},
+    {name:"index_period",label:"دوره شاخص",required:true},{name:"base_index",label:"شاخص مبنا",type:"number"},{name:"current_index",label:"شاخص دوره",type:"number"},
+    {name:"adjusted_amount",label:"مبلغ تعدیل",type:"number"},{name:"status",label:"وضعیت",type:"select",options:[{value:"draft",label:"پیش‌نویس"},{value:"calculated",label:"محاسبه‌شده"},{value:"submitted",label:"ارسال‌شده"},{value:"approved",label:"تأییدشده"},{value:"paid",label:"پرداخت‌شده"}]},{name:"notes",label:"توضیحات",type:"textarea"}
+  ]},
+  { id: "correspondence", title: "مکاتبات", desc: "نامه‌های وارده، صادره، پاسخ و مهلت پیگیری", icon: Mail, table: "correspondence", columns: ["letter_no","subject","direction","letter_date","response_due","status"], fields: [
+    {name:"project_id",label:"پروژه",type:"select",lookup:"projects"},{name:"contract_id",label:"قرارداد",type:"select",lookup:"contracts"},{name:"letter_no",label:"شماره نامه"},{name:"subject",label:"موضوع نامه",required:true},
+    {name:"direction",label:"نوع نامه",type:"select",required:true,options:[{value:"incoming",label:"وارده"},{value:"outgoing",label:"صادره"},{value:"internal",label:"داخلی"}]},
+    {name:"sender_entity_id",label:"فرستنده",type:"select",lookup:"entities"},{name:"receiver_entity_id",label:"گیرنده",type:"select",lookup:"entities"},
+    {name:"letter_date",label:"تاریخ نامه",type:"date"},{name:"response_due",label:"مهلت پاسخ",type:"date"},{name:"status",label:"وضعیت پیگیری",type:"select",options:[{value:"open",label:"باز"},{value:"in_progress",label:"در حال پیگیری"},{value:"answered",label:"پاسخ داده‌شده"},{value:"closed",label:"بسته‌شده"},{value:"archived",label:"بایگانی"}]},
+    {name:"body",label:"متن / خلاصه نامه",type:"textarea"}
+  ]},
+  { id: "claims", title: "ادعاها و تأخیرات", desc: "ثبت ادعاهای زمانی و مالی و وضعیت رسیدگی", icon: Activity, table: "claims", columns: ["claim_no","title","requested_days","approved_days","requested_amount","status"], fields: [
+    {name:"project_id",label:"پروژه",type:"select",lookup:"projects"},{name:"contract_id",label:"قرارداد",type:"select",lookup:"contracts"},{name:"claim_no",label:"شماره ادعا"},{name:"title",label:"عنوان ادعا",required:true},
+    {name:"cause",label:"علت / مبنای ادعا"},{name:"event_date",label:"تاریخ رویداد",type:"date"},{name:"requested_days",label:"مدت درخواستی (روز)",type:"number"},{name:"approved_days",label:"مدت تأییدشده (روز)",type:"number"},
+    {name:"requested_amount",label:"مبلغ درخواستی",type:"number"},{name:"approved_amount",label:"مبلغ تأییدشده",type:"number"},
+    {name:"status",label:"وضعیت",type:"select",options:[{value:"draft",label:"پیش‌نویس"},{value:"submitted",label:"ارسال‌شده"},{value:"under_review",label:"در حال بررسی"},{value:"partially_approved",label:"تأیید جزئی"},{value:"approved",label:"تأییدشده"},{value:"rejected",label:"ردشده"},{value:"closed",label:"مختومه"}]},
+    {name:"description",label:"شرح و مستندات ادعا",type:"textarea"}
+  ]},
+  { id: "subcontractors", title: "پیمانکاران جزء", desc: "قراردادهای واگذاری و پیمانکاران جزء", icon: BriefcaseBusiness, table: "contracts", filter:{field:"contract_kind",value:"subcontract"}, fixed:{contract_kind:"subcontract"}, columns: ["contract_no","title","counterparty_entity_id","contract_amount","start_date","status"], fields: [
+    {name:"contract_no",label:"شماره قرارداد جزء"},{name:"title",label:"موضوع واگذاری",required:true},{name:"project_id",label:"پروژه",type:"select",lookup:"projects"},{name:"parent_contract_id",label:"قرارداد مادر",type:"select",lookup:"contracts"},
+    {name:"counterparty_entity_id",label:"پیمانکار جزء",type:"select",lookup:"entities"},{name:"contract_amount",label:"مبلغ قرارداد",type:"number"},{name:"start_date",label:"تاریخ شروع",type:"date"},{name:"end_date",label:"تاریخ پایان",type:"date"},
+    {name:"status",label:"وضعیت",type:"select",options:[{value:"draft",label:"پیش‌نویس"},{value:"active",label:"فعال"},{value:"suspended",label:"تعلیق"},{value:"completed",label:"تکمیل‌شده"},{value:"terminated",label:"خاتمه‌یافته"},{value:"closed",label:"مختومه"}]},{name:"description",label:"توضیحات",type:"textarea"}
+  ]},
+  { id: "quality", title: "کنترل کیفیت", desc: "بازرسی، عدم انطباق و سوابق کنترل کیفیت", icon: BadgeCheck, table: "quality_records", columns: ["record_no","title","inspection_type","inspected_at","inspector","status"], fields: [
+    {name:"project_id",label:"پروژه",type:"select",lookup:"projects"},{name:"document_id",label:"مدرک مرتبط",type:"select",lookup:"project_documents"},{name:"record_no",label:"شماره گزارش"},{name:"title",label:"عنوان بازرسی",required:true},
+    {name:"inspection_type",label:"نوع بازرسی"},{name:"inspected_at",label:"تاریخ بازرسی",type:"date"},{name:"inspector",label:"بازرس"},
+    {name:"status",label:"نتیجه",type:"select",options:[{value:"pending",label:"در انتظار"},{value:"accepted",label:"مورد تأیید"},{value:"rejected",label:"ردشده"},{value:"nonconformity",label:"عدم انطباق"},{value:"closed",label:"بسته‌شده"}]},
+    {name:"nonconformity_no",label:"شماره عدم انطباق"},{name:"description",label:"شرح",type:"textarea"}
+  ]},
+  { id: "handover", title: "تحویل پروژه", desc: "تحویل موقت، تحویل جزئی، رفع نقص و تحویل قطعی", icon: FileCheck2, table: "handover_events", columns: ["project_id","event_type","event_date","status","outstanding_items"], fields: [
+    {name:"project_id",label:"پروژه",type:"select",lookup:"projects",required:true},{name:"event_type",label:"نوع تحویل",type:"select",required:true,options:[{value:"temporary",label:"تحویل موقت"},{value:"partial",label:"تحویل جزئی"},{value:"final",label:"تحویل قطعی"},{value:"defects_clearance",label:"رفع نواقص"}]},
+    {name:"event_date",label:"تاریخ",type:"date"},{name:"status",label:"وضعیت",type:"select",options:[{value:"planned",label:"برنامه‌ریزی‌شده"},{value:"requested",label:"درخواست‌شده"},{value:"inspected",label:"بازدیدشده"},{value:"accepted",label:"پذیرفته‌شده"},{value:"rejected",label:"ردشده"},{value:"completed",label:"تکمیل‌شده"}]},
+    {name:"outstanding_items",label:"تعداد نواقص باز",type:"number"},{name:"description",label:"توضیحات",type:"textarea"}
+  ]},
+  { id: "finance", title: "هزینه‌ها و درآمدها", desc: "ثبت گردش مالی، هزینه‌ها و تعهدات پروژه", icon: Landmark, table: "project_cost_entries", columns: ["entry_type","title","project_id","contract_id","amount","entry_date","status"], fields: [
+    {name:"project_id",label:"پروژه",type:"select",lookup:"projects"},{name:"contract_id",label:"قرارداد",type:"select",lookup:"contracts"},{name:"entry_type",label:"نوع گردش",type:"select",required:true,options:[{value:"income",label:"درآمد"},{value:"cost",label:"هزینه"},{value:"payment",label:"پرداخت"},{value:"receipt",label:"دریافت"},{value:"commitment",label:"تعهد"}]},
+    {name:"title",label:"شرح گردش مالی",required:true},{name:"amount",label:"مبلغ",type:"number"},{name:"entry_date",label:"تاریخ",type:"date"},{name:"reference_no",label:"شماره مرجع"},
+    {name:"status",label:"وضعیت",type:"select",options:[{value:"draft",label:"پیش‌نویس"},{value:"registered",label:"ثبت‌شده"},{value:"approved",label:"تأییدشده"},{value:"paid",label:"پرداخت‌شده"},{value:"cancelled",label:"لغوشده"}]},{name:"notes",label:"توضیحات",type:"textarea"}
+  ]},
+  { id: "reports", title: "گزارش‌های مدیریتی", desc: "گزارش‌ها و شاخص‌های عملکرد", icon: Gauge },
+  { id: "settings", title: "تنظیمات و دسترسی‌ها", desc: "مدیریت سطح دسترسی نقش‌ها به ماژول‌های سامانه", icon: Settings, table: "company_role_permissions", columns: ["role","module_key","can_view","can_create","can_update","can_delete"], fields: [
+    {name:"role",label:"نقش سازمانی",type:"select",required:true,options:[{value:"owner",label:"مالک"},{value:"company_admin",label:"مدیر شرکت"},{value:"project_manager",label:"مدیر پروژه"},{value:"technical_manager",label:"مدیر فنی"},{value:"finance_manager",label:"مدیر مالی"},{value:"contract_manager",label:"مدیر قراردادها"},{value:"staff",label:"کارشناس"},{value:"viewer",label:"فقط مشاهده"}]},
+    {name:"module_key",label:"ماژول",type:"select",required:true,options:[{value:"projects",label:"پروژه‌ها"},{value:"entities",label:"اشخاص و سازمان‌ها"},{value:"tenders",label:"مناقصات"},{value:"contracts",label:"قراردادها"},{value:"employees",label:"پرسنل"},{value:"documents",label:"اسناد"},{value:"technical",label:"مدیریت فنی"},{value:"quantities",label:"متره و برآورد"},{value:"planning",label:"کنترل پروژه"},{value:"billing",label:"صورت‌وضعیت"},{value:"adjustment",label:"تعدیل"},{value:"correspondence",label:"مکاتبات"},{value:"claims",label:"ادعاها"},{value:"subcontractors",label:"پیمانکاران جزء"},{value:"quality",label:"کنترل کیفیت"},{value:"handover",label:"تحویل پروژه"},{value:"finance",label:"مالی"},{value:"reports",label:"گزارش‌ها"},{value:"settings",label:"تنظیمات"}]},
+    {name:"can_view",label:"اجازه مشاهده",type:"select",options:[{value:"true",label:"مجاز"},{value:"false",label:"غیرمجاز"}]},
+    {name:"can_create",label:"اجازه ثبت",type:"select",options:[{value:"true",label:"مجاز"},{value:"false",label:"غیرمجاز"}]},
+    {name:"can_update",label:"اجازه ویرایش",type:"select",options:[{value:"true",label:"مجاز"},{value:"false",label:"غیرمجاز"}]},
+    {name:"can_delete",label:"اجازه حذف",type:"select",options:[{value:"true",label:"مجاز"},{value:"false",label:"غیرمجاز"}]}
+  ]}
+];
+
+type Lookup = Record<string, { id: string; label: string }[]>;
+type Company = { id: string; name: string; role: string };
+type ModulePermission = { can_view: boolean; can_create: boolean; can_update: boolean; can_delete: boolean };
+type Row = Record<string, any> & { id: string };
+
+function normalizePhone(value: string) {
+  const p = value.replace(/[\s()-]/g, "");
+  if (/^09\d{9}$/.test(p)) return "+98" + p.slice(1);
+  if (/^9\d{9}$/.test(p)) return "+98" + p;
+  return p;
+}
+function pretty(value: unknown) {
+  if (value === null || value === undefined || value === "") return "—";
+  if (typeof value === "number") return value.toLocaleString("fa-IR");
+  return String(value);
+}
+
+export default function App() {
+  const [user,setUser] = useState<any>(null);
+  const [profileName,setProfileName] = useState("کاربر سامانه");
+  const [company,setCompany] = useState<Company|null>(null);
+  const [companies,setCompanies] = useState<Company[]>([]);
+  const [modulePermissions,setModulePermissions] = useState<Record<string,ModulePermission>>({});
+  const [companyName,setCompanyName] = useState("");
+  const [loading,setLoading] = useState(true);
+  const [authBusy,setAuthBusy] = useState(false);
+  const [authError,setAuthError] = useState("");
+  const [toast,setToast] = useState("");
+  const [moduleId,setModuleId] = useState<string|null>(null);
+  const [rows,setRows] = useState<Row[]>([]);
+  const [lookups,setLookups] = useState<Lookup>({});
+  const [query,setQuery] = useState("");
+  const [modal,setModal] = useState(false);
+  const [editing,setEditing] = useState<Row|null>(null);
+  const [saving,setSaving] = useState(false);
+  const [form,setForm] = useState<Record<string,string>>({});
+
+  const visibleModules = modules.filter(m=>modulePermissions[m.id]?.can_view);
+  const activeModule = visibleModules.find(m=>m.id===moduleId) || null;
+  const workingModules = visibleModules.filter(m=>m.table);
+  const filteredRows = useMemo(()=>rows.filter(row=>JSON.stringify(row).toLowerCase().includes(query.toLowerCase())),[rows,query]);
+
+  useEffect(()=>{
+    supabase.auth.getSession().then(({data})=>setUser(data.session?.user??null)).finally(()=>setLoading(false));
+    const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,session)=>setUser(session?.user??null));
+    return ()=>subscription.unsubscribe();
+  },[]);
+
+  useEffect(()=>{
+    if(!user){setCompany(null);setCompanies([]);return;}
+    let alive=true;
+    (async()=>{
+      setProfileName(user.user_metadata?.full_name||user.email||user.phone||"کاربر سامانه");
+      const {data:members,error}=await supabase.from("company_memberships")
+        .select("company_id,role,companies(id,name)").eq("user_id",user.id).eq("is_active",true);
+      if(!alive)return;
+      if(error){notify("خطا در دریافت شرکت‌ها: "+error.message);return;}
+      const list=(members||[]).map((m:any)=>({id:m.companies?.id||m.company_id,name:m.companies?.name||"شرکت",role:m.role}));
+      setCompanies(list);
+      setCompany(current=>current&&list.some(x=>x.id===current.id)?current:(list[0]||null));
+    })();
+    return ()=>{alive=false;};
+  },[user]);
+
+  useEffect(()=>{
+    if(!company){setModulePermissions({});return;}
+    let alive=true;
+    (async()=>{
+      const member=companies.find(c=>c.id===company.id);
+      if(!member)return;
+      if(member.role==="owner"||member.role==="company_admin"){
+        const full:Record<string,ModulePermission>={};
+        modules.forEach(m=>{full[m.id]={can_view:true,can_create:true,can_update:true,can_delete:true};});
+        setModulePermissions(full);
+      }
+      const {data,error}=await supabase.from("company_role_permissions")
+        .select("module_key,can_view,can_create,can_update,can_delete")
+        .eq("company_id",company.id).eq("role",member.role);
+      if(!alive)return;
+      if(error){notify("دریافت سطح دسترسی ناموفق بود: "+error.message);return;}
+      const next:Record<string,ModulePermission>={};
+      (data||[]).forEach((p:any)=>{next[p.module_key]={can_view:p.can_view,can_create:p.can_create,can_update:p.can_update,can_delete:p.can_delete};});
+      setModulePermissions(next);
+    })();
+    return ()=>{alive=false;};
+  },[company,companies]);
+
+  useEffect(()=>{
+    if(!company||!activeModule?.table)return;
+    let alive=true;
+    (async()=>{
+      let request=supabase.from(activeModule.table!).select("*").eq("company_id",company.id);
+      if(activeModule.filter)request=request.eq(activeModule.filter.field,activeModule.filter.value);
+      const {data,error}=await request.order("created_at",{ascending:false});
+      if(!alive)return;
+      if(error){notify("دریافت اطلاعات ناموفق بود: "+error.message);setRows([]);return;}
+      setRows((data||[]) as Row[]);
+      const needed=new Set((activeModule.fields||[]).map(f=>f.lookup).filter(Boolean) as string[]);
+      const next:Lookup={};
+      for(const key of needed){
+        const table=key;
+        const cols=key==="entities"?"id,display_name":key==="projects"?"id,name":key==="progress_bills"?"id,bill_no":"id,title";
+        const orderBy=key==="entities"?"display_name":key==="projects"?"name":key==="progress_bills"?"bill_no":"title";
+        const {data:items}=await supabase.from(table).select(cols).eq("company_id",company.id).order(orderBy);
+        next[key]=(items||[]).map((x:any)=>({id:x.id,label:x.display_name||x.name||x.title||x.bill_no}));
+      }
+      if(alive)setLookups(next);
+    })();
+    return ()=>{alive=false;};
+  },[company,moduleId]);
+
+  useEffect(()=>{
+    if(!company){setModulePermissions({});return;}
+    let alive=true;
+    (async()=>{
+      const member=companies.find(c=>c.id===company.id);
+      if(!member)return;
+      const {data,error}=await supabase.from("company_role_permissions").select("module_key,can_view,can_create,can_update,can_delete").eq("company_id",company.id).eq("role",member.role);
+      if(!alive)return;
+      if(error){notify("دریافت سطح دسترسی ناموفق بود: "+error.message);return;}
+      const next:Record<string,ModulePermission>={};
+      (data||[]).forEach((p:any)=>{next[p.module_key]={can_view:p.can_view,can_create:p.can_create,can_update:p.can_update,can_delete:p.can_delete};});
+      setModulePermissions(next);
+    })();
+    return ()=>{alive=false;};
+  },[company,companies]);
+
+  function notify(message:string){setToast(message);window.setTimeout(()=>setToast(""),3200);}
+  async function login(e:FormEvent<HTMLFormElement>){
+    e.preventDefault();setAuthBusy(true);setAuthError("");
+    const data=new FormData(e.currentTarget);const identifier=String(data.get("identifier")||"").trim();const password=String(data.get("password")||"");
+    try{
+      const credentials=identifier.includes("@")?{email:identifier,password}:{phone:normalizePhone(identifier),password};
+      const {error}=await supabase.auth.signInWithPassword(credentials);
+      if(error)throw error;
+    }catch(error:any){setAuthError(error.message||"ورود انجام نشد.");}
+    finally{setAuthBusy(false);}
+  }
+  async function createCompany(e:FormEvent<HTMLFormElement>){
+    e.preventDefault();if(!companyName.trim())return;setAuthBusy(true);
+    const {data,error}=await supabase.rpc("create_company_with_owner",{company_name:companyName.trim()});
+    if(error){notify("ساخت شرکت انجام نشد: "+error.message);setAuthBusy(false);return;}
+    const next={id:data,name:companyName.trim(),role:"owner"};setCompanies([next]);setCompany(next);setAuthBusy(false);notify("شرکت با موفقیت ایجاد شد.");
+  }
+  async function logout(){await supabase.auth.signOut();setModuleId(null);}
+  async function openModule(id:string){
+    setModuleId(id);setQuery("");setRows([]);setModal(false);setEditing(null);
+  }
+  function openForm(row:Row|null=null){
+    setEditing(row);
+    const next:Record<string,string>={};
+    (activeModule?.fields||[]).forEach(f=>{next[f.name]=row?.[f.name]===null||row?.[f.name]===undefined?"":String(row[f.name]);});
+    setForm(next);setModal(true);
+  }
+  async function saveRecord(e:FormEvent<HTMLFormElement>){
+    e.preventDefault();if(!company||!activeModule?.table)return;setSaving(true);
+    const payload:Record<string,any>={company_id:company.id,...(activeModule.fixed||{})};
+    (activeModule.fields||[]).forEach(f=>{
+      const value=form[f.name]?.trim()||null;
+      if(value===null)return;
+      payload[f.name]=["can_view","can_create","can_update","can_delete"].includes(f.name)?value==="true":f.type==="number"?Number(value):value;
+    });
+    try{
+      const result=editing
+        ? await supabase.from(activeModule.table).update(payload).eq("id",editing.id).eq("company_id",company.id)
+        : await supabase.from(activeModule.table).insert(payload);
+      if(result.error)throw result.error;
+      let request=supabase.from(activeModule.table).select("*").eq("company_id",company.id);
+      if(activeModule.filter)request=request.eq(activeModule.filter.field,activeModule.filter.value);
+      const {data,error}=await request.order("created_at",{ascending:false});
+      if(error)throw error;
+      setRows((data||[]) as Row[]);setModal(false);notify(editing?"تغییرات ذخیره شد.":"اطلاعات ثبت شد.");
+    }catch(error:any){notify("ذخیره انجام نشد: "+error.message);}
+    finally{setSaving(false);}
+  }
+  async function deleteRecord(row:Row){
+    if(!company||!activeModule?.table||!window.confirm("این مورد حذف شود؟"))return;
+    const {error}=await supabase.from(activeModule.table).delete().eq("id",row.id).eq("company_id",company.id);
+    if(error){notify("حذف انجام نشد: "+error.message);return;}
+    setRows(old=>old.filter(x=>x.id!==row.id));notify("مورد حذف شد.");
+  }
+  function lookupLabel(field:string,value:any){
+    const map:Record<string,string>={employer_entity_id:"entities",consultant_entity_id:"entities",counterparty_entity_id:"entities",sender_entity_id:"entities",receiver_entity_id:"entities",entity_id:"entities",project_id:"projects",tender_id:"tenders",parent_contract_id:"contracts",contract_id:"contracts",progress_bill_id:"progress_bills",document_id:"project_documents"};
+    const key=map[field];return key?lookups[key]?.find(x=>x.id===value)?.label||"—":pretty(value);
+  }
+  function cellLabel(field:string,value:any){
+    const all=(modules.flatMap(m=>m.fields||[]).find(f=>f.name===field)?.options)||[];
+    if(all.length)return all.find(o=>o.value===value)?.label||pretty(value);
+    const extra:any={active:"فعال",planning:"در حال برنامه‌ریزی",paused:"متوقف",completed:"تکمیل‌شده",draft:"پیش‌نویس",person:"شخص حقیقی",organization:"سازمان / شرکت",main:"قرارداد اصلی",subcontract:"پیمان جزء",secondary_subcontract:"واگذاری فرعی",building:"ساختمان و ابنیه",general:"عمومی",approved:"تأییدشده",submitted:"ارسال‌شده",under_review:"در حال بررسی",rejected:"ردشده",superseded:"منسوخ",inactive:"غیرفعال",on_leave:"مرخصی","true":"مجاز","false":"غیرمجاز",owner:"مالک",company_admin:"مدیر شرکت",project_manager:"مدیر پروژه",technical_manager:"مدیر فنی",finance_manager:"مدیر مالی",contract_manager:"مدیر قراردادها",staff:"کارشناس",viewer:"فقط مشاهده",projects:"پروژه‌ها",entities:"اشخاص و سازمان‌ها",tenders:"مناقصات",contracts:"قراردادها",employees:"پرسنل",documents:"اسناد",technical:"مدیریت فنی",quantities:"متره و برآورد",billing:"صورت‌وضعیت",adjustment:"تعدیل",correspondence:"مکاتبات",claims:"ادعاها",subcontractors:"پیمانکاران جزء",quality:"کنترل کیفیت",handover:"تحویل پروژه",finance:"مالی",reports:"گزارش‌ها",settings:"تنظیمات",incoming:"وارده",outgoing:"صادره",internal:"داخلی",interim:"موقت",final:"قطعی",advance:"پیش‌پرداخت",settlement:"تسویه",not_started:"شروع‌نشده",in_progress:"در حال اجرا",delayed:"دارای تأخیر",on_hold:"متوقف",temporary:"تحویل موقت",partial:"تحویل جزئی",defects_clearance:"رفع نواقص",income:"درآمد",cost:"هزینه",payment:"پرداخت",receipt:"دریافت",commitment:"تعهد",registered:"ثبت‌شده",paid:"پرداخت‌شده",cancelled:"لغوشده",nonconformity:"عدم انطباق",accepted:"پذیرفته‌شده",closed:"بسته‌شده",answered:"پاسخ داده‌شده",archived:"بایگانی"};
+    return extra[value]||lookupLabel(field,value);
+  }
+  if(loading)return <div className="loading-screen"><div className="spinner"/><span>در حال آماده‌سازی سامانه...</span></div>;
+
+  if(!user)return <div className="auth-screen"><div className="auth-card"><div className="brand-symbol"><Building2 size={30}/></div><div className="eyebrow">سامانه سازمانی</div><h1>مدیریت پروژه و پیمان</h1><p>برای ورود به فضای کاری شرکت، اطلاعات حساب خود را وارد کنید.</p><form onSubmit={login}><label>شماره همراه یا ایمیل<input name="identifier" autoComplete="username" required placeholder="شماره همراه یا ایمیل"/></label><label>رمز عبور<input name="password" type="password" autoComplete="current-password" required placeholder="رمز عبور"/></label>{authError&&<div className="error">{authError}</div>}<button className="primary full" disabled={authBusy}>{authBusy?"در حال ورود...":"ورود به سامانه"} <ArrowRight size={17}/></button></form><small>دسترسی کاربران بر اساس نقش و عضویت سازمانی کنترل می‌شود.</small></div></div>;
+
+  if(!company)return <div className="auth-screen"><div className="auth-card"><div className="brand-symbol"><Building2 size={30}/></div><div className="eyebrow">راه‌اندازی فضای کاری</div><h1>ثبت شرکت</h1><p>برای شروع، نام شرکت یا مجموعه پیمانکاری را ثبت کن. حساب فعلی به‌عنوان مالک شرکت تعریف می‌شود.</p><form onSubmit={createCompany}><label>نام شرکت<input value={companyName} onChange={e=>setCompanyName(e.target.value)} required placeholder="مثلاً شرکت پیمانکاری ..." /></label><button className="primary full" disabled={authBusy}>ایجاد فضای کاری <ArrowRight size={17}/></button></form><button className="text-button" onClick={logout}>خروج از حساب</button></div></div>;
+
+  return <div className="app-shell">
+    <aside className="sidebar">
+      <div className="side-brand"><div className="brand-symbol small"><Building2 size={22}/></div><div><b>مدیریت پروژه و پیمان</b><small>نسخه سازمانی</small></div></div>
+      <button className={"side-link "+(!moduleId?"selected":"")} onClick={()=>setModuleId(null)}><LayoutGrid size={18}/> صفحه اصلی</button>
+      <div className="side-caption">ماژول‌ها</div>
+      {visibleModules.map(m=><button key={m.id} className={"side-link "+(moduleId===m.id?"selected":"")} onClick={()=>openModule(m.id)}><m.icon size={17}/><span>{m.title}</span></button>)}
+      <div className="sidebar-bottom"><ShieldCheck size={16}/><span>اتصال امن و کنترل دسترسی فعال</span></div>
+    </aside>
+    <main className="main-area">
+      <header className="topbar"><div className="crumb"><span>فضای کاری</span><ChevronDown size={14}/><b>{activeModule?.title||"صفحه اصلی"}</b></div><div className="top-actions">
+        {companies.length>1&&<select className="company-select" value={company.id} onChange={e=>setCompany(companies.find(c=>c.id===e.target.value)||null)}>{companies.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select>}
+        <div className="user-chip"><span className="avatar">{profileName.slice(0,1)}</span><span>{profileName}</span></div><button className="icon-button" title="خروج" onClick={logout}><LogOut size={17}/></button>
+      </div></header>
+      {!activeModule?<section className="home-content"><div className="welcome-line"><div><div className="eyebrow">محیط کاری شما</div><h1>{company.name}</h1><p>برای ورود به هر بخش، آیکون مربوط به آن را انتخاب کن.</p></div><div className="company-mark"><Building2 size={34}/></div></div><div className="module-grid">{visibleModules.map(m=><button className="module-tile" key={m.id} onClick={()=>openModule(m.id)}><span className="tile-icon"><m.icon size={25}/></span><b>{m.title}</b><small>{m.desc}</small><span className="tile-arrow"><ArrowRight size={16}/></span></button>)}</div></section>
+      :<section className="work-content"><div className="section-heading"><div><div className="eyebrow">{workingModules.some(m=>m.id===moduleId)?"مدیریت اطلاعات":"ماژول نرم‌افزار"}</div><h1>{activeModule.title}</h1><p>{activeModule.desc}</p></div><button className="outline-button" onClick={()=>setModuleId(null)}><LayoutGrid size={16}/> صفحه اصلی</button></div>
+        {activeModule.table?<><div className="toolbar"><div className="searchbox"><Search size={16}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="جستجو در اطلاعات..."/></div>{modulePermissions[moduleId||""]?.can_create&&<button className="primary" onClick={()=>openForm()}><Plus size={17}/> ثبت مورد جدید</button>}</div>
+          <div className="table-card">{filteredRows.length?<div className="table-scroll"><table><thead><tr>{activeModule.columns?.map(c=><th key={c}>{activeModule.fields?.find(f=>f.name===c)?.label||c}</th>)}<th>عملیات</th></tr></thead><tbody>{filteredRows.map(row=><tr key={row.id}>{activeModule.columns?.map(c=><td key={c}>{cellLabel(c,row[c])}</td>)}<td><div className="row-actions">{modulePermissions[moduleId||""]?.can_update&&!(moduleId==="settings"&&["owner","company_admin"].includes(row.role))&&<button onClick={()=>openForm(row)}>ویرایش</button>}{modulePermissions[moduleId||""]?.can_delete&&!(moduleId==="settings"&&["owner","company_admin"].includes(row.role))&&<button className="danger-text" onClick={()=>deleteRecord(row)}>حذف</button>}</div></td></tr>)}</tbody></table></div>:<div className="empty-state"><div className="empty-icon"><activeModule.icon size={27}/></div><b>{query?"موردی مطابق جستجو پیدا نشد":"هنوز اطلاعاتی ثبت نشده است"}</b><p>برای شروع، اطلاعات این بخش را ثبت کن.</p>{modulePermissions[moduleId||""]?.can_create&&<button className="primary" onClick={()=>openForm()}><Plus size={16}/> ثبت اولین مورد</button>}</div>}</div><div className="table-foot">تعداد موارد: {filteredRows.length.toLocaleString("fa-IR")}</div></>
+        :<div className="coming-soon"><div className="empty-icon"><activeModule.icon size={30}/></div><h2>این ماژول در حال توسعه است</h2><p>ساختار اصلی نرم‌افزار و اتصال به پایگاه داده آماده شده است. امکانات تخصصی این بخش در مرحله بعد تکمیل می‌شود.</p><button className="outline-button" onClick={()=>setModuleId(null)}>بازگشت به صفحه اصلی</button></div>}
+      </section>}
+    </main>
+    {modal&&activeModule?.fields&&<div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setModal(false)}}><form className="form-modal" onSubmit={saveRecord}><div className="modal-header"><div><div className="eyebrow">{editing?"ویرایش اطلاعات":"فرم ثبت اطلاعات"}</div><h2>{activeModule.title}</h2></div><button type="button" className="icon-button" onClick={()=>setModal(false)}><X size={19}/></button></div><div className="form-grid">{activeModule.fields.map(f=><label className={f.type==="textarea"?"wide":""} key={f.name}>{f.label}{f.type==="textarea"?<textarea value={form[f.name]||""} onChange={e=>setForm(v=>({...v,[f.name]:e.target.value}))} rows={3}/>:f.type==="select"?<select value={form[f.name]||""} required={f.required} onChange={e=>setForm(v=>({...v,[f.name]:e.target.value}))}><option value="">انتخاب کنید</option>{(f.options||lookups[f.lookup||""]?.map(x=>({value:x.id,label:x.label}) )||[]).map(o=><option key={o.value} value={o.value}>{o.label}</option>)}</select>:<input type={f.type||"text"} min={f.type==="number"?0:undefined} value={form[f.name]||""} required={f.required} onChange={e=>setForm(v=>({...v,[f.name]:e.target.value}))}/>}</label>)}</div><div className="modal-footer"><button type="button" className="outline-button" onClick={()=>setModal(false)}>انصراف</button><button className="primary" disabled={saving}>{saving?"در حال ذخیره...":"ذخیره اطلاعات"}</button></div></form></div>}
+    {toast&&<div className="toast"><CheckCircle2 size={17}/>{toast}</div>}
+  </div>;
+}
