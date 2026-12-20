@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type ChangeEvent } from "react";
 import { ArrowRight, CheckCircle2, ChevronDown, ChevronUp, Download, FileText, FolderOpen, Pencil, Plus, Save, Trash2, Upload } from "lucide-react";
 import { supabase } from "./supabase";
 import { PersianDatePicker, formatJalaliDate } from "./PersianDatePicker";
+import { TenderDocumentsPanel } from "./TenderDocumentsPanel";
 
 type TenderMode = "participating" | "issuing";
 type TenderRow = Record<string, any> & { id: string; title: string; tender_role: TenderMode };
@@ -140,7 +141,7 @@ export function TenderWorkflowPanel({companyId,companyName,mode,archiveOnly=fals
   const [uploading,setUploading]=useState<string|null>(null);
   const [search,setSearch]=useState("");
   const [pendingFiles,setPendingFiles]=useState<Record<string,File|null>>({});
-  const [detailTab,setDetailTab]=useState<"workflow"|"summary">("summary");
+  const [detailTab,setDetailTab]=useState<"workflow"|"summary"|"documents">("summary");
 
   const refresh=async()=>{
     setLoading(true);
@@ -289,8 +290,8 @@ export function TenderWorkflowPanel({companyId,companyName,mode,archiveOnly=fals
         <div className="tender-head-actions">{selected&&<button className="outline-button" onClick={exportReport}><Download size={15}/> دریافت گزارش پرونده</button>}<button className="outline-button" onClick={()=>{resetEditor();}}><ArrowRight size={16}/> فهرست پرونده‌ها</button><button className="primary" onClick={()=>void save()} disabled={saving||!(selected?canUpdate:canCreate)}><Save size={16}/> ذخیره اطلاعات پایه</button></div>
       </div>
       <div className="tender-progress"><div><span>پیشرفت چک‌لیست</span><b>{p.percent.toLocaleString("fa-IR")}٪</b></div><div className="tender-progress-track"><span style={{width:p.percent+"%"}}/></div></div>
-      <div className="tender-tabs"><button className={detailTab==="summary"?"active":""} onClick={()=>setDetailTab("summary")}>۱. اطلاعات پایه مناقصه</button><button className={detailTab==="workflow"?"active":""} onClick={()=>setDetailTab("workflow")}>۲. مراحل و مدارک</button></div>
-      {detailTab==="workflow"?<>
+      <div className="tender-tabs"><button className={detailTab==="summary"?"active":""} onClick={()=>setDetailTab("summary")}>۱. اطلاعات پایه مناقصه</button><button className={detailTab==="workflow"?"active":""} onClick={()=>setDetailTab("workflow")}>۲. مراحل و مدارک</button>{mode==="issuing"&&<button className={detailTab==="documents"?"active":""} onClick={()=>setDetailTab("documents")} disabled={!selected}>۳. اسناد و کمیسیون معاملات</button>}</div>
+      {detailTab==="documents"&&selected&&mode==="issuing"?<TenderDocumentsPanel companyId={companyId} companyName={companyName} tender={{...selected,project_name:projects.find(x=>x.id===form.project_id)?.name||""}} base={{...form,project_name:projects.find(x=>x.id===form.project_id)?.name||""}} canUpdate={canUpdate} notify={notify} onSaved={workflowData=>setSelected(current=>current?({...current,workflow_data:workflowData}):current)}/>:detailTab==="workflow"?<>
         <div className="tender-steps">{steps.map((step,index)=>{
           const done=step.tasks.filter(t=>checklist[t.id]).length;
           const isOpen=expanded===step.id;
