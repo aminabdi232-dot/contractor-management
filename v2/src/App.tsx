@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { supabase } from "./supabase";
+import { GanttPanel, ProjectAccessPanel, ReportsPanel, TeamPanel } from "./AdvancedPanels";
 
 type FieldType = "text" | "number" | "date" | "textarea" | "select";
 type Field = { name: string; label: string; type?: FieldType; required?: boolean; options?: { value: string; label: string }[]; lookup?: "entities" | "projects" | "tenders" | "contracts" | "progress_bills" | "project_documents" };
@@ -79,8 +80,9 @@ const modules: ModuleDef[] = [
   ]},
   { id: "adjustment", title: "تعدیل", desc: "ثبت دوره شاخص‌ها و مبالغ تعدیل پیمان", icon: ChartNoAxesCombined, table: "adjustments", columns: ["contract_id","index_period","base_index","current_index","adjusted_amount","status"], fields: [
     {name:"contract_id",label:"قرارداد",type:"select",lookup:"contracts"},{name:"progress_bill_id",label:"صورت‌وضعیت مرتبط",type:"select",lookup:"progress_bills"},
-    {name:"index_period",label:"دوره شاخص",required:true},{name:"base_index",label:"شاخص مبنا",type:"number"},{name:"current_index",label:"شاخص دوره",type:"number"},
-    {name:"adjusted_amount",label:"مبلغ تعدیل",type:"number"},{name:"status",label:"وضعیت",type:"select",options:[{value:"draft",label:"پیش‌نویس"},{value:"calculated",label:"محاسبه‌شده"},{value:"submitted",label:"ارسال‌شده"},{value:"approved",label:"تأییدشده"},{value:"paid",label:"پرداخت‌شده"}]},{name:"notes",label:"توضیحات",type:"textarea"}
+    {name:"index_period",label:"دوره شاخص",required:true},{name:"base_amount",label:"مبلغ پایه مشمول تعدیل",type:"number",required:true},{name:"coefficient",label:"ضریب تعدیل",type:"number"},
+    {name:"base_index",label:"شاخص مبنا",type:"number",required:true},{name:"current_index",label:"شاخص دوره",type:"number",required:true},
+    {name:"status",label:"وضعیت",type:"select",options:[{value:"draft",label:"پیش‌نویس"},{value:"calculated",label:"محاسبه‌شده"},{value:"submitted",label:"ارسال‌شده"},{value:"approved",label:"تأییدشده"},{value:"paid",label:"پرداخت‌شده"}]},{name:"notes",label:"توضیحات",type:"textarea"}
   ]},
   { id: "correspondence", title: "مکاتبات", desc: "نامه‌های وارده، صادره، پاسخ و مهلت پیگیری", icon: Mail, table: "correspondence", columns: ["letter_no","subject","direction","letter_date","response_due","status"], fields: [
     {name:"project_id",label:"پروژه",type:"select",lookup:"projects"},{name:"contract_id",label:"قرارداد",type:"select",lookup:"contracts"},{name:"letter_no",label:"شماره نامه"},{name:"subject",label:"موضوع نامه",required:true},
@@ -117,6 +119,8 @@ const modules: ModuleDef[] = [
     {name:"title",label:"شرح گردش مالی",required:true},{name:"amount",label:"مبلغ",type:"number"},{name:"entry_date",label:"تاریخ",type:"date"},{name:"reference_no",label:"شماره مرجع"},
     {name:"status",label:"وضعیت",type:"select",options:[{value:"draft",label:"پیش‌نویس"},{value:"registered",label:"ثبت‌شده"},{value:"approved",label:"تأییدشده"},{value:"paid",label:"پرداخت‌شده"},{value:"cancelled",label:"لغوشده"}]},{name:"notes",label:"توضیحات",type:"textarea"}
   ]},
+  { id: "team", title: "کاربران و اعضای شرکت", desc: "دعوت کاربران، نقش‌ها و مدیریت عضویت سازمانی", icon: Users },
+  { id: "project_access", title: "دسترسی پروژه‌ها", desc: "تخصیص کاربران و نقش‌ها در هر پروژه", icon: ShieldCheck },
   { id: "reports", title: "گزارش‌های مدیریتی", desc: "گزارش‌ها و شاخص‌های عملکرد", icon: Gauge },
   { id: "settings", title: "تنظیمات و دسترسی‌ها", desc: "مدیریت سطح دسترسی نقش‌ها به ماژول‌های سامانه", icon: Settings, table: "company_role_permissions", columns: ["role","module_key","can_view","can_create","can_update","can_delete"], fields: [
     {name:"role",label:"نقش سازمانی",type:"select",required:true,options:[{value:"owner",label:"مالک"},{value:"company_admin",label:"مدیر شرکت"},{value:"project_manager",label:"مدیر پروژه"},{value:"technical_manager",label:"مدیر فنی"},{value:"finance_manager",label:"مدیر مالی"},{value:"contract_manager",label:"مدیر قراردادها"},{value:"staff",label:"کارشناس"},{value:"viewer",label:"فقط مشاهده"}]},
@@ -164,8 +168,12 @@ export default function App() {
   const [editing,setEditing] = useState<Row|null>(null);
   const [saving,setSaving] = useState(false);
   const [form,setForm] = useState<Record<string,string>>({});
+  const [authMode,setAuthMode] = useState<"login"|"signup">("login");
+  const [selectedFile,setSelectedFile] = useState<File|null>(null);
 
-  const visibleModules = modules.filter(m=>modulePermissions[m.id]?.can_view);
+  const currentCompanyRole=companies.find(c=>c.id===company?.id)?.role;
+  const isCompanyAdmin=currentCompanyRole==="owner"||currentCompanyRole==="company_admin";
+  const visibleModules = modules.filter(m=>(m.id==="team"||m.id==="project_access")?isCompanyAdmin:!!modulePermissions[m.id]?.can_view);
   const activeModule = visibleModules.find(m=>m.id===moduleId) || null;
   const workingModules = visibleModules.filter(m=>m.table);
   const filteredRows = useMemo(()=>rows.filter(row=>JSON.stringify(row).toLowerCase().includes(query.toLowerCase())),[rows,query]);
@@ -180,7 +188,10 @@ export default function App() {
     if(!user){setCompany(null);setCompanies([]);return;}
     let alive=true;
     (async()=>{
-      setProfileName(user.user_metadata?.full_name||user.email||user.phone||"کاربر سامانه");
+      if(user.email){
+        const {error:inviteError}=await supabase.rpc("accept_company_invitations");
+        if(inviteError)notify("پذیرش دعوت‌نامه انجام نشد: "+inviteError.message);
+      }
       const {data:members,error}=await supabase.from("company_memberships")
         .select("company_id,role,companies(id,name)").eq("user_id",user.id).eq("is_active",true);
       if(!alive)return;
@@ -194,15 +205,16 @@ export default function App() {
 
   useEffect(()=>{
     if(!company){setModulePermissions({});return;}
+    const member=companies.find(x=>x.id===company.id);
+    if(!member)return;
+    if(member.role==="owner"||member.role==="company_admin"){
+      const full:Record<string,ModulePermission>={};
+      modules.forEach(m=>{full[m.id]={can_view:true,can_create:true,can_update:true,can_delete:true};});
+      setModulePermissions(full);
+      return;
+    }
     let alive=true;
     (async()=>{
-      const member=companies.find(c=>c.id===company.id);
-      if(!member)return;
-      if(member.role==="owner"||member.role==="company_admin"){
-        const full:Record<string,ModulePermission>={};
-        modules.forEach(m=>{full[m.id]={can_view:true,can_create:true,can_update:true,can_delete:true};});
-        setModulePermissions(full);
-      }
       const {data,error}=await supabase.from("company_role_permissions")
         .select("module_key,can_view,can_create,can_update,can_delete")
         .eq("company_id",company.id).eq("role",member.role);
@@ -239,23 +251,19 @@ export default function App() {
     return ()=>{alive=false;};
   },[company,moduleId]);
 
-  useEffect(()=>{
-    if(!company){setModulePermissions({});return;}
-    let alive=true;
-    (async()=>{
-      const member=companies.find(c=>c.id===company.id);
-      if(!member)return;
-      const {data,error}=await supabase.from("company_role_permissions").select("module_key,can_view,can_create,can_update,can_delete").eq("company_id",company.id).eq("role",member.role);
-      if(!alive)return;
-      if(error){notify("دریافت سطح دسترسی ناموفق بود: "+error.message);return;}
-      const next:Record<string,ModulePermission>={};
-      (data||[]).forEach((p:any)=>{next[p.module_key]={can_view:p.can_view,can_create:p.can_create,can_update:p.can_update,can_delete:p.can_delete};});
-      setModulePermissions(next);
-    })();
-    return ()=>{alive=false;};
-  },[company,companies]);
-
   function notify(message:string){setToast(message);window.setTimeout(()=>setToast(""),3200);}
+  async function signup(e:FormEvent<HTMLFormElement>){
+    e.preventDefault();setAuthBusy(true);setAuthError("");
+    const data=new FormData(e.currentTarget);const email=String(data.get("identifier")||"").trim().toLowerCase();const password=String(data.get("password")||"");
+    if(!email.includes("@")){setAuthError("ثبت‌نام فقط با ایمیل انجام می‌شود.");setAuthBusy(false);return;}
+    try{
+      const {data:result,error}=await supabase.auth.signUp({email,password,options:{emailRedirectTo:window.location.href}});
+      if(error)throw error;
+      if(result.session)notify("حساب ساخته شد و وارد سامانه شدی.");
+      else setAuthError("حساب ساخته شد. لینک تأیید به ایمیل ارسال‌شده را باز کن و سپس وارد شو.");
+    }catch(error:any){setAuthError(error.message||"ثبت‌نام انجام نشد.");}
+    finally{setAuthBusy(false);}
+  }
   async function login(e:FormEvent<HTMLFormElement>){
     e.preventDefault();setAuthBusy(true);setAuthError("");
     const data=new FormData(e.currentTarget);const identifier=String(data.get("identifier")||"").trim();const password=String(data.get("password")||"");
@@ -280,7 +288,7 @@ export default function App() {
     setEditing(row);
     const next:Record<string,string>={};
     (activeModule?.fields||[]).forEach(f=>{next[f.name]=row?.[f.name]===null||row?.[f.name]===undefined?"":String(row[f.name]);});
-    setForm(next);setModal(true);
+    setForm(next);setSelectedFile(null);setModal(true);
   }
   async function saveRecord(e:FormEvent<HTMLFormElement>){
     e.preventDefault();if(!company||!activeModule?.table)return;setSaving(true);
@@ -288,18 +296,28 @@ export default function App() {
     (activeModule.fields||[]).forEach(f=>{
       const value=form[f.name]?.trim()||null;
       if(value===null)return;
-      payload[f.name]=["can_view","can_create","can_update","can_delete"].includes(f.name)?value==="true":f.type==="number"?Number(value):value;
+      payload[f.name]=["can_view","can_create","can_update","can_delete","is_active"].includes(f.name)?value==="true":f.type==="number"?Number(value):value;
     });
     try{
       const result=editing
-        ? await supabase.from(activeModule.table).update(payload).eq("id",editing.id).eq("company_id",company.id)
-        : await supabase.from(activeModule.table).insert(payload);
+        ? await supabase.from(activeModule.table).update(payload).eq("id",editing.id).eq("company_id",company.id).select("id").single()
+        : await supabase.from(activeModule.table).insert(payload).select("id").single();
       if(result.error)throw result.error;
+      const recordId=result.data.id;
+      if(activeModule.id==="documents"&&selectedFile){
+        if(selectedFile.size>50*1024*1024)throw new Error("حجم فایل نباید بیشتر از ۵۰ مگابایت باشد.");
+        const safeName=selectedFile.name.replace(/[^a-zA-Z0-9._-]/g,"_");
+        const storagePath=company.id+"/"+(payload.project_id||"general")+"/"+recordId+"/"+Date.now()+"-"+safeName;
+        const {error:uploadError}=await supabase.storage.from("project-documents").upload(storagePath,selectedFile,{contentType:selectedFile.type||"application/octet-stream",upsert:false});
+        if(uploadError)throw uploadError;
+        const {error:pathError}=await supabase.from("project_documents").update({storage_path:storagePath}).eq("id",recordId).eq("company_id",company.id);
+        if(pathError)throw pathError;
+      }
       let request=supabase.from(activeModule.table).select("*").eq("company_id",company.id);
       if(activeModule.filter)request=request.eq(activeModule.filter.field,activeModule.filter.value);
       const {data,error}=await request.order("created_at",{ascending:false});
       if(error)throw error;
-      setRows((data||[]) as Row[]);setModal(false);notify(editing?"تغییرات ذخیره شد.":"اطلاعات ثبت شد.");
+      setRows((data||[]) as Row[]);setModal(false);setSelectedFile(null);notify(editing?"تغییرات ذخیره شد.":"اطلاعات ثبت شد.");
     }catch(error:any){notify("ذخیره انجام نشد: "+error.message);}
     finally{setSaving(false);}
   }
@@ -307,7 +325,14 @@ export default function App() {
     if(!company||!activeModule?.table||!window.confirm("این مورد حذف شود؟"))return;
     const {error}=await supabase.from(activeModule.table).delete().eq("id",row.id).eq("company_id",company.id);
     if(error){notify("حذف انجام نشد: "+error.message);return;}
+    if(activeModule.id==="documents"&&row.storage_path){const {error:storageError}=await supabase.storage.from("project-documents").remove([row.storage_path]);if(storageError)notify("رکورد حذف شد اما فایل پیوست پاک نشد: "+storageError.message);}
     setRows(old=>old.filter(x=>x.id!==row.id));notify("مورد حذف شد.");
+  }
+  async function downloadDocument(row:Row){
+    if(!row.storage_path)return;
+    const {data,error}=await supabase.storage.from("project-documents").createSignedUrl(row.storage_path,60);
+    if(error){notify("دریافت لینک فایل ناموفق بود: "+error.message);return;}
+    window.open(data.signedUrl,"_blank","noopener,noreferrer");
   }
   function lookupLabel(field:string,value:any){
     const map:Record<string,string>={employer_entity_id:"entities",consultant_entity_id:"entities",counterparty_entity_id:"entities",sender_entity_id:"entities",receiver_entity_id:"entities",entity_id:"entities",project_id:"projects",tender_id:"tenders",parent_contract_id:"contracts",contract_id:"contracts",progress_bill_id:"progress_bills",document_id:"project_documents"};
@@ -321,7 +346,7 @@ export default function App() {
   }
   if(loading)return <div className="loading-screen"><div className="spinner"/><span>در حال آماده‌سازی سامانه...</span></div>;
 
-  if(!user)return <div className="auth-screen"><div className="auth-card"><div className="brand-symbol"><Building2 size={30}/></div><div className="eyebrow">سامانه سازمانی</div><h1>مدیریت پروژه و پیمان</h1><p>برای ورود به فضای کاری شرکت، اطلاعات حساب خود را وارد کنید.</p><form onSubmit={login}><label>شماره همراه یا ایمیل<input name="identifier" autoComplete="username" required placeholder="شماره همراه یا ایمیل"/></label><label>رمز عبور<input name="password" type="password" autoComplete="current-password" required placeholder="رمز عبور"/></label>{authError&&<div className="error">{authError}</div>}<button className="primary full" disabled={authBusy}>{authBusy?"در حال ورود...":"ورود به سامانه"} <ArrowRight size={17}/></button></form><small>دسترسی کاربران بر اساس نقش و عضویت سازمانی کنترل می‌شود.</small></div></div>;
+  if(!user)return <div className="auth-screen"><div className="auth-card"><div className="brand-symbol"><Building2 size={30}/></div><div className="eyebrow">سامانه سازمانی</div><h1>{authMode==="signup"?"ایجاد حساب کاربری":"مدیریت پروژه و پیمان"}</h1><p>{authMode==="signup"?"برای پیوستن به شرکت، با همان ایمیلی که دعوت‌نامه به آن ارسال شده ثبت‌نام کن.":"برای ورود به فضای کاری شرکت، اطلاعات حساب خود را وارد کن."}</p><form onSubmit={authMode==="signup"?signup:login}><label>{authMode==="signup"?"ایمیل":"شماره همراه یا ایمیل"}<input name="identifier" type={authMode==="signup"?"email":"text"} autoComplete="username" required placeholder={authMode==="signup"?"name@example.com":"شماره همراه یا ایمیل"}/></label><label>رمز عبور<input name="password" type="password" autoComplete={authMode==="signup"?"new-password":"current-password"} minLength={authMode==="signup"?8:undefined} required placeholder="رمز عبور"/></label>{authError&&<div className="error">{authError}</div>}<button className="primary full" disabled={authBusy}>{authBusy?(authMode==="signup"?"در حال ساخت حساب...":"در حال ورود..."):(authMode==="signup"?"ایجاد حساب":"ورود به سامانه")} <ArrowRight size={17}/></button></form><button className="text-button" onClick={()=>{setAuthMode(authMode==="signup"?"login":"signup");setAuthError("");}}>{authMode==="signup"?"حساب کاربری داری؟ ورود":"حساب نداری؟ ثبت‌نام با ایمیل"}</button><small>دسترسی کاربران بر اساس نقش سازمانی و عضویت در پروژه‌ها کنترل می‌شود.</small></div></div>;
 
   if(!company)return <div className="auth-screen"><div className="auth-card"><div className="brand-symbol"><Building2 size={30}/></div><div className="eyebrow">راه‌اندازی فضای کاری</div><h1>ثبت شرکت</h1><p>برای شروع، نام شرکت یا مجموعه پیمانکاری را ثبت کن. حساب فعلی به‌عنوان مالک شرکت تعریف می‌شود.</p><form onSubmit={createCompany}><label>نام شرکت<input value={companyName} onChange={e=>setCompanyName(e.target.value)} required placeholder="مثلاً شرکت پیمانکاری ..." /></label><button className="primary full" disabled={authBusy}>ایجاد فضای کاری <ArrowRight size={17}/></button></form><button className="text-button" onClick={logout}>خروج از حساب</button></div></div>;
 
@@ -341,11 +366,15 @@ export default function App() {
       {!activeModule?<section className="home-content"><div className="welcome-line"><div><div className="eyebrow">محیط کاری شما</div><h1>{company.name}</h1><p>برای ورود به هر بخش، آیکون مربوط به آن را انتخاب کن.</p></div><div className="company-mark"><Building2 size={34}/></div></div><div className="module-grid">{visibleModules.map(m=><button className="module-tile" key={m.id} onClick={()=>openModule(m.id)}><span className="tile-icon"><m.icon size={25}/></span><b>{m.title}</b><small>{m.desc}</small><span className="tile-arrow"><ArrowRight size={16}/></span></button>)}</div></section>
       :<section className="work-content"><div className="section-heading"><div><div className="eyebrow">{workingModules.some(m=>m.id===moduleId)?"مدیریت اطلاعات":"ماژول نرم‌افزار"}</div><h1>{activeModule.title}</h1><p>{activeModule.desc}</p></div><button className="outline-button" onClick={()=>setModuleId(null)}><LayoutGrid size={16}/> صفحه اصلی</button></div>
         {activeModule.table?<><div className="toolbar"><div className="searchbox"><Search size={16}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="جستجو در اطلاعات..."/></div>{modulePermissions[moduleId||""]?.can_create&&<button className="primary" onClick={()=>openForm()}><Plus size={17}/> ثبت مورد جدید</button>}</div>
-          <div className="table-card">{filteredRows.length?<div className="table-scroll"><table><thead><tr>{activeModule.columns?.map(c=><th key={c}>{activeModule.fields?.find(f=>f.name===c)?.label||c}</th>)}<th>عملیات</th></tr></thead><tbody>{filteredRows.map(row=><tr key={row.id}>{activeModule.columns?.map(c=><td key={c}>{cellLabel(c,row[c])}</td>)}<td><div className="row-actions">{modulePermissions[moduleId||""]?.can_update&&!(moduleId==="settings"&&["owner","company_admin"].includes(row.role))&&<button onClick={()=>openForm(row)}>ویرایش</button>}{modulePermissions[moduleId||""]?.can_delete&&!(moduleId==="settings"&&["owner","company_admin"].includes(row.role))&&<button className="danger-text" onClick={()=>deleteRecord(row)}>حذف</button>}</div></td></tr>)}</tbody></table></div>:<div className="empty-state"><div className="empty-icon"><activeModule.icon size={27}/></div><b>{query?"موردی مطابق جستجو پیدا نشد":"هنوز اطلاعاتی ثبت نشده است"}</b><p>برای شروع، اطلاعات این بخش را ثبت کن.</p>{modulePermissions[moduleId||""]?.can_create&&<button className="primary" onClick={()=>openForm()}><Plus size={16}/> ثبت اولین مورد</button>}</div>}</div><div className="table-foot">تعداد موارد: {filteredRows.length.toLocaleString("fa-IR")}</div></>
+          {activeModule.id==="planning"&&<GanttPanel rows={filteredRows}/>}
+          <div className="table-card">{filteredRows.length?<div className="table-scroll"><table><thead><tr>{activeModule.columns?.map(c=><th key={c}>{activeModule.fields?.find(f=>f.name===c)?.label||c}</th>)}<th>عملیات</th></tr></thead><tbody>{filteredRows.map(row=><tr key={row.id}>{activeModule.columns?.map(c=><td key={c}>{cellLabel(c,row[c])}</td>)}<td><div className="row-actions">{moduleId==="documents"&&row.storage_path&&<button onClick={()=>void downloadDocument(row)}>دریافت فایل</button>}{modulePermissions[moduleId||""]?.can_update&&!(moduleId==="settings"&&["owner","company_admin"].includes(row.role))&&<button onClick={()=>openForm(row)}>ویرایش</button>}{modulePermissions[moduleId||""]?.can_delete&&!(moduleId==="settings"&&["owner","company_admin"].includes(row.role))&&<button className="danger-text" onClick={()=>deleteRecord(row)}>حذف</button>}</div></td></tr>)}</tbody></table></div>:<div className="empty-state"><div className="empty-icon"><activeModule.icon size={27}/></div><b>{query?"موردی مطابق جستجو پیدا نشد":"هنوز اطلاعاتی ثبت نشده است"}</b><p>برای شروع، اطلاعات این بخش را ثبت کن.</p>{modulePermissions[moduleId||""]?.can_create&&<button className="primary" onClick={()=>openForm()}><Plus size={16}/> ثبت اولین مورد</button>}</div>}</div><div className="table-foot">تعداد موارد: {filteredRows.length.toLocaleString("fa-IR")}</div></>
+        :activeModule.id==="team"?<TeamPanel companyId={company.id} isOwner={company.role==="owner"} notify={notify}/>
+        :activeModule.id==="project_access"?<ProjectAccessPanel companyId={company.id} notify={notify}/>
+        :activeModule.id==="reports"?<ReportsPanel companyId={company.id}/>
         :<div className="coming-soon"><div className="empty-icon"><activeModule.icon size={30}/></div><h2>این ماژول در حال توسعه است</h2><p>ساختار اصلی نرم‌افزار و اتصال به پایگاه داده آماده شده است. امکانات تخصصی این بخش در مرحله بعد تکمیل می‌شود.</p><button className="outline-button" onClick={()=>setModuleId(null)}>بازگشت به صفحه اصلی</button></div>}
       </section>}
     </main>
-    {modal&&activeModule?.fields&&<div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setModal(false)}}><form className="form-modal" onSubmit={saveRecord}><div className="modal-header"><div><div className="eyebrow">{editing?"ویرایش اطلاعات":"فرم ثبت اطلاعات"}</div><h2>{activeModule.title}</h2></div><button type="button" className="icon-button" onClick={()=>setModal(false)}><X size={19}/></button></div><div className="form-grid">{activeModule.fields.map(f=><label className={f.type==="textarea"?"wide":""} key={f.name}>{f.label}{f.type==="textarea"?<textarea value={form[f.name]||""} onChange={e=>setForm(v=>({...v,[f.name]:e.target.value}))} rows={3}/>:f.type==="select"?<select value={form[f.name]||""} required={f.required} onChange={e=>setForm(v=>({...v,[f.name]:e.target.value}))}><option value="">انتخاب کنید</option>{(f.options||lookups[f.lookup||""]?.map(x=>({value:x.id,label:x.label}) )||[]).map(o=><option key={o.value} value={o.value}>{o.label}</option>)}</select>:<input type={f.type||"text"} min={f.type==="number"?0:undefined} value={form[f.name]||""} required={f.required} onChange={e=>setForm(v=>({...v,[f.name]:e.target.value}))}/>}</label>)}</div><div className="modal-footer"><button type="button" className="outline-button" onClick={()=>setModal(false)}>انصراف</button><button className="primary" disabled={saving}>{saving?"در حال ذخیره...":"ذخیره اطلاعات"}</button></div></form></div>}
+    {modal&&activeModule?.fields&&<div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setModal(false)}}><form className="form-modal" onSubmit={saveRecord}><div className="modal-header"><div><div className="eyebrow">{editing?"ویرایش اطلاعات":"فرم ثبت اطلاعات"}</div><h2>{activeModule.title}</h2></div><button type="button" className="icon-button" onClick={()=>setModal(false)}><X size={19}/></button></div><div className="form-grid">{activeModule.id==="documents"&&<label className="wide">فایل پیوست (حداکثر ۵۰ مگابایت)<input type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.doc,.docx,.xls,.xlsx,.pptx,.txt" onChange={e=>setSelectedFile(e.target.files?.[0]||null)}/>{editing?.storage_path&&!selectedFile&&<small>فایل فعلی پیوست است. برای جایگزینی فایل جدید انتخاب کن.</small>}</label>}{activeModule.fields.map(f=><label className={f.type==="textarea"?"wide":""} key={f.name}>{f.label}{f.type==="textarea"?<textarea value={form[f.name]||""} onChange={e=>setForm(v=>({...v,[f.name]:e.target.value}))} rows={3}/>:f.type==="select"?<select value={form[f.name]||""} required={f.required} onChange={e=>setForm(v=>({...v,[f.name]:e.target.value}))}><option value="">انتخاب کنید</option>{(f.options||lookups[f.lookup||""]?.map(x=>({value:x.id,label:x.label}) )||[]).map(o=><option key={o.value} value={o.value}>{o.label}</option>)}</select>:<input type={f.type||"text"} min={f.type==="number"?0:undefined} value={form[f.name]||""} required={f.required} onChange={e=>setForm(v=>({...v,[f.name]:e.target.value}))}/>}</label>)}</div><div className="modal-footer"><button type="button" className="outline-button" onClick={()=>setModal(false)}>انصراف</button><button className="primary" disabled={saving}>{saving?"در حال ذخیره...":"ذخیره اطلاعات"}</button></div></form></div>}
     {toast&&<div className="toast"><CheckCircle2 size={17}/>{toast}</div>}
   </div>;
 }
