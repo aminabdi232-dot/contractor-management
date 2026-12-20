@@ -1,0 +1,13 @@
+{
+  "name": "سامانه فنی و مهندسی",
+  "short_name": "فنی و مهندسی",
+  "description": "مدیریت پروژه‌ها، مناقصات و قراردادهای پیمانکاری",
+  "lang": "fa-IR",
+  "dir": "rtl",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f5f7fa",
+  "theme_color": "#102a43"
+}
