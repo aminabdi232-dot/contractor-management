@@ -16,6 +16,7 @@ type Props = {
   canUpdate: boolean;
   canDelete: boolean;
   canManageDefaults: boolean;
+  canManageDefaults: boolean;
   notify: (message: string) => void;
   onBack: () => void;
 };
