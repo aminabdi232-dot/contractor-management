@@ -262,3 +262,56 @@ td{color:#243b56}
 .app-shell .primary svg,.auth-screen .primary svg{color:#fff}
 .app-shell .danger-text svg,.app-shell .danger-outline svg{color:#c45c68}
 .app-shell .toast svg{color:#b9d8fa}
+
+
+/* Soft blue-gray navigation rail and uniform home launcher icons */
+.app-shell .sidebar{
+  background:linear-gradient(180deg,#dce8f2 0%,#e5edf4 58%,#d7e4ee 100%);
+  color:#35516b;
+  border-left:1px solid #cbd9e6;
+  box-shadow:4px 0 22px #27445d12;
+}
+.app-shell .side-brand{
+  border-bottom-color:#b9cad9;
+}
+.app-shell .side-brand b{color:#29445e}
+.app-shell .side-brand small{color:#6c8297}
+.app-shell .sidebar .brand-symbol{
+  background:#c9dbea;
+  color:#47779f;
+}
+.app-shell .side-link{
+  color:#49647d;
+}
+.app-shell .side-link:hover{
+  background:#cbdbe8;
+  color:#203e59;
+}
+.app-shell .side-link.selected{
+  background:linear-gradient(90deg,#c4d9e9,#b9d1e3);
+  box-shadow:inset -3px 0 #6699bf;
+  color:#1e4565;
+}
+.app-shell .side-link.selected svg{color:#3976a3}
+.app-shell .side-caption{color:#71889e}
+.app-shell .sidebar-bottom{
+  border-top-color:#b9cad9;
+  color:#547d9d;
+}
+.app-shell .sidebar-bottom svg{color:#547d9d}
+.app-shell .module-tile .tile-icon{
+  width:52px;
+  height:52px;
+  min-width:52px;
+  min-height:52px;
+  flex:0 0 52px;
+  display:grid;
+  place-items:center;
+}
+.app-shell .module-tile .tile-icon svg{
+  width:25px;
+  height:25px;
+  min-width:25px;
+  min-height:25px;
+  flex:0 0 25px;
+}
