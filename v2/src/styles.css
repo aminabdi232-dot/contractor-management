@@ -315,3 +315,6 @@ td{color:#243b56}
   min-height:25px;
   flex:0 0 25px;
 }
+
+
+.company-rename-button{margin-top:8px;justify-content:center;gap:7px}.company-rename-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.company-rename-actions .primary{flex:1;min-width:140px}
