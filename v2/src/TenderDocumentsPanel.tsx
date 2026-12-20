@@ -128,6 +128,9 @@ export function TenderDocumentsPanel({companyId,companyName,tender,base,canUpdat
   const [activeDoc,setActiveDoc]=useState("");
   const [saving,setSaving]=useState(false);
   const [fontReady,setFontReady]=useState(false);
+  const [companyDefaults,setCompanyDefaults]=useState<any>({thresholds:DEFAULT_THRESHOLDS,commission_members:DEFAULT_COMMISSION,technical_members:DEFAULT_TECHNICAL,board_members:[],quorum_rule:"رسمیت جلسه: اکثریت اعضای دارای حق رأی؛ دعوت از همه اعضا الزامی است."});
+  const [defaultsLoaded,setDefaultsLoaded]=useState(false);
+  const [useCompanyDefaults,setUseCompanyDefaults]=useState(stored.committee_record?.use_company_defaults!==false);
 
   const amount=parseAmount(base.estimated_amount);
   const thresholds=committee.thresholds||DEFAULT_THRESHOLDS;
@@ -146,6 +149,27 @@ export function TenderDocumentsPanel({companyId,companyName,tender,base,canUpdat
 
   useEffect(()=>{
     let alive=true;
+    (async()=>{
+      const {data,error}=await supabase.from("company_tender_settings").select("settings").eq("company_id",companyId).maybeSingle();
+      if(!alive)return;
+      if(error){notify("دریافت تنظیمات پیش‌فرض معاملات ناموفق بود: "+error.message);setDefaultsLoaded(true);return;}
+      const d=data?.settings||{};
+      const defaults={thresholds:{...DEFAULT_THRESHOLDS,...(d.thresholds||{})},commission_members:Array.isArray(d.commission_members)?d.commission_members:DEFAULT_COMMISSION,technical_members:Array.isArray(d.technical_members)?d.technical_members:DEFAULT_TECHNICAL,board_members:Array.isArray(d.board_members)?d.board_members:[],quorum_rule:d.quorum_rule||"رسمیت جلسه: اکثریت اعضای دارای حق رأی؛ دعوت از همه اعضا الزامی است."};
+      setCompanyDefaults(defaults);
+      if(stored.committee_record?.use_company_defaults!==false)setCommittee((v:any)=>({...v,thresholds:defaults.thresholds,members:defaults.commission_members,technical_members:defaults.technical_members,quorum_rule:defaults.quorum_rule}));
+      setDefaultsLoaded(true);
+    })();
+    return()=>{alive=false;};
+  },[companyId,tender.id]);
+  const saveCompanyDefaults=async()=>{
+    setSaving(true);
+    try{const {error}=await supabase.from("company_tender_settings").upsert({company_id:companyId,settings:companyDefaults,updated_at:new Date().toISOString()},{onConflict:"company_id"});if(error)throw error;notify("تنظیمات پیش‌فرض شرکت ذخیره شد.");}
+    catch(error:any){notify("ذخیره تنظیمات پیش‌فرض ناموفق بود: "+(error.message||"خطای نامشخص"));}
+    finally{setSaving(false);}
+  };
+
+  useEffect(()=>{
+    let alive=true;
     void getBNazaninFontDataUrl().then(()=>{if(alive)setFontReady(true);}).catch((error:any)=>notify("بارگذاری فونت داخلی B Nazanin ناموفق بود: "+(error.message||"خطای نامشخص")));
     return()=>{alive=false;};
   },[]);
@@ -154,7 +178,7 @@ export function TenderDocumentsPanel({companyId,companyName,tender,base,canUpdat
     if(!canUpdate){notify("دسترسی ویرایش این پرونده را نداری.");return;}
     setSaving(true);
     try{
-      const workflowData={...(tender.workflow_data||{}),committee_record:{...nextCommittee,transaction_class:category,transaction_class_label:categoryLabels[category]||"",authority:nextCommittee.authority_manual?nextCommittee.authority:null,authority_manual:!!nextCommittee.authority_manual,quorum_met:quorumMet,quorum_rule:nextCommittee.quorum_rule||"رسمیت جلسه: اکثریت اعضای دارای حق رأی؛ تصویب: اکثریت نسبی آرای مأخوذه؛ دعوت از همه اعضا الزامی است."},generated_documents:nextDocs};
+      const workflowData={...(tender.workflow_data||{}),committee_record:{...nextCommittee,use_company_defaults:useCompanyDefaults,transaction_class:category,transaction_class_label:categoryLabels[category]||"",authority:nextCommittee.authority_manual?nextCommittee.authority:null,authority_manual:!!nextCommittee.authority_manual,quorum_met:quorumMet,quorum_rule:nextCommittee.quorum_rule||"رسمیت جلسه: اکثریت اعضای دارای حق رأی؛ تصویب: اکثریت نسبی آرای مأخوذه؛ دعوت از همه اعضا الزامی است."},generated_documents:nextDocs};
       const {data,error}=await supabase.from("tenders").update({workflow_data:workflowData}).eq("id",tender.id).eq("company_id",companyId).select("*").single();
       if(error)throw error;
       onSaved(workflowData);
@@ -184,6 +208,25 @@ export function TenderDocumentsPanel({companyId,companyName,tender,base,canUpdat
   };
 
   return <div className="tender-documents-panel" dir="rtl">
+  return <div className="tender-documents-panel" dir="rtl">
+    <section className="td-card">
+      <div className="td-card-head"><div><b>تنظیمات پیش‌فرض معاملات شرکت</b><small>یک‌بار تعریف می‌شوند و در همه مناقصه‌ها استفاده خواهند شد. تغییرات اختصاصی هر مناقصه مستقل است.</small></div><span className="td-chip">{defaultsLoaded?"بارگذاری شد":"در حال دریافت..."}</span></div>
+      <div className="td-grid">
+        <label>حداکثر معامله کوچک (ریال)<input value={faNum(Number(companyDefaults.thresholds.small)||0)} onChange={e=>setCompanyDefaults((v:any)=>({...v,thresholds:{...v.thresholds,small:parseAmount(e.target.value)}}))}/></label>
+        <label>حداکثر معامله متوسط (ریال)<input value={faNum(Number(companyDefaults.thresholds.medium)||0)} onChange={e=>setCompanyDefaults((v:any)=>({...v,thresholds:{...v.thresholds,medium:parseAmount(e.target.value)}}))}/></label>
+        <label>حداکثر معامله عمده (ریال)<input value={faNum(Number(companyDefaults.thresholds.major)||0)} onChange={e=>setCompanyDefaults((v:any)=>({...v,thresholds:{...v.thresholds,major:parseAmount(e.target.value)}}))}/></label>
+      </div>
+      <label className="td-wide">مبنای نصاب و سال مصوبه<input value={companyDefaults.thresholds.basis||""} onChange={e=>setCompanyDefaults((v:any)=>({...v,thresholds:{...v.thresholds,basis:e.target.value}}))}/></label>
+      <label className="td-wide">اعضای کمیسیون معاملات (هر خط: نام | سمت | حق رأی true/false)<textarea rows={5} value={(companyDefaults.commission_members||[]).map((m:any)=>[m.name,m.title,m.voting?"true":"false"].join(" | ")).join("\n")} onChange={e=>setCompanyDefaults((v:any)=>({...v,commission_members:e.target.value.split(/\r?\n/).filter(Boolean).map((line:string)=>{const [name="",title="عضو کمیسیون",voting="true"]=line.split("|").map(x=>x.trim());return {name,title,voting:voting.toLowerCase()!=="false",present:false};})}))}/></label>
+      <label className="td-wide">اعضای هیئت‌مدیره (هر خط: نام | سمت)<textarea rows={3} value={(companyDefaults.board_members||[]).map((m:any)=>[m.name,m.title].join(" | ")).join("\n")} onChange={e=>setCompanyDefaults((v:any)=>({...v,board_members:e.target.value.split(/\r?\n/).filter(Boolean).map((line:string)=>{const [name="",title="عضو هیئت‌مدیره"]=line.split("|").map(x=>x.trim());return {name,title};})}))}/></label>
+      <label className="td-wide">اعضای کمیته فنی و بازرگانی<textarea rows={4} value={(companyDefaults.technical_members||[]).join("\n")} onChange={e=>setCompanyDefaults((v:any)=>({...v,technical_members:toLines(e.target.value)}))}/></label>
+      <label className="td-wide">قاعده نصاب و رأی‌گیری<input value={companyDefaults.quorum_rule||""} onChange={e=>setCompanyDefaults((v:any)=>({...v,quorum_rule:e.target.value}))}/></label>
+      <div className="td-actions"><button className="primary" type="button" disabled={!canUpdate||saving||!defaultsLoaded} onClick={saveCompanyDefaults}><Save size={15}/> ذخیره تنظیمات پیش‌فرض شرکت</button></div>
+    </section>
+    <section className="td-card">
+      <div className="td-card-head"><div><b>اطلاعات این مناقصه</b><small>در حالت پیش‌فرض اطلاعات شرکت استفاده می‌شود؛ برای تغییر مستقل، گزینه را خاموش کن.</small></div></div>
+      <label className="td-wide"><input type="checkbox" checked={useCompanyDefaults} onChange={e=>{const on=e.target.checked;setUseCompanyDefaults(on);if(on)setCommittee((v:any)=>({...v,thresholds:companyDefaults.thresholds,members:companyDefaults.commission_members,technical_members:companyDefaults.technical_members,quorum_rule:companyDefaults.quorum_rule}));}}/> استفاده از تنظیمات پیش‌فرض شرکت</label>
+    </section>
     <section className="td-card">
       <div className="td-card-head"><div><b>طبقه‌بندی معامله و مرجع تصویب</b><small>بر اساس راهنمای ارسالی. نصاب‌های مالی اولیه مربوط به سال ۱۴۰۴ هستند و باید با آخرین مصوبه شرکت به‌روزرسانی شوند.</small></div><span className="td-chip">{category?categoryLabels[category]:"نیازمند برآورد"}</span></div>
       <label className="td-wide">مبنای نصاب مالی<input value={thresholds.basis||""} onChange={e=>updateCommittee("thresholds",{...thresholds,basis:e.target.value})}/></label>
