@@ -10,6 +10,7 @@ type Props = {
   tender: Record<string, any>;
   base: Record<string, any>;
   canUpdate: boolean;
+  canManageDefaults: boolean;
   notify: (message: string) => void;
   onSaved: (workflowData: Record<string, any>) => void;
 };
@@ -107,7 +108,7 @@ function makeDocs(data:any):Doc[] {
   ];
 }
 
-export function TenderDocumentsPanel({companyId,companyName,tender,base,canUpdate,notify,onSaved}:Props){
+export function TenderDocumentsPanel({companyId,companyName,tender,base,canUpdate,canManageDefaults,notify,onSaved}:Props){
   const stored=tender.workflow_data||{};
   const [committee,setCommittee]=useState<any>(()=>{
     const saved=stored.committee_record||{};
@@ -191,7 +192,7 @@ export function TenderDocumentsPanel({companyId,companyName,tender,base,canUpdat
   const updateMember=(index:number,key:string,value:any)=>setCommittee((v:any)=>({...v,members:v.members.map((m:Member,i:number)=>i===index?{...m,[key]:value}:m)}));
   const addMember=()=>setCommittee((v:any)=>({...v,members:[...v.members,{name:"",title:"عضو کمیسیون",voting:true,present:false}]}));
   const generateDocs=async()=>{
-    if(!base.title?.trim()){notify("ابتدا عنوان مناقصه را در اطلاعات پایه تکمیل کن.");return;}
+    if(!defaultsLoaded){notify("تنظیمات پیش‌فرض هنوز بارگذاری نشده است.");return;}\n    if(!base.title?.trim()){notify("ابتدا عنوان مناقصه را در اطلاعات پایه تکمیل کن.");return;}
     const generated=makeDocs({base:{...base,project_name:tender.project_name},companyName,committee:{...committee,transaction_class:category,transaction_class_label:categoryLabels[category]||"",authority:committee.authority_manual?committee.authority:authority,quorum_met:quorumMet}});
     setDocs(generated);setActiveDoc(generated[0]?.id||"");
     await saveState(committee,generated);
@@ -221,7 +222,7 @@ export function TenderDocumentsPanel({companyId,companyName,tender,base,canUpdat
       <label className="td-wide">اعضای هیئت‌مدیره (هر خط: نام | سمت)<textarea rows={3} value={(companyDefaults.board_members||[]).map((m:any)=>[m.name,m.title].join(" | ")).join("\n")} onChange={e=>setCompanyDefaults((v:any)=>({...v,board_members:e.target.value.split(/\r?\n/).filter(Boolean).map((line:string)=>{const [name="",title="عضو هیئت‌مدیره"]=line.split("|").map(x=>x.trim());return {name,title};})}))}/></label>
       <label className="td-wide">اعضای کمیته فنی و بازرگانی<textarea rows={4} value={(companyDefaults.technical_members||[]).join("\n")} onChange={e=>setCompanyDefaults((v:any)=>({...v,technical_members:toLines(e.target.value)}))}/></label>
       <label className="td-wide">قاعده نصاب و رأی‌گیری<input value={companyDefaults.quorum_rule||""} onChange={e=>setCompanyDefaults((v:any)=>({...v,quorum_rule:e.target.value}))}/></label>
-      <div className="td-actions"><button className="primary" type="button" disabled={!canUpdate||saving||!defaultsLoaded} onClick={saveCompanyDefaults}><Save size={15}/> ذخیره تنظیمات پیش‌فرض شرکت</button></div>
+      <div className="td-actions"><button className="primary" type="button" disabled={!canManageDefaults||saving||!defaultsLoaded} onClick={saveCompanyDefaults}><Save size={15}/> ذخیره تنظیمات پیش‌فرض شرکت</button></div>
     </section>
     <section className="td-card">
       <div className="td-card-head"><div><b>اطلاعات این مناقصه</b><small>در حالت پیش‌فرض اطلاعات شرکت استفاده می‌شود؛ برای تغییر مستقل، گزینه را خاموش کن.</small></div></div>
@@ -229,11 +230,11 @@ export function TenderDocumentsPanel({companyId,companyName,tender,base,canUpdat
     </section>
     <section className="td-card">
       <div className="td-card-head"><div><b>طبقه‌بندی معامله و مرجع تصویب</b><small>بر اساس راهنمای ارسالی. نصاب‌های مالی اولیه مربوط به سال ۱۴۰۴ هستند و باید با آخرین مصوبه شرکت به‌روزرسانی شوند.</small></div><span className="td-chip">{category?categoryLabels[category]:"نیازمند برآورد"}</span></div>
-      <label className="td-wide">مبنای نصاب مالی<input value={thresholds.basis||""} onChange={e=>updateCommittee("thresholds",{...thresholds,basis:e.target.value})}/></label>
+      <label className="td-wide">مبنای نصاب مالی<input value={thresholds.basis||""} disabled={useCompanyDefaults} onChange={e=>updateCommittee("thresholds",{...thresholds,basis:e.target.value})}/></label>
       <div className="td-grid">
-        <label>حداکثر معامله کوچک (ریال)<input inputMode="numeric" value={faNum(Number(thresholds.small)||0)} onChange={e=>updateCommittee("thresholds",{...thresholds,small:parseAmount(e.target.value)})}/></label>
-        <label>حداکثر معامله متوسط (ریال)<input inputMode="numeric" value={faNum(Number(thresholds.medium)||0)} onChange={e=>updateCommittee("thresholds",{...thresholds,medium:parseAmount(e.target.value)})}/></label>
-        <label>حداکثر معامله عمده (ریال)<input inputMode="numeric" value={faNum(Number(thresholds.major)||0)} onChange={e=>updateCommittee("thresholds",{...thresholds,major:parseAmount(e.target.value)})}/></label>
+        <label>حداکثر معامله کوچک (ریال)<input inputMode="numeric" value={faNum(Number(thresholds.small)||0)} disabled={useCompanyDefaults} onChange={e=>updateCommittee("thresholds",{...thresholds,small:parseAmount(e.target.value)})}/></label>
+        <label>حداکثر معامله متوسط (ریال)<input inputMode="numeric" value={faNum(Number(thresholds.medium)||0)} disabled={useCompanyDefaults} onChange={e=>updateCommittee("thresholds",{...thresholds,medium:parseAmount(e.target.value)})}/></label>
+        <label>حداکثر معامله عمده (ریال)<input inputMode="numeric" value={faNum(Number(thresholds.major)||0)} disabled={useCompanyDefaults} onChange={e=>updateCommittee("thresholds",{...thresholds,major:parseAmount(e.target.value)})}/></label>
       </div>
       <div className="td-authority"><b>برآورد پرونده:</b> {amount?faNum(amount)+" ریال":"ثبت نشده"} <span>مرجع تصویب پیشنهادی بر اساس این نصاب: {committee.authority||authority}</span></div>
       <label className="td-wide">مرجع تصویب / گردش تأیید نهایی<input value={committee.authority_manual?committee.authority:authority} onChange={e=>setCommittee((v:any)=>({...v,authority:e.target.value,authority_manual:true}))}/></label>
@@ -242,13 +243,13 @@ export function TenderDocumentsPanel({companyId,companyName,tender,base,canUpdat
     <section className="td-card">
       <div className="td-card-head"><div><b>ترکیب کمیسیون معاملات</b><small>ترکیب پیش‌فرض از فایل شما وارد شده و قابل اصلاح است. حق رأی و حضور هر عضو جداگانه ثبت می‌شود.</small></div><button type="button" className="outline-button" onClick={addMember}><Plus size={14}/> افزودن عضو</button></div>
       <div className="td-members">{(committee.members||[]).map((m:Member,i:number)=><div className="td-member" key={i}>
-        <input aria-label="نام عضو" placeholder="نام و نام خانوادگی" value={m.name} onChange={e=>updateMember(i,"name",e.target.value)}/>
-        <input aria-label="سمت عضو" placeholder="سمت" value={m.title} onChange={e=>updateMember(i,"title",e.target.value)}/>
-        <label><input type="checkbox" checked={!!m.voting} onChange={e=>updateMember(i,"voting",e.target.checked)}/> حق رأی</label>
+        <input aria-label="نام عضو" placeholder="نام و نام خانوادگی" value={m.name} disabled={useCompanyDefaults} onChange={e=>updateMember(i,"name",e.target.value)}/>
+        <input aria-label="سمت عضو" placeholder="سمت" value={m.title} disabled={useCompanyDefaults} onChange={e=>updateMember(i,"title",e.target.value)}/>
+        <label><input type="checkbox" checked={!!m.voting} disabled={useCompanyDefaults} onChange={e=>updateMember(i,"voting",e.target.checked)}/> حق رأی</label>
         <label><input type="checkbox" checked={!!m.present} onChange={e=>updateMember(i,"present",e.target.checked)}/> حاضر</label>
       </div>)}</div>
       <div className="td-quorum"><b>کنترل نصاب جلسه:</b> {presentVoting} از {votingMembers.length} عضو دارای حق رأی حاضر هستند. <strong className={quorumMet?"ok":"warn"}>{quorumMet?"نصاب اکثریت برقرار است":"نصاب اکثریت برقرار نیست"}</strong></div>
-      <label className="td-wide">قاعده نصاب و رأی‌گیری<input value={committee.quorum_rule||""} onChange={e=>updateCommittee("quorum_rule",e.target.value)}/></label>
+      <label className="td-wide">قاعده نصاب و رأی‌گیری<input value={committee.quorum_rule||""} disabled={useCompanyDefaults} onChange={e=>updateCommittee("quorum_rule",e.target.value)}/></label>
       <div className="td-grid">
         <label>شماره جلسه<input value={committee.meeting_no||""} onChange={e=>updateCommittee("meeting_no",e.target.value)}/></label>
         <label>تاریخ جلسه<PersianDatePicker value={committee.meeting_date||""} onChange={v=>updateCommittee("meeting_date",v)}/></label>
@@ -271,7 +272,7 @@ export function TenderDocumentsPanel({companyId,companyName,tender,base,canUpdat
         <label>مبلغ پیشنهاد برنده (ریال)<input inputMode="numeric" value={committee.winner_price?faNum(parseAmount(committee.winner_price)):""} onChange={e=>updateCommittee("winner_price",String(parseAmount(e.target.value)))} /></label>
       </div>
       <label className="td-wide">متن مصوبه و تصمیم نهایی<textarea rows={4} value={committee.decision||""} onChange={e=>updateCommittee("decision",e.target.value)}/></label>
-      <div className="td-technical"><b>ترکیب کمیته فنی و بازرگانی</b><small>اعضای پیشنهادی فایل راهنما. هر نفر را در یک خط وارد کن.</small><textarea rows={5} value={(committee.technical_members||DEFAULT_TECHNICAL).join("\n")} onChange={e=>updateCommittee("technical_members",toLines(e.target.value))}/></div>
+      <div className="td-technical"><b>ترکیب کمیته فنی و بازرگانی</b><small>اعضای پیشنهادی فایل راهنما. هر نفر را در یک خط وارد کن.</small><textarea rows={5} value={(committee.technical_members||DEFAULT_TECHNICAL).join("\n")} disabled={useCompanyDefaults} onChange={e=>updateCommittee("technical_members",toLines(e.target.value))}/></div>
       <div className="td-actions"><button className="primary" type="button" disabled={!canUpdate||saving} onClick={saveAll}><Save size={15}/>{saving?"در حال ذخیره...":"ذخیره اطلاعات کمیسیون"}</button></div>
     </section>
 
