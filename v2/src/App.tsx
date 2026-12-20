@@ -266,6 +266,7 @@ export default function App() {
   const [customizeHome,setCustomizeHome] = useState(false);
   const [contextModule,setContextModule] = useState<string|null>(null);
   const [draggingModule,setDraggingModule] = useState<string|null>(null);
+  const [tenderDeadlineAlerts,setTenderDeadlineAlerts] = useState<any[]>([]);
 
   const currentCompanyRole=companies.find(c=>c.id===company?.id)?.role;
   const isCompanyAdmin=currentCompanyRole==="owner"||currentCompanyRole==="company_admin";
@@ -339,6 +340,28 @@ export default function App() {
     try {const raw=localStorage.getItem("eng-v2-home-"+company.id);if(raw){const parsed=JSON.parse(raw);setHomePrefs({visible:Array.isArray(parsed.visible)?parsed.visible:modules.map(m=>m.id),order:Array.isArray(parsed.order)?parsed.order:modules.map(m=>m.id)});}else setHomePrefs({visible:modules.map(m=>m.id),order:modules.map(m=>m.id)});}catch{setHomePrefs({visible:modules.map(m=>m.id),order:modules.map(m=>m.id)});}
     setCustomizeHome(false);setContextModule(null);
   },[company?.id]);
+
+  useEffect(()=>{
+    if(!company||moduleId!==null||!modulePermissions.tenders?.can_view){setTenderDeadlineAlerts([]);return;}
+    let alive=true;
+    (async()=>{
+      const {data,error}=await supabase.from("tenders").select("id,title,tender_no,tender_role,status,submission_deadline,workflow_data").eq("company_id",company.id).not("submission_deadline","is",null);
+      if(!alive)return;
+      if(error){setTenderDeadlineAlerts([]);return;}
+      const today=new Date();const todayUtc=Date.UTC(today.getFullYear(),today.getMonth(),today.getDate());
+      const terminal=new Set(["won","lost","cancelled","converted","completed","terminated"]);
+      const alerts=(data||[]).flatMap((row:any)=>{
+        const cfg=row.workflow_data||{};
+        const days=Number(cfg.deadline_reminder_days||0);
+        if(!days||!row.submission_deadline||terminal.has(row.status))return [];
+        const deadline=new Date(String(row.submission_deadline).slice(0,10)+"T00:00:00Z");
+        const remaining=Math.ceil((deadline.getTime()-todayUtc)/86400000);
+        return remaining>=0&&remaining<=days?[{...row,remaining}]:[];
+      }).sort((x:any,y:any)=>x.remaining-y.remaining);
+      setTenderDeadlineAlerts(alerts);
+    })();
+    return()=>{alive=false;};
+  },[company?.id,moduleId,modulePermissions.tenders?.can_view]);
 
   useEffect(()=>{
     if(!company){setModulePermissions({});return;}
@@ -661,7 +684,7 @@ export default function App() {
       </div></header>
       {!activeModule?<section className="home-content"><div className="welcome-line"><div><div className="eyebrow">محیط کاری شما</div><h1>{company.name}</h1><p>آیکون‌ها را با کشیدن جابه‌جا کن؛ با راست‌کلیک می‌توانی آن‌ها را از صفحه اصلی حذف کنی.</p></div><div className="home-head-actions"><button className="outline-button" onClick={()=>{setCustomizeHome(v=>!v);setContextModule(null);}}><Settings size={16}/> سفارشی‌سازی صفحه اصلی</button><div className="company-mark"><Building2 size={34}/></div></div></div>
         {customizeHome&&<div className="home-customize-panel"><div className="home-customize-head"><div><b>نمایش آیکون‌های صفحه اصلی</b><small>با تیک زدن، آیکون‌ها را اضافه یا مخفی کن.</small></div><button className="text-button" onClick={restoreHomeModules}>بازگردانی همه</button></div><div className="home-customize-list">{permittedModules.map(m=><label key={m.id} className="home-module-check"><input type="checkbox" checked={homePrefs.visible.includes(m.id)} onChange={e=>toggleHomeModule(m.id,e.target.checked)}/><m.icon size={17}/><span>{m.title}</span></label>)}</div></div>}
-        <div className="module-grid">{visibleModules.map(m=><div className="module-tile-wrap" key={m.id} data-module-id={m.id} draggable onTouchStart={()=>setDraggingModule(m.id)} onTouchEnd={e=>{const t=e.changedTouches[0];const target=document.elementFromPoint(t.clientX,t.clientY)?.closest("[data-module-id]") as HTMLElement|null;const to=target?.dataset.moduleId;if(to&&draggingModule)moveHomeModule(draggingModule,to);setDraggingModule(null);}} onDragStart={e=>{setDraggingModule(m.id);e.dataTransfer.effectAllowed="move";e.dataTransfer.setData("text/plain",m.id);}} onDragOver={e=>{e.preventDefault();e.dataTransfer.dropEffect="move";}} onDragEnter={e=>{e.preventDefault();const from=e.dataTransfer.getData("text/plain")||draggingModule;if(from&&from!==m.id)moveHomeModule(from,m.id);}} onDrop={e=>{e.preventDefault();const from=e.dataTransfer.getData("text/plain")||draggingModule;if(from)moveHomeModule(from,m.id);setDraggingModule(null);}} onDragEnd={()=>setDraggingModule(null)} onContextMenu={e=>{e.preventDefault();setContextModule(contextModule===m.id?null:m.id);}}>
+        {tenderDeadlineAlerts.length>0&&<div className="tender-deadline-alerts" role="status"><div className="tender-deadline-alerts-head"><b>یادآوری مهلت مناقصات</b><span>{tenderDeadlineAlerts.length.toLocaleString("fa-IR")} مورد نیازمند پیگیری</span></div>{tenderDeadlineAlerts.map((item:any)=><div className="tender-deadline-alert" key={item.id}><div><b>{item.title}</b><small>{item.tender_no||"بدون شماره"} · {item.tender_role==="participating"?"شرکت در مناقصه":"برگزاری مناقصه"}</small></div><strong>{item.remaining===0?"مهلت امروز به پایان می‌رسد":(item.remaining.toLocaleString("fa-IR")+" روز مانده")}</strong><button className="outline-button" onClick={()=>{setModuleId("tenders");setModuleScope(item.tender_role==="participating"?"participating":"issuing");}}>مشاهده پرونده</button></div>)}</div>}<div className="module-grid">{visibleModules.map(m=><div className="module-tile-wrap" key={m.id} data-module-id={m.id} draggable onTouchStart={()=>setDraggingModule(m.id)} onTouchEnd={e=>{const t=e.changedTouches[0];const target=document.elementFromPoint(t.clientX,t.clientY)?.closest("[data-module-id]") as HTMLElement|null;const to=target?.dataset.moduleId;if(to&&draggingModule)moveHomeModule(draggingModule,to);setDraggingModule(null);}} onDragStart={e=>{setDraggingModule(m.id);e.dataTransfer.effectAllowed="move";e.dataTransfer.setData("text/plain",m.id);}} onDragOver={e=>{e.preventDefault();e.dataTransfer.dropEffect="move";}} onDragEnter={e=>{e.preventDefault();const from=e.dataTransfer.getData("text/plain")||draggingModule;if(from&&from!==m.id)moveHomeModule(from,m.id);}} onDrop={e=>{e.preventDefault();const from=e.dataTransfer.getData("text/plain")||draggingModule;if(from)moveHomeModule(from,m.id);setDraggingModule(null);}} onDragEnd={()=>setDraggingModule(null)} onContextMenu={e=>{e.preventDefault();setContextModule(contextModule===m.id?null:m.id);}}>
           <button className={"module-tile "+(draggingModule===m.id?"is-dragging":"")} onClick={()=>openModule(m.id)}><span className="tile-icon"><m.icon size={25}/></span><b>{m.title}</b><small>{m.desc}</small><span className="tile-arrow"><ArrowRight size={16}/></span></button>
           {contextModule===m.id&&<div className="module-context-menu"><button onClick={()=>{toggleHomeModule(m.id,false);setContextModule(null);}}><X size={14}/> حذف از صفحه اصلی</button></div>}
         </div>)}</div></section>
