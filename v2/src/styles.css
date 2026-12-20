@@ -288,19 +288,80 @@ td{color:#243b56}
 }
 
 
-/* Soft coordinated background for module and record tiles */
+/* Brighter, dimensional module tiles: lively but not glossy */
 .app-shell .module-tile,
 .app-shell .scope-choice-card,
 .app-shell .record-card{
-  background:#eaf2ee;
-  border-color:#d6e5dc;
+  background:linear-gradient(145deg,#f5fffb 0%,#e8f8f3 54%,#e1f1f8 100%);
+  border:1px solid #c4e3d9;
+  box-shadow:0 2px 3px #174c4410,0 9px 20px #174c4412,inset 0 1px 0 #ffffff;
 }
 .app-shell .module-tile:hover,
 .app-shell .scope-choice-card:hover{
-  background:#e2eee7;
-  border-color:#b9d4c5;
+  background:linear-gradient(145deg,#ffffff 0%,#e8fbf4 52%,#dff3fa 100%);
+  border-color:#8dcdb9;
+  box-shadow:0 5px 8px #174c4414,0 15px 28px #174c4420,inset 0 1px 0 #ffffff;
 }
-.app-shell .record-card-head{border-bottom-color:#d6e5dc}
-.app-shell .record-card-actions{border-top-color:#d6e5dc}
-.app-shell .record-card-actions button{background:#f5f8f6;border-color:#d3e1d8}
-.app-shell .record-card-actions button:hover{background:#e2eee7}
+.app-shell .module-tile:active,
+.app-shell .scope-choice-card:active{
+  transform:translateY(-1px);
+  box-shadow:0 2px 5px #174c4418,inset 0 2px 4px #1c6b5b12;
+}
+.app-shell .record-card-head{border-bottom-color:#cfe7df}
+.app-shell .record-card-actions{border-top-color:#cfe7df}
+.app-shell .record-card-actions button{
+  background:linear-gradient(145deg,#ffffff,#edf8f4);
+  border-color:#c6e1d7;
+  box-shadow:0 2px 4px #174c4410,inset 0 1px 0 #fff;
+}
+.app-shell .record-card-actions button:hover{
+  background:linear-gradient(145deg,#e4f8ef,#dff1f8);
+  border-color:#91cdb9;
+  transform:translateY(-1px);
+}
+
+/* Sidebar navigation: distinct raised controls with obvious click affordance */
+.app-shell .sidebar{
+  background:linear-gradient(155deg,#174957 0%,#176274 48%,#164e67 100%);
+  border-left:1px solid #2a7880;
+  box-shadow:5px 0 24px #123b4c24,inset -1px 0 0 #ffffff18;
+}
+.app-shell .side-brand{border-bottom-color:#ffffff30}
+.app-shell .side-brand b{color:#f4fffc}
+.app-shell .side-brand small{color:#b6d9d2}
+.app-shell .sidebar .brand-symbol{
+  background:linear-gradient(145deg,#d9fff0,#bcebe0);
+  color:#176b61;
+  box-shadow:0 4px 10px #092f3838,inset 0 1px 0 #ffffff;
+}
+.app-shell .side-link{
+  color:#e0f3f0;
+  background:linear-gradient(145deg,#ffffff12,#061f3010);
+  border:1px solid #ffffff20;
+  box-shadow:0 2px 4px #082c3826,inset 0 1px 0 #ffffff12;
+  font-weight:700;
+  margin:4px 0;
+  padding:12px 13px;
+  transition:background .18s,transform .18s,box-shadow .18s,border-color .18s;
+}
+.app-shell .side-link:hover{
+  color:#ffffff;
+  background:linear-gradient(145deg,#278b91,#1b7180);
+  border-color:#69c8b9;
+  box-shadow:0 5px 12px #082c3840,inset 0 1px 0 #ffffff35;
+  transform:translateX(-2px);
+}
+.app-shell .side-link.selected{
+  color:#103e45;
+  background:linear-gradient(145deg,#b9f1dc 0%,#91dfcf 55%,#a7e4ed 100%);
+  border-color:#d2fff0;
+  box-shadow:0 4px 12px #062d3a44,inset 0 1px 0 #ffffff,inset 0 -2px 0 #398e83;
+  transform:translateX(-2px);
+}
+.app-shell .side-caption{color:#a9d2cc;font-weight:800}
+.app-shell .sidebar-bottom{border-top-color:#ffffff35;color:#c0e8db}
+.app-shell .sidebar .side-link svg{opacity:.95}
+@media(max-width:680px){
+  .app-shell .sidebar{background:linear-gradient(100deg,#174957,#176274 55%,#164e67);box-shadow:0 5px 18px #123b4c24}
+  .app-shell .side-link{white-space:nowrap;margin:0 2px}
+}
