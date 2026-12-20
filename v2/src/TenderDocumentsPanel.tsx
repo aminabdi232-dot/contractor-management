@@ -142,7 +142,7 @@ export function TenderDocumentsPanel({companyId,companyName,tender,base,canUpdat
   const authority=base.tender_type==="negotiated"?"هیئت‌مدیره؛ تصویب اختصاصی ترک تشریفات و غیرقابل تفویض":base.tender_type==="limited"?"مرجع تصویب بر اساس نصاب معامله؛ تأیید کمیسیون برای توجیه محدودیت دعوت نیز لازم است":category==="small"?"گردش تأییدهای مقرر برای معاملات کوچک":category==="medium"?"مدیرعامل، پس از تکمیل تأییدهای مقرر":category==="major"?"کمیسیون معاملات":category==="large"?"هیئت‌مدیره، پس از گزارش و پیشنهاد کمیسیون معاملات":"پس از تعیین نصاب و طبقه معامله مشخص می‌شود";
   const votingMembers=(committee.members||[]).filter((m:Member)=>m.voting);
   const presentVoting=votingMembers.filter((m:Member)=>m.present).length;
-  const quorumMet=votingMembers.length>0&&presentVoting>votingMembers.length/2;
+  const quorumMet=votingMembers.length>0&&presentVoting>votingMembers.length/2&&committee.all_members_invited!==false;
 
   useEffect(()=>{
     let alive=true;
@@ -154,7 +154,7 @@ export function TenderDocumentsPanel({companyId,companyName,tender,base,canUpdat
     if(!canUpdate){notify("دسترسی ویرایش این پرونده را نداری.");return;}
     setSaving(true);
     try{
-      const workflowData={...(tender.workflow_data||{}),committee_record:{...nextCommittee,transaction_class:category,transaction_class_label:categoryLabels[category]||"",authority:nextCommittee.authority||authority,quorum_met:quorumMet,quorum_rule:nextCommittee.quorum_rule||"اکثریت اعضای دارای حق رأی"},generated_documents:nextDocs};
+      const workflowData={...(tender.workflow_data||{}),committee_record:{...nextCommittee,transaction_class:category,transaction_class_label:categoryLabels[category]||"",authority:nextCommittee.authority_manual?nextCommittee.authority:null,authority_manual:!!nextCommittee.authority_manual,quorum_met:quorumMet,quorum_rule:nextCommittee.quorum_rule||"اکثریت اعضای دارای حق رأی"},generated_documents:nextDocs};
       const {data,error}=await supabase.from("tenders").update({workflow_data:workflowData}).eq("id",tender.id).eq("company_id",companyId).select("*").single();
       if(error)throw error;
       onSaved(workflowData);
@@ -168,7 +168,7 @@ export function TenderDocumentsPanel({companyId,companyName,tender,base,canUpdat
   const addMember=()=>setCommittee((v:any)=>({...v,members:[...v.members,{name:"",title:"عضو کمیسیون",voting:true,present:false}]}));
   const generateDocs=async()=>{
     if(!base.title?.trim()){notify("ابتدا عنوان مناقصه را در اطلاعات پایه تکمیل کن.");return;}
-    const generated=makeDocs({base:{...base,project_name:tender.project_name},companyName,committee:{...committee,transaction_class_label:categoryLabels[category]||"",authority:committee.authority||authority,quorum_met:quorumMet}});
+    const generated=makeDocs({base:{...base,project_name:tender.project_name},companyName,committee:{...committee,transaction_class:category,transaction_class_label:categoryLabels[category]||"",authority:committee.authority_manual?committee.authority:authority,quorum_met:quorumMet}});
     setDocs(generated);setActiveDoc(generated[0]?.id||"");
     await saveState(committee,generated);
   };
@@ -193,7 +193,7 @@ export function TenderDocumentsPanel({companyId,companyName,tender,base,canUpdat
         <label>حداکثر معامله عمده (ریال)<input inputMode="numeric" value={faNum(Number(thresholds.major)||0)} onChange={e=>updateCommittee("thresholds",{...thresholds,major:parseAmount(e.target.value)})}/></label>
       </div>
       <div className="td-authority"><b>برآورد پرونده:</b> {amount?faNum(amount)+" ریال":"ثبت نشده"} <span>مرجع تصویب پیشنهادی بر اساس این نصاب: {committee.authority||authority}</span></div>
-      <label className="td-wide">مرجع تصویب / گردش تأیید نهایی<input value={committee.authority||authority} onChange={e=>updateCommittee("authority",e.target.value)}/></label>
+      <label className="td-wide">مرجع تصویب / گردش تأیید نهایی<input value={committee.authority_manual?committee.authority:authority} onChange={e=>setCommittee((v:any)=>({...v,authority:e.target.value,authority_manual:true}))}/></label>
     </section>
 
     <section className="td-card">
