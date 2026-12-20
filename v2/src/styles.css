@@ -82,3 +82,50 @@ tbody tr:hover{background:#f1f8fb}
 .calendar-foot{display:flex;justify-content:space-between;margin-top:12px;padding-top:10px;border-top:1px solid #edf1f5}
 .calendar-foot button{padding:7px 11px;font-size:10px}
 @media(max-width:680px){.module-tile{min-height:155px}.module-tile b{font-size:12px}.module-tile small{font-size:10px}.persian-calendar{width:min(292px,calc(100vw - 48px))}}
+
+/* Stronger visual identity: authentication and application */
+.auth-screen{
+  position:relative;isolation:isolate;overflow:hidden;
+  background:radial-gradient(ellipse at 12% 18%,#1d5771 0%,transparent 34%),radial-gradient(ellipse at 88% 82%,#087e76 0%,transparent 32%),linear-gradient(135deg,#0b1930 0%,#122b49 52%,#0b3945 100%)!important;
+  padding:34px 18px;
+}
+.auth-screen:before,.auth-screen:after{content:"";position:absolute;z-index:-1;border:1px solid #ffffff20;border-radius:50%;pointer-events:none}
+.auth-screen:before{width:560px;height:560px;right:-210px;top:-270px;box-shadow:0 0 0 42px #ffffff08,0 0 0 90px #ffffff05}
+.auth-screen:after{width:440px;height:440px;left:-180px;bottom:-260px;box-shadow:0 0 0 38px #ffffff08,0 0 0 82px #ffffff05}
+.auth-card{
+  position:relative;width:min(470px,calc(100% - 24px));padding:42px 40px 30px;
+  border:1px solid #ffffffd9;border-radius:25px;background:linear-gradient(155deg,#ffffff 0%,#f6fbff 100%);
+  box-shadow:0 35px 100px #020d20a6,0 0 0 7px #ffffff0d;animation:auth-rise .45s ease-out both;
+}
+.auth-card:before{content:"";position:absolute;inset:0 0 auto;height:5px;border-radius:25px 25px 0 0;background:linear-gradient(90deg,#14b8a6,#38bdf8,#8b5cf6)}
+@keyframes auth-rise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+.auth-card .brand-symbol{width:66px;height:66px;border-radius:20px;margin-bottom:24px;background:linear-gradient(140deg,#d6fff2,#dbeafe);color:#087d70;box-shadow:0 10px 24px #087d7024,inset 0 0 0 1px #ffffff}
+.auth-card .eyebrow{font-size:12px;color:#087d70;font-weight:900;letter-spacing:0}
+.auth-card h1{font-size:27px;line-height:1.55;color:#102944;font-weight:900;margin:7px 0 9px}
+.auth-card p{font-size:13px;line-height:2.1;color:#52677f;margin:0 0 26px}
+.auth-card form{gap:17px}
+.auth-card label{font-size:12px;color:#243d59;font-weight:800;gap:8px}
+.auth-card input{height:47px;border:1px solid #cbd9e7;border-radius:12px;background:#fff;color:#152e49;font-size:13px;padding:12px 14px;transition:.18s}
+.auth-card input::placeholder{color:#8292a5}
+.auth-card input:focus{border-color:#0a9a89;box-shadow:0 0 0 4px #0a9a891c;background:#fbfffe}
+.auth-card .primary.full{height:48px;margin-top:3px;border-radius:12px;background:linear-gradient(110deg,#087d70,#0c9b88 55%,#1677a5);box-shadow:0 9px 22px #087d7038;font-size:13px;font-weight:900}
+.auth-card .primary.full:hover{filter:brightness(1.06);transform:translateY(-1px)}
+.auth-card .text-button{display:block;width:100%;margin:19px 0 0;padding:10px;border:1px solid #d6e5ec;border-radius:11px;color:#08766e;font-size:12px;font-weight:800;background:#effaf7}
+.auth-card .text-button:hover{background:#e2f6f1;border-color:#a6d9cd}
+.auth-card>small{display:block;margin-top:22px;padding-top:16px;border-top:1px solid #e5edf3;color:#62768b;font-size:10px;line-height:1.9;text-align:center}
+.error{border:1px solid #fecaca;background:#fff1f2;color:#a52e42}
+.company-mark{background:linear-gradient(140deg,#d4fff0,#d6eaff 70%,#e8e2ff);color:#08766e;box-shadow:0 12px 28px #0b56721c}
+.module-tile{background:linear-gradient(145deg,#fff 0%,#f7fbff 100%)}
+.module-tile .tile-icon{position:relative;overflow:hidden}
+.module-tile .tile-icon:after{content:"";position:absolute;inset:0;background:linear-gradient(135deg,#ffffff88,transparent 58%);pointer-events:none}
+.module-tile .tile-icon svg{position:relative;z-index:1;filter:drop-shadow(0 2px 2px #123b4c18);stroke-width:2.3}
+.module-tile b{color:#122d49;font-weight:900}
+.module-tile small{color:#4f647d;font-weight:600}
+.side-link{font-weight:700}
+.side-caption{font-weight:800;color:#b1c4d7}
+th{color:#263e5a;font-weight:900}
+td{color:#243b56}
+.form-grid label,.auth-card label{color:#1e3956}
+.form-grid input,.form-grid select,.form-grid textarea{color:#172f4b;border-color:#c5d4e3}
+.form-grid input::placeholder,.form-grid textarea::placeholder{color:#71849a}
+@media(max-width:680px){.auth-card{padding:34px 23px 24px}.auth-card h1{font-size:23px}.auth-screen{padding:22px 10px}}
