@@ -372,7 +372,18 @@ export default function App() {
         if(activeModule.filter)request=request.eq(activeModule.filter.field,activeModule.filter.value);
         if(activeModule.id==="tenders")request=request.eq("tender_role",moduleScope);
         if(activeModule.id==="contracts")request=request.eq("contract_role",moduleScope);
-        const {data,error}=await request.order("created_at",{ascending:false});
+        const sortFields:Record<string,string>={
+          projects:"code",entities:"display_name",tenders:"tender_no",contracts:"contract_no",
+          employees:"employee_no",documents:"document_no",technical:"reference_no",
+          quantities:"item_no",planning:"task_code",billing:"bill_no",bill_items:"description",
+          adjustment:"index_period",correspondence:"letter_no",claims:"claim_no",
+          subcontractors:"contract_no",quality:"record_no",handover:"event_date",finance:"entry_date",
+          settings:"role"
+        };
+        const sortField=sortFields[activeModule.id]||"created_at";
+        let sortedRequest=request.order(sortField,{ascending:true,nullsFirst:false});
+        if(sortField!=="created_at")sortedRequest=sortedRequest.order("created_at",{ascending:true});
+        const {data,error}=await sortedRequest;
         if(!alive)return;
         if(error){notify("دریافت اطلاعات ناموفق بود: "+error.message);setRows([]);setRowsLoadedKey(requestKey);return;}
         setRows((data||[]) as Row[]);
