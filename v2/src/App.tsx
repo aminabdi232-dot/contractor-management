@@ -118,7 +118,14 @@ const modules: ModuleDef[] = [
     {name:"status",label:"وضعیت",type:"select",options:[{value:"draft",label:"پیش‌نویس"},{value:"registered",label:"ثبت‌شده"},{value:"approved",label:"تأییدشده"},{value:"paid",label:"پرداخت‌شده"},{value:"cancelled",label:"لغوشده"}]},{name:"notes",label:"توضیحات",type:"textarea"}
   ]},
   { id: "reports", title: "گزارش‌های مدیریتی", desc: "گزارش‌ها و شاخص‌های عملکرد", icon: Gauge },
-  { id: "settings", title: "تنظیمات و دسترسی‌ها", desc: "کاربران، نقش‌ها و تنظیمات شرکت", icon: Settings }
+  { id: "settings", title: "تنظیمات و دسترسی‌ها", desc: "مدیریت سطح دسترسی نقش‌ها به ماژول‌های سامانه", icon: Settings, table: "company_role_permissions", columns: ["role","module_key","can_view","can_create","can_update","can_delete"], fields: [
+    {name:"role",label:"نقش سازمانی",type:"select",required:true,options:[{value:"owner",label:"مالک"},{value:"company_admin",label:"مدیر شرکت"},{value:"project_manager",label:"مدیر پروژه"},{value:"technical_manager",label:"مدیر فنی"},{value:"finance_manager",label:"مدیر مالی"},{value:"contract_manager",label:"مدیر قراردادها"},{value:"staff",label:"کارشناس"},{value:"viewer",label:"فقط مشاهده"}]},
+    {name:"module_key",label:"ماژول",type:"select",required:true,options:[{value:"projects",label:"پروژه‌ها"},{value:"entities",label:"اشخاص و سازمان‌ها"},{value:"tenders",label:"مناقصات"},{value:"contracts",label:"قراردادها"},{value:"employees",label:"پرسنل"},{value:"documents",label:"اسناد"},{value:"technical",label:"مدیریت فنی"},{value:"quantities",label:"متره و برآورد"},{value:"planning",label:"کنترل پروژه"},{value:"billing",label:"صورت‌وضعیت"},{value:"adjustment",label:"تعدیل"},{value:"correspondence",label:"مکاتبات"},{value:"claims",label:"ادعاها"},{value:"subcontractors",label:"پیمانکاران جزء"},{value:"quality",label:"کنترل کیفیت"},{value:"handover",label:"تحویل پروژه"},{value:"finance",label:"مالی"},{value:"reports",label:"گزارش‌ها"},{value:"settings",label:"تنظیمات"}]},
+    {name:"can_view",label:"اجازه مشاهده",type:"select",options:[{value:"true",label:"مجاز"},{value:"false",label:"غیرمجاز"}]},
+    {name:"can_create",label:"اجازه ثبت",type:"select",options:[{value:"true",label:"مجاز"},{value:"false",label:"غیرمجاز"}]},
+    {name:"can_update",label:"اجازه ویرایش",type:"select",options:[{value:"true",label:"مجاز"},{value:"false",label:"غیرمجاز"}]},
+    {name:"can_delete",label:"اجازه حذف",type:"select",options:[{value:"true",label:"مجاز"},{value:"false",label:"غیرمجاز"}]}
+  ]}
 ];
 
 type Lookup = Record<string, { id: string; label: string }[]>;
@@ -258,7 +265,7 @@ export default function App() {
     const payload:Record<string,any>={company_id:company.id,...(activeModule.fixed||{})};
     (activeModule.fields||[]).forEach(f=>{
       const value=form[f.name]?.trim()||null;
-      payload[f.name]=f.type==="number"?(value===null?0:Number(value)):value;
+      payload[f.name]=["can_view","can_create","can_update","can_delete"].includes(f.name)?value==="true":f.type==="number"?(value===null?0:Number(value)):value;
     });
     try{
       const result=editing
