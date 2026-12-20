@@ -595,3 +595,26 @@ td{color:#243b56}
  .app-shell .tender-task-check{font-size:12.5px!important}
  .app-shell .scope-choice-card b{font-size:16px!important}
 }
+
+
+/* Tender deadline reminders on the home screen */
+.tender-deadline-alerts{
+  margin:18px 0 22px;padding:17px 19px;border:1px solid #e8c98a;border-radius:16px;
+  background:linear-gradient(135deg,#fffaf0 0%,#fff4df 58%,#f8f0df 100%);
+  box-shadow:0 8px 22px rgba(104,79,31,.09);color:#3f3525
+}
+.tender-deadline-alerts-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}
+.tender-deadline-alerts-head b{font-size:16px;font-weight:900;color:#4a3920}
+.tender-deadline-alerts-head span{font-size:12px;font-weight:700;color:#795d2d}
+.tender-deadline-alert{display:flex;align-items:center;gap:14px;padding:11px 0;border-top:1px solid rgba(164,126,56,.2)}
+.tender-deadline-alert>div{display:flex;flex-direction:column;gap:3px;flex:1;min-width:0}
+.tender-deadline-alert>div b{font-size:14px;font-weight:850;color:#263c43}
+.tender-deadline-alert>div small{font-size:11px;color:#66736e;font-weight:650}
+.tender-deadline-alert strong{white-space:nowrap;font-size:13px;font-weight:900;color:#9a5c14}
+.tender-deadline-alert .outline-button{white-space:nowrap;padding:7px 11px;font-size:12px}
+@media(max-width:680px){
+  .tender-deadline-alerts{padding:13px}
+  .tender-deadline-alert{align-items:flex-start;flex-wrap:wrap;gap:8px}
+  .tender-deadline-alert>div{flex-basis:100%}
+  .tender-deadline-alert strong{margin-left:auto}
+}
