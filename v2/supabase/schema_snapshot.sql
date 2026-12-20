@@ -800,6 +800,33 @@ AS $function$
 $function$
 ;
 
+CREATE OR REPLACE FUNCTION private.sync_progress_bill_gross_amount()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare old_bill uuid; new_bill uuid;
+begin
+ if tg_op in ('UPDATE','DELETE') then old_bill:=old.progress_bill_id; end if;
+ if tg_op in ('INSERT','UPDATE') then new_bill:=new.progress_bill_id; end if;
+ if old_bill is not null then
+  update public.progress_bills b set gross_amount=coalesce((select sum(i.amount) from public.progress_bill_items i where i.progress_bill_id=old_bill),0)
+  where b.id=old_bill;
+ end if;
+ if new_bill is not null and new_bill is distinct from old_bill then
+  update public.progress_bills b set gross_amount=coalesce((select sum(i.amount) from public.progress_bill_items i where i.progress_bill_id=new_bill),0)
+  where b.id=new_bill;
+ elsif new_bill is not null and old_bill is null then
+  update public.progress_bills b set gross_amount=coalesce((select sum(i.amount) from public.progress_bill_items i where i.progress_bill_id=new_bill),0)
+  where b.id=new_bill;
+ end if;
+ if tg_op='DELETE' then return old; end if;
+ return new;
+end;
+$function$
+;
+
 CREATE OR REPLACE FUNCTION public.accept_company_invitations()
  RETURNS integer
  LANGUAGE sql
@@ -999,6 +1026,7 @@ CREATE TRIGGER entities_set_updated_at BEFORE UPDATE ON public.entities FOR EACH
 CREATE TRIGGER handover_events_activity_log AFTER INSERT OR DELETE OR UPDATE ON public.handover_events FOR EACH ROW EXECUTE FUNCTION write_activity_log();
 CREATE TRIGGER handover_events_set_updated_at BEFORE UPDATE ON public.handover_events FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 CREATE TRIGGER progress_bill_items_activity_log AFTER INSERT OR DELETE OR UPDATE ON public.progress_bill_items FOR EACH ROW EXECUTE FUNCTION write_activity_log();
+CREATE TRIGGER progress_bill_items_sync_gross AFTER INSERT OR DELETE OR UPDATE ON public.progress_bill_items FOR EACH ROW EXECUTE FUNCTION private.sync_progress_bill_gross_amount();
 CREATE TRIGGER progress_bills_activity_log AFTER INSERT OR DELETE OR UPDATE ON public.progress_bills FOR EACH ROW EXECUTE FUNCTION write_activity_log();
 CREATE TRIGGER progress_bills_set_updated_at BEFORE UPDATE ON public.progress_bills FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 CREATE TRIGGER project_cost_entries_activity_log AFTER INSERT OR DELETE OR UPDATE ON public.project_cost_entries FOR EACH ROW EXECUTE FUNCTION write_activity_log();
