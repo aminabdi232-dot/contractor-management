@@ -66,7 +66,7 @@ export function TeamPanel({companyId,isOwner=false,notify}:Props){
   <section className="advanced-card">
    <div className="advanced-title"><div><h2>دعوت‌نامه‌های در انتظار</h2><p>دعوت‌نامه‌های منقضی یا لغوشده در این فهرست نمایش داده نمی‌شوند.</p></div></div>
    <div className="advanced-table-wrap"><table className="advanced-table"><thead><tr><th>ایمیل</th><th>نقش</th><th>مهلت اعتبار</th><th>عملیات</th></tr></thead><tbody>
-    {invites.map(i=><tr key={i.id}><td>{i.email}</td><td>{roleLabel(i.role)}</td><td>{new Date(i.expires_at).toLocaleDateString("fa-IR")}</td><td><button className="danger-outline" onClick={()=>void revoke(i.id)}><Trash2 size={14}/> لغو دعوت</button></td></tr>)}
+    {invites.map(i=><tr key={i.id}><td>{i.email}</td><td>{roleLabel(i.role)}</td><td>{new Intl.DateTimeFormat("fa-IR-u-ca-persian",{year:"numeric",month:"long",day:"numeric"}).format(new Date(i.expires_at))}</td><td><button className="danger-outline" onClick={()=>void revoke(i.id)}><Trash2 size={14}/> لغو دعوت</button></td></tr>)}
     {!invites.length&&<tr><td colSpan={4}>دعوت‌نامه فعالی وجود ندارد.</td></tr>}
    </tbody></table></div>
   </section>
