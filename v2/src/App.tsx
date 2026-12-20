@@ -375,6 +375,28 @@ export default function App() {
     if(!window.confirm(`هشدار: تمام اطلاعات این شرکت شامل پروژه‌ها، قراردادها، مناقصات، صورت‌وضعیت‌ها، اعضا و سوابق آن حذف می‌شود و قابل بازیابی نیست. شرکت «${target.name}» حذف شود؟`))return;
     setAuthBusy(true);setAuthError("");
     try{
+      const storage=supabase.storage.from("project-documents");
+      const filePaths:string[]=[];
+      const collectFiles=async(folder:string):Promise<void>=>{
+        let offset=0;
+        while(true){
+          const {data,error}=await storage.list(folder,{limit:1000,offset});
+          if(error)throw error;
+          const items=data||[];
+          for(const item of items){
+            const path=folder+"/"+item.name;
+            if(item.id===null)await collectFiles(path);
+            else filePaths.push(path);
+          }
+          if(items.length<1000)break;
+          offset+=items.length;
+        }
+      };
+      await collectFiles(target.id);
+      for(let i=0;i<filePaths.length;i+=100){
+        const {error}=await storage.remove(filePaths.slice(i,i+100));
+        if(error)throw error;
+      }
       const {error}=await supabase.rpc("delete_company_as_owner",{p_company_id:target.id});
       if(error)throw error;
       const remaining=companies.filter(c=>c.id!==target.id);
