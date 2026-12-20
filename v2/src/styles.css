@@ -293,3 +293,9 @@ td{color:#243b56}
   width:100%;height:auto;min-width:0;padding:10px 12px;justify-content:center;
   gap:7px;margin-top:3px;
 }
+
+
+/* Force icon tint even when an SVG has a hard-coded white stroke */
+.app-shell svg,.auth-screen svg{
+  filter:brightness(0) saturate(100%) invert(69%) sepia(11%) saturate(750%) hue-rotate(103deg) brightness(91%) contrast(88%) !important;
+}
