@@ -9,7 +9,7 @@ import type { LucideIcon } from "lucide-react";
 import { supabase } from "./supabase";
 
 type FieldType = "text" | "number" | "date" | "textarea" | "select";
-type Field = { name: string; label: string; type?: FieldType; required?: boolean; options?: { value: string; label: string }[]; lookup?: "entities" | "projects" | "tenders" | "contracts" };
+type Field = { name: string; label: string; type?: FieldType; required?: boolean; options?: { value: string; label: string }[]; lookup?: "entities" | "projects" | "tenders" | "contracts" | "progress_bills" | "project_documents" };
 type ModuleDef = { id: string; title: string; desc: string; icon: LucideIcon; table?: string; fields?: Field[]; columns?: string[]; filter?: { field: string; value: string }; fixed?: Record<string, any> };
 
 const statusOptions = [
