@@ -83,7 +83,7 @@ const modules: ModuleDef[] = [
     {name:"progress_bill_id",label:"صورت‌وضعیت",type:"select",lookup:"progress_bills",required:true},
     {name:"contract_item_id",label:"ردیف متناظر فهرست‌بها (اختیاری)",type:"select",lookup:"contract_items"},
     {name:"description",label:"شرح عملیات",required:true},{name:"unit",label:"واحد"},
-    {name:"quantity",label:"مقدار کارکرد",type:"number",required:true},{name:"unit_price",label:"بهای واحد",type:"number",required:true}
+    {name:"quantity",label:"مقدار کارکرد",type:"number",required:true},{name:"unit_price",label:"بهای واحد",type:"number",required:true},{name:"amount",label:"مبلغ ردیف محاسبه‌شده",type:"number",readOnly:true}
   ]},
   { id: "adjustment", title: "تعدیل", desc: "محاسبه تعدیل بر اساس مبلغ پایه، ضریب و نسبت شاخص‌ها", icon: ChartNoAxesCombined, table: "adjustments", columns: ["contract_id","index_period","base_index","current_index","adjusted_amount","status"], fields: [
     {name:"contract_id",label:"قرارداد",type:"select",lookup:"contracts"},{name:"progress_bill_id",label:"صورت‌وضعیت مرتبط",type:"select",lookup:"progress_bills"},
