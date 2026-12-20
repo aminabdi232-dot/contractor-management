@@ -122,7 +122,8 @@ const modules: ModuleDef[] = [
 ];
 
 type Lookup = Record<string, { id: string; label: string }[]>;
-type Company = { id: string; name: string; role: string };\ntype ModulePermission = { can_view: boolean; can_create: boolean; can_update: boolean; can_delete: boolean };
+type Company = { id: string; name: string; role: string };
+type ModulePermission = { can_view: boolean; can_create: boolean; can_update: boolean; can_delete: boolean };
 type Row = Record<string, any> & { id: string };
 
 function normalizePhone(value: string) {
@@ -141,7 +142,8 @@ export default function App() {
   const [user,setUser] = useState<any>(null);
   const [profileName,setProfileName] = useState("کاربر سامانه");
   const [company,setCompany] = useState<Company|null>(null);
-  const [companies,setCompanies] = useState<Company[]>([]);\n  const [modulePermissions,setModulePermissions] = useState<Record<string,ModulePermission>>({});
+  const [companies,setCompanies] = useState<Company[]>([]);
+  const [modulePermissions,setModulePermissions] = useState<Record<string,ModulePermission>>({});
   const [companyName,setCompanyName] = useState("");
   const [loading,setLoading] = useState(true);
   const [authBusy,setAuthBusy] = useState(false);
