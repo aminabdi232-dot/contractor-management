@@ -1,0 +1,323 @@
+import { useEffect, useMemo, useState, type ChangeEvent } from "react";
+import { ArrowRight, CheckCircle2, ChevronDown, ChevronUp, ClipboardCheck, Download, FilePlus2, FileText, FolderOpen, Pencil, Plus, Save, Trash2, Upload, X } from "lucide-react";
+import { supabase } from "./supabase";
+
+type TenderMode = "participating" | "issuing";
+type TenderRow = Record<string, any> & { id: string; title: string; tender_role: TenderMode };
+type Props = {
+  companyId: string;
+  mode: TenderMode;
+  archiveOnly?: boolean;
+  canCreate: boolean;
+  canUpdate: boolean;
+  canDelete: boolean;
+  notify: (message: string) => void;
+  onBack: () => void;
+};
+
+type StepDef = { id: string; title: string; description: string; tasks: { id: string; label: string; fileHint?: string }[] };
+
+const participatingSteps: StepDef[] = [
+  {id:"notice",title:"۱. دریافت و ثبت اسناد مناقصه",description:"اطلاعات پایه، آگهی و مدارک اولیه را ثبت کن.",tasks:[
+    {id:"notice_seen",label:"آگهی یا دعوت‌نامه مناقصه دریافت و بررسی شد",fileHint:"آگهی یا دعوت‌نامه"},
+    {id:"tender_docs",label:"اسناد مناقصه دریافت و نسخه‌بندی شد",fileHint:"اسناد مناقصه"},
+    {id:"site_visit",label:"بازدید محل و جلسه توجیهی بررسی شد",fileHint:"صورت‌جلسه بازدید یا توجیهی"},
+    {id:"guarantee_terms",label:"مبلغ، نوع و اعتبار ضمانت‌نامه شرکت در مناقصه استخراج شد",fileHint:"شرایط ضمانت‌نامه"}
+  ]},
+  {id:"qualification",title:"۲. بررسی شرایط و احراز صلاحیت",description:"شرایط حقوقی، فنی، مالی و الزامات شرکت‌کننده کنترل شود.",tasks:[
+    {id:"eligibility",label:"شرایط عمومی و اختصاصی شرکت در مناقصه بررسی شد"},
+    {id:"qualification",label:"رتبه، رشته، ظرفیت و صلاحیت موردنیاز کنترل شد",fileHint:"گواهی صلاحیت و رتبه‌بندی"},
+    {id:"legal_docs",label:"مدارک ثبتی، مالیاتی و بیمه‌ای موردنیاز آماده شد",fileHint:"مدارک ثبتی و قانونی"},
+    {id:"go_no_go",label:"تصمیم شرکت برای شرکت یا عدم شرکت ثبت شد"}
+  ]},
+  {id:"technical",title:"۳. بررسی فنی، متره و برآورد",description:"اسناد فنی را بررسی و مبانی قیمت‌گذاری را آماده کن.",tasks:[
+    {id:"drawings",label:"نقشه‌ها، مشخصات فنی و فهرست مقادیر بررسی شد",fileHint:"نقشه‌ها و مشخصات فنی"},
+    {id:"takeoff",label:"متره و استخراج مقادیر انجام شد",fileHint:"فایل متره و ریزمتره"},
+    {id:"pricing",label:"فهرست‌بها، آنالیز بها و قیمت مصالح و تجهیزات بررسی شد",fileHint:"فایل برآورد و آنالیز قیمت"},
+    {id:"supplier_quotes",label:"استعلام قیمت تأمین‌کنندگان و پیمانکاران اخذ شد",fileHint:"استعلام‌های قیمت"},
+    {id:"risks",label:"ابهامات، ریسک‌ها و موارد نیازمند استعلام ثبت شد",fileHint:"فهرست ابهامات و پرسش‌ها"}
+  ]},
+  {id:"technical_offer",title:"۴. تهیه پیشنهاد فنی",description:"محتوای فنی پیشنهاد را تکمیل و کنترل کن.",tasks:[
+    {id:"method",label:"روش اجرا و شرح راهکار فنی تهیه شد",fileHint:"پیشنهاد فنی و روش اجرا"},
+    {id:"schedule",label:"برنامه زمان‌بندی و مدت اجرای پیشنهادی تهیه شد",fileHint:"برنامه زمان‌بندی"},
+    {id:"resources",label:"ماشین‌آلات، نیروی انسانی و تجهیز کارگاه مشخص شد",fileHint:"فهرست منابع و تجهیز کارگاه"},
+    {id:"experience",label:"سوابق اجرایی و رزومه‌های موردنیاز آماده شد",fileHint:"رزومه و سوابق"},
+    {id:"hse_quality",label:"مدارک HSE و کنترل کیفیت آماده شد",fileHint:"برنامه HSE و کیفیت"}
+  ]},
+  {id:"financial_offer",title:"۵. پیشنهاد مالی و تضامین",description:"قیمت نهایی، ضمانت‌نامه و مدارک مالی را کنترل کن.",tasks:[
+    {id:"final_price",label:"قیمت پیشنهادی نهایی و مبانی آن تصویب شد",fileHint:"پیشنهاد مالی و خلاصه برآورد"},
+    {id:"tax_insurance",label:"مالیات، بیمه، بالاسری و هزینه‌های جانبی لحاظ شد"},
+    {id:"bid_bond",label:"ضمانت‌نامه شرکت در مناقصه تهیه و کنترل شد",fileHint:"فایل ضمانت‌نامه"},
+    {id:"financial_forms",label:"فرم‌های مالی و جداول قیمت تکمیل و امضا شد",fileHint:"فرم‌های مالی تکمیل‌شده"}
+  ]},
+  {id:"submission",title:"۶. کنترل نهایی، تحویل و نتیجه",description:"نسخه نهایی پیشنهاد و رسید تحویل را بایگانی کن.",tasks:[
+    {id:"final_check",label:"چک نهایی مدارک، امضاها، مهر و اعتبار پیشنهاد انجام شد"},
+    {id:"envelopes",label:"پاکت‌های فنی و مالی مطابق اسناد تفکیک و پلمب شد",fileHint:"نسخه نهایی پاکت‌ها"},
+    {id:"receipt",label:"پیشنهاد در مهلت مقرر تحویل یا بارگذاری شد",fileHint:"رسید تحویل یا ثبت سامانه"},
+    {id:"result",label:"نتیجه مناقصه و وضعیت برنده‌شدن ثبت شد",fileHint:"ابلاغ نتیجه یا صورت‌جلسه"}
+  ]}
+];
+
+const issuingSteps: StepDef[] = [
+  {id:"scope",title:"۱. تعریف موضوع و آماده‌سازی متره و برآورد",description:"محدوده واگذاری و مبنای فنی و مالی مناقصه را مشخص کن.",tasks:[
+    {id:"scope_defined",label:"شرح کار، محدوده مسئولیت و محل اجرا مشخص شد"},
+    {id:"takeoff_uploaded",label:"متره، ریزمتره و فهرست مقادیر بارگذاری شد",fileHint:"فایل متره و ریزمتره"},
+    {id:"estimate_uploaded",label:"برآورد اولیه و آنالیز قیمت تهیه و بارگذاری شد",fileHint:"فایل برآورد و آنالیز بها"},
+    {id:"drawings_uploaded",label:"نقشه‌ها، مشخصات فنی و مدارک مرجع پیوست شد",fileHint:"نقشه‌ها و مشخصات فنی"},
+    {id:"budget_approved",label:"بودجه و سقف اعتبار واگذاری تأیید شد"}
+  ]},
+  {id:"documents",title:"۲. تهیه اسناد مناقصه",description:"مدارک یکسان و قابل ارزیابی برای همه دعوت‌شدگان تهیه شود.",tasks:[
+    {id:"instructions",label:"دستورالعمل شرکت در مناقصه تدوین شد",fileHint:"دستورالعمل مناقصه"},
+    {id:"conditions",label:"شرایط عمومی و خصوصی و الزامات قراردادی تنظیم شد",fileHint:"شرایط و پیش‌نویس قرارداد"},
+    {id:"technical_specs",label:"شرح خدمات و مشخصات فنی تهیه شد",fileHint:"شرح کار و مشخصات فنی"},
+    {id:"boq",label:"فهرست مقادیر و فرم پیشنهاد قیمت نهایی شد",fileHint:"BOQ و فرم قیمت"},
+    {id:"evaluation_criteria",label:"معیارها و وزن ارزیابی فنی و مالی تعیین شد",fileHint:"ماتریس ارزیابی"},
+    {id:"schedule",label:"تقویم مناقصه و مهلت‌های دریافت و گشایش پیشنهادها تعیین شد"}
+  ]},
+  {id:"approval_invite",title:"۳. تصویب و دعوت از پیمانکاران",description:"مناقصه پس از تأیید داخلی برای فهرست مشخصی از پیمانکاران ارسال شود.",tasks:[
+    {id:"internal_approval",label:"اسناد و شرایط مناقصه به تأیید مقام مجاز رسید",fileHint:"مجوز یا صورت‌جلسه تصویب"},
+    {id:"bidders_list",label:"فهرست پیمانکاران واجد شرایط تهیه شد",fileHint:"فهرست دعوت‌شدگان"},
+    {id:"invitations",label:"دعوت‌نامه‌ها ارسال و دریافت آن‌ها ثبت شد",fileHint:"دعوت‌نامه‌ها و رسید ارسال"},
+    {id:"bid_security",label:"مبلغ و شرایط تضمین شرکت در مناقصه تعیین شد"}
+  ]},
+  {id:"receipt",title:"۴. دریافت و ثبت پیشنهادها",description:"دریافت پیشنهادها با زمان، تحویل‌دهنده و وضعیت پاکت‌ها ثبت شود.",tasks:[
+    {id:"offers_log",label:"پیشنهادهای دریافتی در دفتر ثبت مناقصه ثبت شد",fileHint:"فهرست دریافت پیشنهادها"},
+    {id:"technical_envelopes",label:"پاکت‌های فنی دریافت و وضعیت پلمب ثبت شد",fileHint:"مدارک پاکت فنی"},
+    {id:"financial_envelopes",label:"پاکت‌های مالی دریافت و تا زمان مجاز حفاظت شد",fileHint:"مدارک پاکت مالی"},
+    {id:"guarantees",label:"ضمانت‌نامه‌ها و اعتبار آن‌ها کنترل شد",fileHint:"ضمانت‌نامه‌های شرکت‌کنندگان"}
+  ]},
+  {id:"evaluation",title:"۵. ارزیابی فنی و مالی",description:"ارزیابی مستند، قابل ردیابی و بر اساس معیارهای اعلام‌شده انجام شود.",tasks:[
+    {id:"admin_check",label:"کامل‌بودن مدارک و شرایط احراز شرکت‌کنندگان کنترل شد",fileHint:"چک‌لیست کنترل مدارک"},
+    {id:"technical_eval",label:"ارزیابی فنی و امتیازدهی انجام شد",fileHint:"گزارش ارزیابی فنی"},
+    {id:"clarifications",label:"ابهامات و استعلام‌های تکمیلی پاسخ داده شد",fileHint:"مکاتبات رفع ابهام"},
+    {id:"financial_eval",label:"پیشنهادهای مالی بازگشایی و مقایسه شد",fileHint:"جدول مقایسه قیمت‌ها"},
+    {id:"evaluation_report",label:"گزارش نهایی ارزیابی و پیشنهاد برنده تهیه شد",fileHint:"گزارش نهایی ارزیابی"}
+  ]},
+  {id:"committee",title:"۶. کمیسیون معاملات و تصویب نتیجه",description:"جلسه، نصاب، مستندات و مصوبات کمیسیون ثبت و بایگانی شود.",tasks:[
+    {id:"committee_invite",label:"اعضای کمیسیون و دستور جلسه مشخص و دعوت شدند"},
+    {id:"committee_quorum",label:"نصاب و صلاحیت اعضای حاضر کنترل شد"},
+    {id:"committee_docs",label:"پرونده کامل ارزیابی در اختیار کمیسیون قرار گرفت",fileHint:"بسته مستندات کمیسیون"},
+    {id:"committee_minutes",label:"صورت‌جلسه کمیسیون معاملات تنظیم و امضا شد",fileHint:"صورت‌جلسه کمیسیون معاملات"},
+    {id:"committee_resolution",label:"مصوبه و نتیجه نهایی کمیسیون ثبت شد",fileHint:"مصوبه یا ابلاغ تصویب"}
+  ]},
+  {id:"award_contract",title:"۷. اعلام برنده و انعقاد قرارداد",description:"نتیجه ابلاغ و مدارک شروع همکاری تکمیل شود.",tasks:[
+    {id:"award_notice",label:"نتیجه به برنده و سایر شرکت‌کنندگان ابلاغ شد",fileHint:"ابلاغ نتیجه"},
+    {id:"performance_bond",label:"تضمین انجام تعهدات دریافت و کنترل شد",fileHint:"ضمانت‌نامه انجام تعهدات"},
+    {id:"contract_final",label:"مذاکره نهایی و نسخه قرارداد تکمیل شد",fileHint:"نسخه نهایی قرارداد"},
+    {id:"contract_signed",label:"قرارداد امضا و به پیمانکار ابلاغ شد",fileHint:"قرارداد امضاشده"},
+    {id:"archive",label:"پرونده مناقصه و مستندات کمیسیون بایگانی شد"}
+  ]}
+];
+
+const emptyForm = {
+  tender_no:"",title:"",project_id:"",employer_entity_id:"",tender_type:"public_single_stage",
+  submission_deadline:"",estimated_amount:"",status:"draft",notes:"",invited_bidders:"",scope_summary:""
+};
+
+function progressFor(steps: StepDef[], checklist: Record<string, boolean>) {
+  const all=steps.flatMap(s=>s.tasks);
+  const done=all.filter(t=>checklist[t.id]).length;
+  return {done,total:all.length,percent:all.length?Math.round(done*100/all.length):0};
+}
+
+export function TenderWorkflowPanel({companyId,mode,archiveOnly=false,canCreate,canUpdate,canDelete,notify,onBack}:Props) {
+  const steps=mode==="participating"?participatingSteps:issuingSteps;
+  const [records,setRecords]=useState<TenderRow[]>([]);
+  const [loading,setLoading]=useState(true);
+  const [selected,setSelected]=useState<TenderRow|null>(null);
+  const [form,setForm]=useState<Record<string,string>>(emptyForm);
+  const [checklist,setChecklist]=useState<Record<string,boolean>>({});
+  const [files,setFiles]=useState<any[]>([]);
+  const [expanded,setExpanded]=useState<string>(steps[0].id);
+  const [saving,setSaving]=useState(false);
+  const [projects,setProjects]=useState<{id:string;name:string}[]>([]);
+  const [entities,setEntities]=useState<{id:string;display_name:string}[]>([]);
+  const [uploading,setUploading]=useState<string|null>(null);
+  const [search,setSearch]=useState("");
+  const [pendingFiles,setPendingFiles]=useState<Record<string,File|null>>({});
+  const [detailTab,setDetailTab]=useState<"workflow"|"summary">("workflow");
+
+  const refresh=async()=>{
+    setLoading(true);
+    const {data,error}=await supabase.from("tenders").select("*").eq("company_id",companyId).eq("tender_role",mode).order("created_at",{ascending:false});
+    if(error)notify("دریافت پرونده‌های مناقصه ناموفق بود: "+error.message);
+    else setRecords((data||[]) as TenderRow[]);
+    setLoading(false);
+  };
+
+  useEffect(()=>{
+    let alive=true;
+    (async()=>{
+      const [p,e]=await Promise.all([
+        supabase.from("projects").select("id,name").eq("company_id",companyId).order("name"),
+        supabase.from("entities").select("id,display_name").eq("company_id",companyId).order("display_name")
+      ]);
+      if(alive){setProjects(p.data||[]);setEntities(e.data||[]);}
+      await refresh();
+    })();
+    return()=>{alive=false;};
+  },[companyId,mode]);
+
+  const filtered=useMemo(()=>records.filter(r=>JSON.stringify(r).toLowerCase().includes(search.toLowerCase())),[records,search]);
+  const resetEditor=()=>{
+    setSelected(null);setForm({...emptyForm});setChecklist({});setFiles([]);setPendingFiles({});setExpanded(steps[0].id);setDetailTab("workflow");
+  };
+  const openEditor=(row:TenderRow|null)=>{
+    if(!row){resetEditor();return;}
+    setSelected(row);
+    const d=row.workflow_data||{};
+    setForm({
+      tender_no:row.tender_no||"",title:row.title||"",project_id:row.project_id||"",employer_entity_id:row.employer_entity_id||"",
+      tender_type:row.tender_type||"public_single_stage",submission_deadline:row.submission_deadline||"",
+      estimated_amount:row.estimated_amount===null||row.estimated_amount===undefined?"":String(row.estimated_amount),
+      status:row.status||"draft",notes:row.notes||"",invited_bidders:d.invited_bidders||"",scope_summary:d.scope_summary||""
+    });
+    setChecklist(row.workflow_checklist||{});
+    setFiles(Array.isArray(row.workflow_files)?row.workflow_files:[]);
+    setPendingFiles({});setExpanded(steps[0].id);setDetailTab("workflow");
+  };
+
+  const save = async()=>{
+    if(!form.title.trim()){notify("عنوان مناقصه الزامی است.");return;}
+    setSaving(true);
+    try{
+      const payload:any={
+        company_id:companyId,tender_role:mode,tender_no:form.tender_no.trim()||null,title:form.title.trim(),
+        project_id:form.project_id||null,employer_entity_id:form.employer_entity_id||null,
+        tender_type:form.tender_type||"other",submission_deadline:form.submission_deadline||null,
+        estimated_amount:form.estimated_amount?Number(form.estimated_amount.replace(/,/g,"")):null,
+        status:form.status||"draft",notes:form.notes.trim()||null,
+        workflow_data:{invited_bidders:form.invited_bidders,scope_summary:form.scope_summary}
+      };
+      const result=selected
+        ? await supabase.from("tenders").update(payload).eq("id",selected.id).eq("company_id",companyId).select("*").single()
+        : await supabase.from("tenders").insert(payload).select("*").single();
+      if(result.error)throw result.error;
+      setSelected(result.data as TenderRow);
+      setFiles(Array.isArray(result.data.workflow_files)?result.data.workflow_files:files);
+      await refresh();
+      notify(selected?"پرونده مناقصه ذخیره شد.":"پرونده مناقصه ایجاد شد. اکنون می‌توانی مراحل و مدارک آن را تکمیل کنی.");
+    }catch(error:any){notify("ذخیره پرونده ناموفق بود: "+(error.message||"خطای نامشخص"));}
+    finally{setSaving(false);}
+  };
+
+  const saveChecklist=async(next:Record<string,boolean>)=>{
+    setChecklist(next);
+    if(!selected)return;
+    const {error}=await supabase.from("tenders").update({workflow_checklist:next}).eq("id",selected.id).eq("company_id",companyId);
+    if(error)notify("ذخیره چک‌لیست ناموفق بود: "+error.message);
+  };
+
+  const uploadFile=async(stepId:string,file:File)=>{
+    if(!selected){notify("ابتدا اطلاعات پایه مناقصه را ذخیره کن.");return;}
+    if(file.size>50*1024*1024){notify("حجم هر فایل حداکثر ۵۰ مگابایت است.");return;}
+    setUploading(stepId);
+    try{
+      const safe=file.name.normalize("NFKD").replace(/[^a-zA-Z0-9._-]/g,"_").slice(-110)||"document";
+      const path=companyId+"/"+selected.id+"/"+Date.now()+"-"+safe;
+      const {error:uploadError}=await supabase.storage.from("tender-documents").upload(path,file,{contentType:file.type||"application/octet-stream",upsert:false});
+      if(uploadError)throw uploadError;
+      const entry={id:crypto.randomUUID(),step_id:stepId,name:file.name,path,size:file.size,type:file.type||"application/octet-stream",uploaded_at:new Date().toISOString()};
+      const next=[...files,entry];
+      const {error:updateError}=await supabase.from("tenders").update({workflow_files:next}).eq("id",selected.id).eq("company_id",companyId);
+      if(updateError){await supabase.storage.from("tender-documents").remove([path]);throw updateError;}
+      setFiles(next);notify("فایل با موفقیت بارگذاری شد.");
+    }catch(error:any){notify("بارگذاری فایل ناموفق بود: "+(error.message||"خطای نامشخص"));}
+    finally{setUploading(null);}
+  };
+
+  const removeFile=async(file:any)=>{
+    if(!selected||!window.confirm("این فایل از پرونده مناقصه حذف شود؟"))return;
+    const {error:storageError}=await supabase.storage.from("tender-documents").remove([file.path]);
+    if(storageError){notify("حذف فایل ناموفق بود: "+storageError.message);return;}
+    const next=files.filter(f=>f.id!==file.id);
+    const {error}=await supabase.from("tenders").update({workflow_files:next}).eq("id",selected.id).eq("company_id",companyId);
+    if(error){notify("فایل حذف شد اما فهرست مدارک به‌روزرسانی نشد: "+error.message);return;}
+    setFiles(next);
+  };
+
+  const downloadFile=async(file:any)=>{
+    const {data,error}=await supabase.storage.from("tender-documents").createSignedUrl(file.path,60);
+    if(error){notify("دریافت فایل ناموفق بود: "+error.message);return;}
+    window.open(data.signedUrl,"_blank","noopener,noreferrer");
+  };
+
+  const deleteRecord=async(row:TenderRow)=>{
+    if(!canDelete||!window.confirm("پرونده مناقصه و تمام فایل‌های پیوست آن حذف شود؟"))return;
+    const rowFiles=Array.isArray(row.workflow_files)?row.workflow_files:[];
+    if(rowFiles.length){
+      const {error}=await supabase.storage.from("tender-documents").remove(rowFiles.map((f:any)=>f.path));
+      if(error){notify("حذف فایل‌های پرونده انجام نشد: "+error.message);return;}
+    }
+    const {error}=await supabase.from("tenders").delete().eq("id",row.id).eq("company_id",companyId);
+    if(error){notify("حذف پرونده انجام نشد: "+error.message);return;}
+    setRecords(old=>old.filter(x=>x.id!==row.id));notify("پرونده مناقصه حذف شد.");
+  };
+
+  const p=progressFor(steps,checklist);
+  const completedSteps=steps.filter(s=>s.tasks.every(t=>checklist[t.id])).length;
+
+  if(selected){
+    return <div className="tender-workspace" dir="rtl">
+      <div className="tender-workspace-head">
+        <div><div className="eyebrow">{mode==="participating"?"فرآیند شرکت در مناقصه":"فرآیند برگزاری مناقصه"}</div><h2>{selected.title}</h2><p>{selected.tender_no||"بدون شماره"} · {p.done.toLocaleString("fa-IR")} از {p.total.toLocaleString("fa-IR")} اقدام انجام‌شده</p></div>
+        <div className="tender-head-actions"><button className="outline-button" onClick={()=>{resetEditor();}}><ArrowRight size={16}/> فهرست پرونده‌ها</button><button className="primary" onClick={()=>void save()} disabled={saving||!canUpdate}><Save size={16}/> ذخیره اطلاعات پایه</button></div>
+      </div>
+      <div className="tender-progress"><div><span>پیشرفت چک‌لیست</span><b>{p.percent.toLocaleString("fa-IR")}٪</b></div><div className="tender-progress-track"><span style={{width:p.percent+"%"}}/></div></div>
+      <div className="tender-tabs"><button className={detailTab==="workflow"?"active":""} onClick={()=>setDetailTab("workflow")}>مراحل و مدارک</button><button className={detailTab==="summary"?"active":""} onClick={()=>setDetailTab("summary")}>خلاصه پرونده</button></div>
+      {detailTab==="workflow"?<>
+        <div className="tender-steps">{steps.map((step,index)=>{
+          const done=step.tasks.filter(t=>checklist[t.id]).length;
+          const isOpen=expanded===step.id;
+          return <section className={"tender-step "+(isOpen?"open":"")} key={step.id}>
+            <button className="tender-step-toggle" onClick={()=>setExpanded(isOpen?"":step.id)}>
+              <span className="tender-step-number">{(index+1).toLocaleString("fa-IR")}</span>
+              <span className="tender-step-title"><b>{step.title}</b><small>{done.toLocaleString("fa-IR")} از {step.tasks.length.toLocaleString("fa-IR")} مورد</small></span>
+              <span className="tender-step-status">{done===step.tasks.length?<CheckCircle2 size={19}/>:<span>{Math.round(done*100/step.tasks.length).toLocaleString("fa-IR")}٪</span>}</span>
+              {isOpen?<ChevronUp size={18}/>:<ChevronDown size={18}/>}
+            </button>
+            {isOpen&&<div className="tender-step-body"><p>{step.description}</p>
+              {step.tasks.map(task=><div className="tender-task" key={task.id}>
+                <label className="tender-task-check"><input type="checkbox" checked={!!checklist[task.id]} disabled={!canUpdate} onChange={e=>void saveChecklist({...checklist,[task.id]:e.target.checked})}/><span>{task.label}</span></label>
+                <div className="tender-task-files">
+                  {files.filter(f=>f.step_id===step.id&&(!f.task_id||f.task_id===task.id)).map(file=><div className="tender-file" key={file.id}><FileText size={15}/><span>{file.name}</span><button type="button" onClick={()=>void downloadFile(file)} title="دریافت"><Download size={14}/></button>{canUpdate&&<button type="button" onClick={()=>void removeFile(file)} title="حذف"><Trash2 size={14}/></button>}</div>)}
+                  {canUpdate&&<label className="tender-upload"><Upload size={14}/>{uploading===task.id?"در حال بارگذاری...":task.fileHint?"بارگذاری: "+task.fileHint:"افزودن فایل"}<input type="file" hidden disabled={!selected||!!uploading} onChange={(e:ChangeEvent<HTMLInputElement>)=>{const f=e.target.files?.[0];if(f)void uploadFile(step.id,f);e.target.value="";}}/></label>}
+                </div>
+              </div>)}
+            </div>}
+          </section>;
+        })}</div>
+      </>:<div className="tender-summary-grid">
+        <label>شماره مناقصه<input value={form.tender_no} onChange={e=>setForm(v=>({...v,tender_no:e.target.value}))}/></label>
+        <label>عنوان مناقصه<input value={form.title} onChange={e=>setForm(v=>({...v,title:e.target.value}))}/></label>
+        <label>پروژه مرتبط<select value={form.project_id} onChange={e=>setForm(v=>({...v,project_id:e.target.value}))}><option value="">بدون پروژه</option>{projects.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
+        <label>{mode==="participating"?"کارفرما":"واحد برگزارکننده / طرف دعوت‌شونده"}<select value={form.employer_entity_id} onChange={e=>setForm(v=>({...v,employer_entity_id:e.target.value}))}><option value="">انتخاب کنید</option>{entities.map(x=><option key={x.id} value={x.id}>{x.display_name}</option>)}</select></label>
+        <label>نوع مناقصه<select value={form.tender_type} onChange={e=>setForm(v=>({...v,tender_type:e.target.value}))}><option value="public_single_stage">عمومی تک‌مرحله‌ای</option><option value="public_two_stage">عمومی دو‌مرحله‌ای</option><option value="limited">محدود</option><option value="price_inquiry">استعلام قیمت</option><option value="negotiated">ترک تشریفات</option><option value="other">سایر</option></select></label>
+        <label>مهلت ارائه / دریافت پیشنهاد<input type="date" value={form.submission_deadline} onChange={e=>setForm(v=>({...v,submission_deadline:e.target.value}))}/></label>
+        <label>برآورد اولیه (ریال)<input inputMode="decimal" value={form.estimated_amount} onChange={e=>setForm(v=>({...v,estimated_amount:e.target.value.replace(/[^0-9,]/g,"")}))}/></label>
+        <label>وضعیت<select value={form.status} onChange={e=>setForm(v=>({...v,status:e.target.value}))}>{(mode==="participating"?[{value:"draft",label:"پیش‌نویس"},{value:"preparing",label:"در حال تهیه پیشنهاد"},{value:"submitted",label:"پیشنهاد ارائه‌شده"},{value:"won",label:"برنده"},{value:"lost",label:"عدم انتخاب"},{value:"cancelled",label:"لغوشده"}]:[{value:"draft",label:"پیش‌نویس"},{value:"preparing",label:"در حال تهیه اسناد"},{value:"receiving_offers",label:"دریافت پیشنهادها"},{value:"evaluation",label:"در حال ارزیابی"},{value:"awarded",label:"انتخاب پیمانکار"},{value:"cancelled",label:"لغوشده"}]).map(x=><option key={x.value} value={x.value}>{x.label}</option>)}</select></label>
+        <label className="wide">پیمانکاران دعوت‌شونده / فهرست پیشنهاددهندگان<input value={form.invited_bidders} onChange={e=>setForm(v=>({...v,invited_bidders:e.target.value}))} placeholder="نام شرکت‌ها را با ویرگول جدا کن"/></label>
+        <label className="wide">شرح محدوده کار / توضیحات<textarea rows={3} value={form.scope_summary} onChange={e=>setForm(v=>({...v,scope_summary:e.target.value}))}/></label>
+        <label className="wide">یادداشت پرونده<textarea rows={2} value={form.notes} onChange={e=>setForm(v=>({...v,notes:e.target.value}))}/></label>
+      </div>}
+      <div className="tender-workspace-foot"><span>مراحل تکمیل‌شده: {completedSteps.toLocaleString("fa-IR")} از {steps.length.toLocaleString("fa-IR")}</span><button className="primary" onClick={()=>void save()} disabled={saving||!canUpdate}><Save size={16}/>{saving?"در حال ذخیره...":"ذخیره اطلاعات پایه"}</button></div>
+    </div>;
+  }
+
+  return <div className="tender-workspace" dir="rtl">
+    <div className="tender-workspace-head">
+      <div><div className="eyebrow">{archiveOnly?"سوابق و بایگانی":"میز کار مناقصات"}</div><h2>{mode==="participating"?"شرکت در مناقصه کارفرما":"برگزاری مناقصه برای انتخاب پیمانکار جزء"}</h2><p>{mode==="participating"?"از دریافت اسناد تا تحویل پیشنهاد فنی و مالی، تمام اقدامات و مدارک در یک پرونده.":"از متره و برآورد تا ارزیابی پیشنهادها و کمیسیون معاملات، همه مراحل در یک پرونده."}</p></div>
+      <div className="tender-head-actions"><button className="outline-button" onClick={onBack}><ArrowRight size={16}/> بازگشت به مناقصات</button>{!archiveOnly&&canCreate&&<button className="primary" onClick={()=>openEditor(null)}><Plus size={16}/> شروع پرونده جدید</button>}</div>
+    </div>
+    <div className="tender-list-toolbar"><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="جستجو در شماره، عنوان و اطلاعات پرونده..."/><span>{filtered.length.toLocaleString("fa-IR")} پرونده</span></div>
+    {loading?<div className="tender-empty">در حال دریافت پرونده‌ها...</div>:filtered.length?<div className="tender-record-grid">{filtered.map(row=>{
+      const check=row.workflow_checklist||{};const pr=progressFor(steps,check);
+      return <article className="tender-record-card" key={row.id}>
+        <div className="tender-record-top"><span>{row.tender_no||"بدون شماره"}</span><b>{row.status||"draft"}</b></div>
+        <h3>{row.title}</h3><p>{row.submission_deadline||"مهلت ثبت نشده"} · {pr.percent.toLocaleString("fa-IR")}٪ تکمیل چک‌لیست</p>
+        <div className="tender-progress-track"><span style={{width:pr.percent+"%"}}/></div>
+        <div className="tender-record-actions">{canUpdate&&<button className="outline-button" onClick={()=>openEditor(row)}><Pencil size={14}/> بازکردن پرونده</button>}{canDelete&&<button className="danger-outline" onClick={()=>void deleteRecord(row)}><Trash2 size={14}/> حذف</button>}</div>
+      </article>;
+    })}</div>:<div className="tender-empty"><FolderOpen size={30}/><b>هنوز پرونده‌ای ثبت نشده است</b><span>برای شروع، یک پرونده مناقصه ایجاد کن.</span>{!archiveOnly&&canCreate&&<button className="primary" onClick={()=>openEditor(null)}><Plus size={16}/> ایجاد اولین پرونده</button>}</div>}
+  </div>;
+}
