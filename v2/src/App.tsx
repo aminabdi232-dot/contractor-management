@@ -165,8 +165,9 @@ export default function App() {
   const [saving,setSaving] = useState(false);
   const [form,setForm] = useState<Record<string,string>>({});
 
-  const activeModule = modules.find(m=>m.id===moduleId) || null;
-  const workingModules = modules.filter(m=>m.table);
+  const visibleModules = modules.filter(m=>modulePermissions[m.id]?.can_view);
+  const activeModule = visibleModules.find(m=>m.id===moduleId) || null;
+  const workingModules = visibleModules.filter(m=>m.table);
   const filteredRows = useMemo(()=>rows.filter(row=>JSON.stringify(row).toLowerCase().includes(query.toLowerCase())),[rows,query]);
 
   useEffect(()=>{
@@ -192,6 +193,24 @@ export default function App() {
     })();
     return ()=>{alive=false;};
   },[user]);
+
+  useEffect(()=>{
+    if(!company){setModulePermissions({});return;}
+    let alive=true;
+    (async()=>{
+      const member=companies.find(c=>c.id===company.id);
+      if(!member)return;
+      const {data,error}=await supabase.from("company_role_permissions")
+        .select("module_key,can_view,can_create,can_update,can_delete")
+        .eq("company_id",company.id).eq("role",member.role);
+      if(!alive)return;
+      if(error){notify("دریافت سطح دسترسی ناموفق بود: "+error.message);return;}
+      const next:Record<string,ModulePermission>={};
+      (data||[]).forEach((p:any)=>{next[p.module_key]={can_view:p.can_view,can_create:p.can_create,can_update:p.can_update,can_delete:p.can_delete};});
+      setModulePermissions(next);
+    })();
+    return ()=>{alive=false;};
+  },[company,companies]);
 
   useEffect(()=>{
     if(!company||!activeModule?.table)return;
@@ -293,7 +312,7 @@ export default function App() {
   function cellLabel(field:string,value:any){
     const all=(modules.flatMap(m=>m.fields||[]).find(f=>f.name===field)?.options)||[];
     if(all.length)return all.find(o=>o.value===value)?.label||pretty(value);
-    const extra:any={active:"فعال",planning:"در حال برنامه‌ریزی",paused:"متوقف",completed:"تکمیل‌شده",draft:"پیش‌نویس",person:"شخص حقیقی",organization:"سازمان / شرکت",main:"قرارداد اصلی",subcontract:"پیمان جزء",secondary_subcontract:"واگذاری فرعی",building:"ساختمان و ابنیه",general:"عمومی",approved:"تأییدشده",submitted:"ارسال‌شده",under_review:"در حال بررسی",rejected:"ردشده",superseded:"منسوخ",inactive:"غیرفعال",on_leave:"مرخصی","true":"مجاز","false":"غیرمجاز",owner:"مالک",company_admin:"مدیر شرکت",project_manager:"مدیر پروژه",technical_manager:"مدیر فنی",finance_manager:"مدیر مالی",contract_manager:"مدیر قراردادها",staff:"کارشناس",viewer:"فقط مشاهده",projects:"پروژه‌ها",entities:"اشخاص و سازمان‌ها",tenders:"مناقصات",contracts:"قراردادها",employees:"پرسنل",documents:"اسناد",technical:"مدیریت فنی",quantities:"متره و برآورد",planning:"کنترل پروژه",billing:"صورت‌وضعیت",adjustment:"تعدیل",correspondence:"مکاتبات",claims:"ادعاها",subcontractors:"پیمانکاران جزء",quality:"کنترل کیفیت",handover:"تحویل پروژه",finance:"مالی",reports:"گزارش‌ها",settings:"تنظیمات",incoming:"وارده",outgoing:"صادره",internal:"داخلی",interim:"موقت",final:"قطعی",advance:"پیش‌پرداخت",settlement:"تسویه",not_started:"شروع‌نشده",in_progress:"در حال اجرا",delayed:"دارای تأخیر",on_hold:"متوقف",temporary:"تحویل موقت",partial:"تحویل جزئی",defects_clearance:"رفع نواقص",income:"درآمد",cost:"هزینه",payment:"پرداخت",receipt:"دریافت",commitment:"تعهد",registered:"ثبت‌شده",paid:"پرداخت‌شده",cancelled:"لغوشده",nonconformity:"عدم انطباق",accepted:"پذیرفته‌شده",rejected:"ردشده",closed:"بسته‌شده",answered:"پاسخ داده‌شده",archived:"بایگانی"};
+    const extra:any={active:"فعال",planning:"در حال برنامه‌ریزی",paused:"متوقف",completed:"تکمیل‌شده",draft:"پیش‌نویس",person:"شخص حقیقی",organization:"سازمان / شرکت",main:"قرارداد اصلی",subcontract:"پیمان جزء",secondary_subcontract:"واگذاری فرعی",building:"ساختمان و ابنیه",general:"عمومی",approved:"تأییدشده",submitted:"ارسال‌شده",under_review:"در حال بررسی",rejected:"ردشده",superseded:"منسوخ",inactive:"غیرفعال",on_leave:"مرخصی","true":"مجاز","false":"غیرمجاز",owner:"مالک",company_admin:"مدیر شرکت",project_manager:"مدیر پروژه",technical_manager:"مدیر فنی",finance_manager:"مدیر مالی",contract_manager:"مدیر قراردادها",staff:"کارشناس",viewer:"فقط مشاهده",projects:"پروژه‌ها",entities:"اشخاص و سازمان‌ها",tenders:"مناقصات",contracts:"قراردادها",employees:"پرسنل",documents:"اسناد",technical:"مدیریت فنی",quantities:"متره و برآورد",billing:"صورت‌وضعیت",adjustment:"تعدیل",correspondence:"مکاتبات",claims:"ادعاها",subcontractors:"پیمانکاران جزء",quality:"کنترل کیفیت",handover:"تحویل پروژه",finance:"مالی",reports:"گزارش‌ها",settings:"تنظیمات",incoming:"وارده",outgoing:"صادره",internal:"داخلی",interim:"موقت",final:"قطعی",advance:"پیش‌پرداخت",settlement:"تسویه",not_started:"شروع‌نشده",in_progress:"در حال اجرا",delayed:"دارای تأخیر",on_hold:"متوقف",temporary:"تحویل موقت",partial:"تحویل جزئی",defects_clearance:"رفع نواقص",income:"درآمد",cost:"هزینه",payment:"پرداخت",receipt:"دریافت",commitment:"تعهد",registered:"ثبت‌شده",paid:"پرداخت‌شده",cancelled:"لغوشده",nonconformity:"عدم انطباق",accepted:"پذیرفته‌شده",rejected:"ردشده",closed:"بسته‌شده",answered:"پاسخ داده‌شده",archived:"بایگانی"};
     return extra[value]||lookupLabel(field,value);
   }
   if(loading)return <div className="loading-screen"><div className="spinner"/><span>در حال آماده‌سازی سامانه...</span></div>;
