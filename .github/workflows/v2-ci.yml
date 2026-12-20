@@ -11,6 +11,9 @@ on:
       - ".github/workflows/v2-ci.yml"
 permissions:
   contents: write
+concurrency:
+  group: v2-build-${{ github.ref }}
+  cancel-in-progress: false
 jobs:
   build:
     runs-on: ubuntu-latest
