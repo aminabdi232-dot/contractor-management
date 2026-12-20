@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
-import { CheckCircle2, Download, FileText, Plus, Save, Upload } from "lucide-react";
+import { CheckCircle2, Download, FileText, Plus, Save } from "lucide-react";
 import { supabase } from "./supabase";
 import { PersianDatePicker, formatJalaliDate } from "./PersianDatePicker";
+import { getBNazaninFontDataUrl, openPdfPrintWindow } from "./pdfExport";
 
 type Props = {
   companyId: string;
@@ -30,7 +31,7 @@ const DEFAULT_TECHNICAL = [
   "نماینده حقوقی و امور قراردادها",
   "نماینده منتخب مدیرعامل"
 ];
-const DEFAULT_THRESHOLDS = {basis:"جدول نصاب معاملات سال ۱۴۰۴، مطابق فایل راهنما (نیازمند به‌روزرسانی)",small:2100000000,medium:21000000000,major:58000000000};
+const DEFAULT_THRESHOLDS = {basis:"جدول نصاب معاملات سال ۱۴۰۴، مطابق فایل راهنما (صرفاً مقدار اولیه؛ نیازمند تطبیق با آخرین مصوبه)",small:2100000000,medium:21000000000,major:58000000000};
 const METHOD_LABELS:Record<string,string> = {
   public_single_stage:"مناقصه عمومی تک‌مرحله‌ای",
   public_two_stage:"مناقصه عمومی دو‌مرحله‌ای",
@@ -115,9 +116,7 @@ export function TenderDocumentsPanel({companyId,companyName,tender,base,canUpdat
   const [docs,setDocs]=useState<Doc[]>(()=>Array.isArray(stored.generated_documents)?stored.generated_documents:[]);
   const [activeDoc,setActiveDoc]=useState("");
   const [saving,setSaving]=useState(false);
-  const [fontPath,setFontPath]=useState<string>(stored.pdf_font_path||"");
-  const [fontUrl,setFontUrl]=useState<string>("");
-  const [uploadingFont,setUploadingFont]=useState(false);
+  const [fontReady,setFontReady]=useState(false);
 
   const amount=parseAmount(base.estimated_amount);
   const thresholds=committee.thresholds||DEFAULT_THRESHOLDS;
@@ -136,23 +135,15 @@ export function TenderDocumentsPanel({companyId,companyName,tender,base,canUpdat
 
   useEffect(()=>{
     let alive=true;
-    if(!fontPath)return;
-    (async()=>{
-      const {data,error}=await supabase.storage.from("tender-documents").download(fontPath);
-      if(error||!data){if(alive)notify("دریافت فونت PDF ناموفق بود: "+(error?.message||"خطای نامشخص"));return;}
-      const url=URL.createObjectURL(data);
-      if(alive)setFontUrl(url);else URL.revokeObjectURL(url);
-    })();
+    void getBNazaninFontDataUrl().then(()=>{if(alive)setFontReady(true);}).catch((error:any)=>notify("بارگذاری فونت داخلی B Nazanin ناموفق بود: "+(error.message||"خطای نامشخص")));
     return()=>{alive=false;};
-  },[fontPath]);
+  },[]);
 
-  useEffect(()=>()=>{if(fontUrl)URL.revokeObjectURL(fontUrl);},[fontUrl]);
-
-  const saveState=async(nextCommittee=committee,nextDocs=docs,nextFontPath=fontPath)=>{
+  const saveState=async(nextCommittee=committee,nextDocs=docs)=>{
     if(!canUpdate){notify("دسترسی ویرایش این پرونده را نداری.");return;}
     setSaving(true);
     try{
-      const workflowData={...(tender.workflow_data||{}),committee_record:{...nextCommittee,transaction_class:category,transaction_class_label:categoryLabels[category]||"",authority:nextCommittee.authority||authority,quorum_met:quorumMet},generated_documents:nextDocs,pdf_font_path:nextFontPath||null};
+      const workflowData={...(tender.workflow_data||{}),committee_record:{...nextCommittee,transaction_class:category,transaction_class_label:categoryLabels[category]||"",authority:nextCommittee.authority||authority,quorum_met:quorumMet},generated_documents:nextDocs};
       const {data,error}=await supabase.from("tenders").update({workflow_data:workflowData}).eq("id",tender.id).eq("company_id",companyId).select("*").single();
       if(error)throw error;
       onSaved(workflowData);
@@ -164,42 +155,21 @@ export function TenderDocumentsPanel({companyId,companyName,tender,base,canUpdat
   const updateCommittee=(key:string,value:any)=>setCommittee((v:any)=>({...v,[key]:value}));
   const updateMember=(index:number,key:string,value:any)=>setCommittee((v:any)=>({...v,members:v.members.map((m:Member,i:number)=>i===index?{...m,[key]:value}:m)}));
   const addMember=()=>setCommittee((v:any)=>({...v,members:[...v.members,{name:"",title:"عضو کمیسیون",voting:true,present:false}]}));
-  const generateDocs=()=>{
+  const generateDocs=async()=>{
     if(!base.title?.trim()){notify("ابتدا عنوان مناقصه را در اطلاعات پایه تکمیل کن.");return;}
     const generated=makeDocs({base:{...base,project_name:tender.project_name},companyName,committee:{...committee,transaction_class_label:categoryLabels[category]||"",authority:committee.authority||authority,quorum_met:quorumMet}});
     setDocs(generated);setActiveDoc(generated[0]?.id||"");
-    notify("پیش‌نویس ۹ سند بر اساس اطلاعات پرونده ساخته شد. متن هر سند قابل ویرایش است.");
+    await saveState(committee,generated);
   };
   const updateDoc=(id:string,content:string)=>setDocs(v=>v.map(d=>d.id===id?{...d,content,updated_at:new Date().toISOString()}:d));
-  const saveAll=()=>void saveState(committee,docs,fontPath);
+  const saveAll=()=>void saveState(committee,docs);
 
-  const uploadFont=async(file:File)=>{
-    if(!file.name.toLowerCase().endsWith(".ttf")){notify("فقط فایل فونت با پسوند TTF پذیرفته می‌شود.");return;}
-    setUploadingFont(true);
+  const printDocuments=async(selectedDocs:Doc[])=>{
+    const pages=selectedDocs.map(d=>"<article class='page'><h1>"+esc(d.title)+"</h1><div class='body'>"+esc(d.content).replace(/\\r?\\n/g,"<br>")+"</div><footer>"+esc(companyName)+" · "+esc(base.tender_no||"بدون شماره")+" · "+esc(formatJalaliDate(new Date().toISOString().slice(0,10)))+"</footer></article>").join("");
     try{
-      const bytes=new Uint8Array(await file.arrayBuffer());
-      const signature=Array.from(bytes.slice(0,4)).map(x=>x.toString(16).padStart(2,"0")).join("");
-      if(signature!=="00010000"&&signature!=="4f54544f"){throw new Error("ساختار فایل، فونت TTF/OTF معتبر نیست.");}
-      const path=companyId+"/"+tender.id+"/pdf-font/BNazanin.ttf";
-      const {error}=await supabase.storage.from("tender-documents").upload(path,file,{contentType:"application/octet-stream",upsert:true});
-      if(error)throw error;
-      const {data:blob,error:downloadError}=await supabase.storage.from("tender-documents").download(path);
-      if(downloadError||!blob)throw downloadError||new Error("فونت بارگذاری شد اما بازخوانی آن ناموفق بود.");
-      if(fontUrl)URL.revokeObjectURL(fontUrl);
-      setFontUrl(URL.createObjectURL(blob));setFontPath(path);
-      await saveState(committee,docs,path);
-      notify("فونت B Nazanin برای اسناد این پرونده بارگذاری شد.");
-    }catch(error:any){notify("بارگذاری فونت ناموفق بود: "+(error.message||"خطای نامشخص"));}
-    finally{setUploadingFont(false);}
-  };
-
-  const printDocuments=(selectedDocs:Doc[])=>{
-    if(!fontUrl){notify("برای خروجی PDF با فونت تعبیه‌شده، ابتدا فایل B Nazanin را بارگذاری کن.");return;}
-    const win=window.open("","_blank");
-    if(!win){notify("مرورگر پنجره خروجی را مسدود کرد. اجازه بازشدن پنجره جدید را فعال کن.");return;}
-    const pages=selectedDocs.map(d=>"<article class='page'><h1>"+esc(d.title)+"</h1><div class='body'>"+esc(d.content).replace(/\n/g,"<br>")+"</div><footer>"+esc(companyName)+" · "+esc(base.tender_no||"بدون شماره")+" · "+esc(formatJalaliDate(new Date().toISOString().slice(0,10)))+"</footer></article>").join("");
-    const html="<!doctype html><html lang='fa' dir='rtl'><head><meta charset='utf-8'><title>اسناد مناقصه</title><style>@font-face{font-family:BNazanin;src:url('"+fontUrl+"') format('truetype');font-weight:100 900}*{box-sizing:border-box}body{font-family:BNazanin,serif;color:#172d39;direction:rtl;margin:0;font-size:17pt;line-height:2}.page{min-height:270mm;padding:18mm 20mm;position:relative;page-break-after:always;white-space:normal}.page:last-child{page-break-after:auto}h1{text-align:center;font-size:22pt;margin:0 0 16mm;padding:0 0 7mm;border-bottom:2px solid #315e58;color:#173f3a}.body{white-space:normal;text-align:justify;line-height:2.1}footer{position:absolute;bottom:10mm;right:20mm;left:20mm;border-top:1px solid #cbd9d3;padding-top:3mm;text-align:center;font-size:11pt;color:#536c68}@page{size:A4;margin:0}@media print{body{print-color-adjust:exact;-webkit-print-color-adjust:exact}}</style></head><body>"+pages+"<script>window.onload=()=>document.fonts.ready.then(()=>{window.focus();window.print()});</script></body></html>";
-    win.document.open();win.document.write(html);win.document.close();
+      const opened=await openPdfPrintWindow("اسناد مناقصه",pages);
+      if(!opened)notify("مرورگر پنجره خروجی PDF را مسدود کرد. اجازه بازشدن پنجره جدید را فعال کن.");
+    }catch(error:any){notify("ساخت خروجی PDF ناموفق بود: "+(error.message||"خطای نامشخص"));}
   };
 
   return <div className="tender-documents-panel" dir="rtl">
@@ -243,9 +213,8 @@ export function TenderDocumentsPanel({companyId,companyName,tender,base,canUpdat
     </section>
 
     <section className="td-card">
-      <div className="td-card-head"><div><b>فونت اسناد PDF</b><small>فونت B Nazanin از فایل راهنمای ارسالی استخراج شده است. برای تعبیه در PDF، فایل فونت را یک‌بار در این پرونده بارگذاری کن.</small></div><span className={"td-chip "+(fontUrl?"success":"warning")}>{fontUrl?"فونت آماده است":"فونت بارگذاری نشده"}</span></div>
-      <label className="td-font-upload"><Upload size={16}/>{uploadingFont?"در حال بارگذاری فونت...":"بارگذاری فایل B Nazanin (TTF)"}<input type="file" accept=".ttf,.otf" disabled={!canUpdate||uploadingFont} onChange={e=>{const f=e.target.files?.[0];if(f)void uploadFont(f);e.target.value="";}}/></label>
-      {fontPath&&<small className="td-font-note">فونت این پرونده در فضای خصوصی شرکت ذخیره شده است.</small>}
+      <div className="td-card-head"><div><b>فونت اسناد PDF</b><small>فونت B Nazanin از فایل راهنمای ارسالی استخراج شده و مستقیماً داخل بسته نرم‌افزار قرار گرفته است؛ در خروجی PDF نیز به‌صورت داده فونت تعبیه می‌شود.</small></div><span className={"td-chip "+(fontReady?"success":"warning")}>{fontReady?"B Nazanin آماده است":"در حال بارگذاری فونت..."}</span></div>
+      <div className="td-font-note">برای حفظ یکسانی نمایش در رایانه‌های مختلف، نیازی به نصب فونت روی سیستم کاربر نیست.</div>
     </section>
 
     <section className="td-card">
@@ -253,11 +222,11 @@ export function TenderDocumentsPanel({companyId,companyName,tender,base,canUpdat
       {docs.length===0?<div className="td-empty">هنوز پیش‌نویسی ساخته نشده است. ابتدا اطلاعات پایه و کمیسیون را ذخیره و سپس اسناد را تولید کن.</div>:<>
         <div className="td-doc-layout">
           <div className="td-doc-list">{docs.map(d=><button type="button" key={d.id} className={activeDoc===d.id?"active":""} onClick={()=>setActiveDoc(d.id)}><FileText size={15}/>{d.title}</button>)}</div>
-          <div className="td-doc-editor">{docs.filter(d=>d.id===activeDoc).map(d=><div key={d.id}><div className="td-doc-title"><b>{d.title}</b><button type="button" className="outline-button" onClick={()=>printDocuments([d])} disabled={!fontUrl}><Download size={14}/> PDF همین سند</button></div><textarea rows={22} value={d.content} onChange={e=>updateDoc(d.id,e.target.value)}/></div>)}</div>
+          <div className="td-doc-editor">{docs.filter(d=>d.id===activeDoc).map(d=><div key={d.id}><div className="td-doc-title"><b>{d.title}</b><button type="button" className="outline-button" onClick={()=>void printDocuments([d])} disabled={!fontReady}><Download size={14}/> PDF همین سند</button></div><textarea rows={22} value={d.content} onChange={e=>updateDoc(d.id,e.target.value)}/></div>)}</div>
         </div>
-        <div className="td-actions"><button className="primary" type="button" onClick={saveAll} disabled={!canUpdate||saving}><Save size={15}/> ذخیره متن اسناد</button><button type="button" className="outline-button" onClick={()=>printDocuments(docs)} disabled={!fontUrl}><Download size={15}/> خروجی PDF همه اسناد</button></div>
+        <div className="td-actions"><button className="primary" type="button" onClick={saveAll} disabled={!canUpdate||saving}><Save size={15}/> ذخیره متن اسناد</button><button type="button" className="outline-button" onClick={()=>void printDocuments(docs)} disabled={!fontReady}><Download size={15}/> خروجی PDF همه اسناد</button></div>
       </>}
-      {!fontUrl&&<small className="td-font-note">خروجی PDF تا زمان بارگذاری فونت B Nazanin غیرفعال است تا فونت گزارش‌ها ناقص یا جایگزین نشود.</small>}
+      {!fontReady&&<small className="td-font-note">در حال آماده‌سازی فونت تعبیه‌شده B Nazanin...</small>}
     </section>
   </div>;
 }
