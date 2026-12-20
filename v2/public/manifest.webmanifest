@@ -8,6 +8,9 @@
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
+  "icons": [
+    { "src": "./icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ],
   "background_color": "#f5f7fa",
   "theme_color": "#102a43"
 }
