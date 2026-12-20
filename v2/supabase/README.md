@@ -35,3 +35,9 @@ This folder documents the V2 database model for the contractor/project managemen
 The snapshot is a reference baseline for a clean V2 database. Do not execute it against the already-provisioned connected project as a routine update. Future changes should be created as timestamped Supabase migrations and applied through the Supabase CLI/MCP workflow.
 
 The frontend only contains a Supabase Publishable key. Never put a Supabase Secret or Service Role key in browser code.
+
+## Production security checklist
+
+- Enable Supabase Auth's leaked-password protection in the project's Auth password security settings before production use. The current Supabase security advisor reports this setting as disabled.
+- Project-level membership restrictions and invitation/acceptance workflows are not yet enabled. Current database authorization enforces company membership and role/module permissions.
+- Configure a production domain and add it to Supabase Auth's allowed redirect URLs before enabling email-based recovery or magic-link flows.
