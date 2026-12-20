@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ChangeEvent } from "react";
-import { ArrowRight, CheckCircle2, ChevronDown, ChevronUp, ClipboardCheck, Download, FilePlus2, FileText, FolderOpen, Pencil, Plus, Save, Trash2, Upload, X } from "lucide-react";
+import { ArrowRight, CheckCircle2, ChevronDown, ChevronUp, Download, FileText, FolderOpen, Pencil, Plus, Save, Trash2, Upload } from "lucide-react";
 import { supabase } from "./supabase";
 
 type TenderMode = "participating" | "issuing";
@@ -125,6 +125,7 @@ export function TenderWorkflowPanel({companyId,mode,archiveOnly=false,canCreate,
   const [records,setRecords]=useState<TenderRow[]>([]);
   const [loading,setLoading]=useState(true);
   const [selected,setSelected]=useState<TenderRow|null>(null);
+  const [editorOpen,setEditorOpen]=useState(false);
   const [form,setForm]=useState<Record<string,string>>(emptyForm);
   const [checklist,setChecklist]=useState<Record<string,boolean>>({});
   const [files,setFiles]=useState<any[]>([]);
@@ -160,11 +161,11 @@ export function TenderWorkflowPanel({companyId,mode,archiveOnly=false,canCreate,
 
   const filtered=useMemo(()=>records.filter(r=>JSON.stringify(r).toLowerCase().includes(search.toLowerCase())),[records,search]);
   const resetEditor=()=>{
-    setSelected(null);setForm({...emptyForm});setChecklist({});setFiles([]);setPendingFiles({});setExpanded(steps[0].id);setDetailTab("workflow");
+    setSelected(null);setEditorOpen(false);setForm({...emptyForm});setChecklist({});setFiles([]);setPendingFiles({});setExpanded(steps[0].id);setDetailTab("workflow");
   };
   const openEditor=(row:TenderRow|null)=>{
-    if(!row){resetEditor();return;}
-    setSelected(row);
+    if(!row){resetEditor();setEditorOpen(true);return;}
+    setEditorOpen(true);setSelected(row);
     const d=row.workflow_data||{};
     setForm({
       tender_no:row.tender_no||"",title:row.title||"",project_id:row.project_id||"",employer_entity_id:row.employer_entity_id||"",
@@ -208,7 +209,7 @@ export function TenderWorkflowPanel({companyId,mode,archiveOnly=false,canCreate,
     if(error)notify("ذخیره چک‌لیست ناموفق بود: "+error.message);
   };
 
-  const uploadFile=async(stepId:string,file:File)=>{
+  const uploadFile=async(stepId:string,taskId:string,file:File)=>{
     if(!selected){notify("ابتدا اطلاعات پایه مناقصه را ذخیره کن.");return;}
     if(file.size>50*1024*1024){notify("حجم هر فایل حداکثر ۵۰ مگابایت است.");return;}
     setUploading(stepId);
@@ -217,7 +218,7 @@ export function TenderWorkflowPanel({companyId,mode,archiveOnly=false,canCreate,
       const path=companyId+"/"+selected.id+"/"+Date.now()+"-"+safe;
       const {error:uploadError}=await supabase.storage.from("tender-documents").upload(path,file,{contentType:file.type||"application/octet-stream",upsert:false});
       if(uploadError)throw uploadError;
-      const entry={id:crypto.randomUUID(),step_id:stepId,name:file.name,path,size:file.size,type:file.type||"application/octet-stream",uploaded_at:new Date().toISOString()};
+      const entry={id:crypto.randomUUID(),step_id:stepId,task_id:taskId,name:file.name,path,size:file.size,type:file.type||"application/octet-stream",uploaded_at:new Date().toISOString()};
       const next=[...files,entry];
       const {error:updateError}=await supabase.from("tenders").update({workflow_files:next}).eq("id",selected.id).eq("company_id",companyId);
       if(updateError){await supabase.storage.from("tender-documents").remove([path]);throw updateError;}
@@ -257,7 +258,7 @@ export function TenderWorkflowPanel({companyId,mode,archiveOnly=false,canCreate,
   const p=progressFor(steps,checklist);
   const completedSteps=steps.filter(s=>s.tasks.every(t=>checklist[t.id])).length;
 
-  if(selected){
+  if(editorOpen){
     return <div className="tender-workspace" dir="rtl">
       <div className="tender-workspace-head">
         <div><div className="eyebrow">{mode==="participating"?"فرآیند شرکت در مناقصه":"فرآیند برگزاری مناقصه"}</div><h2>{selected.title}</h2><p>{selected.tender_no||"بدون شماره"} · {p.done.toLocaleString("fa-IR")} از {p.total.toLocaleString("fa-IR")} اقدام انجام‌شده</p></div>
@@ -281,7 +282,7 @@ export function TenderWorkflowPanel({companyId,mode,archiveOnly=false,canCreate,
                 <label className="tender-task-check"><input type="checkbox" checked={!!checklist[task.id]} disabled={!canUpdate} onChange={e=>void saveChecklist({...checklist,[task.id]:e.target.checked})}/><span>{task.label}</span></label>
                 <div className="tender-task-files">
                   {files.filter(f=>f.step_id===step.id&&(!f.task_id||f.task_id===task.id)).map(file=><div className="tender-file" key={file.id}><FileText size={15}/><span>{file.name}</span><button type="button" onClick={()=>void downloadFile(file)} title="دریافت"><Download size={14}/></button>{canUpdate&&<button type="button" onClick={()=>void removeFile(file)} title="حذف"><Trash2 size={14}/></button>}</div>)}
-                  {canUpdate&&<label className="tender-upload"><Upload size={14}/>{uploading===task.id?"در حال بارگذاری...":task.fileHint?"بارگذاری: "+task.fileHint:"افزودن فایل"}<input type="file" hidden disabled={!selected||!!uploading} onChange={(e:ChangeEvent<HTMLInputElement>)=>{const f=e.target.files?.[0];if(f)void uploadFile(step.id,f);e.target.value="";}}/></label>}
+                  {canUpdate&&<label className="tender-upload"><Upload size={14}/>{uploading===task.id?"در حال بارگذاری...":task.fileHint?"بارگذاری: "+task.fileHint:"افزودن فایل"}<input type="file" hidden disabled={!selected||!!uploading} onChange={(e:ChangeEvent<HTMLInputElement>)=>{const f=e.target.files?.[0];if(f)void uploadFile(step.id,task.id,f);e.target.value="";}}/></label>}
                 </div>
               </div>)}
             </div>}
@@ -307,7 +308,7 @@ export function TenderWorkflowPanel({companyId,mode,archiveOnly=false,canCreate,
   return <div className="tender-workspace" dir="rtl">
     <div className="tender-workspace-head">
       <div><div className="eyebrow">{archiveOnly?"سوابق و بایگانی":"میز کار مناقصات"}</div><h2>{mode==="participating"?"شرکت در مناقصه کارفرما":"برگزاری مناقصه برای انتخاب پیمانکار جزء"}</h2><p>{mode==="participating"?"از دریافت اسناد تا تحویل پیشنهاد فنی و مالی، تمام اقدامات و مدارک در یک پرونده.":"از متره و برآورد تا ارزیابی پیشنهادها و کمیسیون معاملات، همه مراحل در یک پرونده."}</p></div>
-      <div className="tender-head-actions"><button className="outline-button" onClick={onBack}><ArrowRight size={16}/> بازگشت به مناقصات</button>{!archiveOnly&&canCreate&&<button className="primary" onClick={()=>openEditor(null)}><Plus size={16}/> شروع پرونده جدید</button>}</div>
+      <div className="tender-head-actions"><button className="outline-button" onClick={onBack}><ArrowRight size={16}/> بازگشت به مناقصات</button>{canCreate&&<button className="primary" onClick={()=>openEditor(null)}><Plus size={16}/> {archiveOnly?"افزودن دستی مناقصه":"شروع پرونده جدید"}</button>}</div>
     </div>
     <div className="tender-list-toolbar"><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="جستجو در شماره، عنوان و اطلاعات پرونده..."/><span>{filtered.length.toLocaleString("fa-IR")} پرونده</span></div>
     {loading?<div className="tender-empty">در حال دریافت پرونده‌ها...</div>:filtered.length?<div className="tender-record-grid">{filtered.map(row=>{
@@ -318,6 +319,6 @@ export function TenderWorkflowPanel({companyId,mode,archiveOnly=false,canCreate,
         <div className="tender-progress-track"><span style={{width:pr.percent+"%"}}/></div>
         <div className="tender-record-actions">{canUpdate&&<button className="outline-button" onClick={()=>openEditor(row)}><Pencil size={14}/> بازکردن پرونده</button>}{canDelete&&<button className="danger-outline" onClick={()=>void deleteRecord(row)}><Trash2 size={14}/> حذف</button>}</div>
       </article>;
-    })}</div>:<div className="tender-empty"><FolderOpen size={30}/><b>هنوز پرونده‌ای ثبت نشده است</b><span>برای شروع، یک پرونده مناقصه ایجاد کن.</span>{!archiveOnly&&canCreate&&<button className="primary" onClick={()=>openEditor(null)}><Plus size={16}/> ایجاد اولین پرونده</button>}</div>}
+    })}</div>:<div className="tender-empty"><FolderOpen size={30}/><b>هنوز پرونده‌ای ثبت نشده است</b><span>برای شروع، یک پرونده مناقصه ایجاد کن.</span>{canCreate&&<button className="primary" onClick={()=>openEditor(null)}><Plus size={16}/> ایجاد اولین پرونده</button>}</div>}
   </div>;
 }
