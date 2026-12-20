@@ -289,7 +289,8 @@ export default function App() {
     const payload:Record<string,any>={company_id:company.id,...(activeModule.fixed||{})};
     (activeModule.fields||[]).forEach(f=>{
       const value=form[f.name]?.trim()||null;
-      if(value===null)return;\n      payload[f.name]=["can_view","can_create","can_update","can_delete"].includes(f.name)?value==="true":f.type==="number"?Number(value):value;
+      if(value===null)return;
+      payload[f.name]=["can_view","can_create","can_update","can_delete"].includes(f.name)?value==="true":f.type==="number"?Number(value):value;
     });
     try{
       const result=editing
