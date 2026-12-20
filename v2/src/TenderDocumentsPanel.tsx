@@ -64,6 +64,9 @@ function makeDocs(data:any):Doc[] {
   const authority=committee.authority||"مرجع تصویب باید بر اساس آخرین نصاب و اختیارات معتبر شرکت تعیین شود.";
   const memberText=members.map((m,i)=>(i+1).toLocaleString("fa-IR")+". "+m.name+"، "+m.title+(m.voting?"، دارای حق رأی":"، بدون حق رأی")).join("\n");
   const presentText=present.map(m=>m.name+" ("+m.title+")").join("، ")||"اعضای حاضر در جلسه ثبت نشده‌اند.";
+  const secretary=committee.secretary||"................";
+  const invitations=committee.all_members_invited===false?"دعوت از همه اعضا انجام نشده است":"دعوت از همه اعضای کمیسیون انجام شده است";
+  const voteCounts="موافق: "+(committee.yes_votes||"....")+"، مخالف: "+(committee.no_votes||"....")+"، ممتنع: "+(committee.abstain_votes||"....");
   const agenda=committee.agenda||"بررسی گزارش ارزیابی پیشنهادها و اتخاذ تصمیم در خصوص نتیجه مناقصه";
   const meetingDate=committee.meeting_date?formatJalaliDate(committee.meeting_date):"................";
   const meetingNo=committee.meeting_no||"................";
@@ -90,8 +93,11 @@ function makeDocs(data:any):Doc[] {
       "گزارش مقایسه و ارزیابی مالی پیشنهادها\n\n"+common+"\n\nمبنای ارزیابی: شرایط مالی و روش محاسبه مندرج در اسناد مناقصه.\n\nردیف | کد پیشنهاد | مبلغ پیشنهادی (ریال) | کسورات / اصلاحات | مبلغ قابل مقایسه | توضیحات\n۱ | ................ | ................ | ................ | ................ | ................\n۲ | ................ | ................ | ................ | ................ | ................\n\nنتیجه بررسی و کنترل محاسبات:\n................................................................\n\nپیشنهاد واحد بررسی‌کننده برای طرح در کمیسیون معاملات:\n................................................................\n\nنام و امضای تهیه‌کننده و تأییدکنندگان"},
     {id:"commission",title:"صورت‌جلسه کمیسیون معاملات",content:
       "صورت‌جلسه کمیسیون معاملات\n\nشماره جلسه: "+meetingNo+"\nتاریخ جلسه: "+meetingDate+"\nمحل تشکیل: "+(committee.location||"................")+"\n\n"+common+"\nطبقه معامله: "+className+"\nمرجع تصویب پیشنهادی: "+authority+"\nمبنای نصاب مالی: "+thresholdNote+"\n\nدستور جلسه:\n"+agenda+"\n\nاعضای کمیسیون:\n"+memberText+"\n\nحاضرین:\n"+presentText+"\n\nتعداد اعضای دارای حق رأی: "+members.filter(m=>m.voting).length.toLocaleString("fa-IR")+"\nتعداد اعضای حاضر دارای حق رأی: "+present.filter(m=>m.voting).length.toLocaleString("fa-IR")+"\nوضعیت نصاب: "+(committee.quorum_met?"نصاب جلسه برقرار است":"نصاب جلسه احراز نشده یا اطلاعات حضور تکمیل نیست")+"\n\nگزارش و مذاکرات:\n"+(committee.discussion||"................................................................")+"\n\nنتیجه رأی‌گیری:\n"+vote+"\n\nمصوبه / تصمیم کمیسیون:\n"+decision+"\n\nنام و امضای اعضای حاضر:\n"+presentText},
-    {id:"resolution",title:"مصوبه انتخاب پیمانکار / نتیجه مناقصه",content:
-      "مصوبه کمیسیون معاملات / مرجع تصویب\n\n"+common+"\n\nبا توجه به گزارش ارزیابی فنی و مالی و مستندات ارائه‌شده، موضوع در مرجع ذی‌صلاح مطرح و تصمیم زیر اتخاذ شد:\n\nمرجع تصویب: "+authority+"\nبرنده پیشنهادی: "+winner+"\nمبلغ پیشنهادی: "+winnerPrice+"\nنتیجه رأی‌گیری: "+vote+"\n\nمتن مصوبه:\n"+decision+"\n\nاین مصوبه پس از تأیید و امضای مرجع دارای اختیار و طی تشریفات ابلاغ، مبنای اقدامات بعدی خواهد بود.\n\nرئیس جلسه: ............................\nاعضای حاضر: ............................\nدبیر جلسه: ............................\nتاریخ: "+meetingDate}
+    {id:"resolution",title:committee.transaction_class==="large"?"گزارش پیشنهاد به هیئت‌مدیره":"مصوبه انتخاب پیمانکار / نتیجه مناقصه",content:
+      (committee.transaction_class==="large"?"گزارش و پیشنهاد کمیسیون معاملات برای طرح در هیئت‌مدیره":"مصوبه کمیسیون معاملات / مرجع تصویب")+"\n\n"+common+"\n\nبا توجه به گزارش ارزیابی فنی و مالی و مستندات ارائه‌شده، موضوع در مرجع ذی‌صلاح مطرح و تصمیم زیر اتخاذ شد:\n\nمرجع تصویب: "+authority+"\nبرنده پیشنهادی: "+winner+"\nمبلغ پیشنهادی: "+winnerPrice+"\nنتیجه رأی‌گیری: "+vote+"\n"+voteCounts+"\n\nمتن مصوبه / پیشنهاد:\n"+decision+"\n\nاین سند پس از تأیید و امضای مرجع دارای اختیار و طی تشریفات ابلاغ، مبنای اقدامات بعدی خواهد بود.\n\nرئیس جلسه: ............................\nاعضای حاضر: ............................\nدبیر جلسه: "+secretary+"\nتاریخ: "+meetingDate},
+    ...(b.tender_type==="limited"?[{id:"limited-justification",title:"گزارش توجیهی محدود بودن مناقصه",content:"گزارش توجیهی روش مناقصه محدود\n\n"+common+"\n\nدلایل فنی، اجرایی و اقتصادی محدود کردن رقابت:\n................................................................\n\nمبنای احراز صلاحیت اشخاص واجد شرایط:\n................................................................\n\nمرجع بررسی و تأیید علت محدودیت: کمیسیون معاملات\n\nنتیجه بررسی و پیشنهاد:\n................................................................\n\nاین گزارش باید پیش از دعوت، مستند و به تأیید مرجع ذی‌صلاح برسد."}]:[]),
+    ...(b.tender_type==="negotiated"?[{id:"waiver-justification",title:"گزارش توجیهی ترک تشریفات مناقصه",content:"گزارش توجیهی درخواست ترک تشریفات مناقصه\n\n"+common+"\n\nشرح ضرورت و علت عدم امکان برگزاری مناقصه:\n................................................................\n\nبررسی وضعیت بازار، اشخاص واجد صلاحیت و مبانی قیمت‌گذاری:\n................................................................\n\nصرفه و صلاح شرکت و منابع تأمین اعتبار:\n................................................................\n\nپیشنهاد واحد متقاضی و مستندات پشتیبان:\n................................................................\n\nمرجع تصمیم‌گیر: هیئت‌مدیره؛ تصویب اختصاصی ترک تشریفات باید پیش از انجام معامله اخذ شود و قابل تفویض نیست."}]:[]),
+    ...(committee.transaction_class==="large"?[{id:"board-cover",title:"گزارش ارجاع پرونده به هیئت‌مدیره",content:"گزارش ارجاع پرونده مناقصه به هیئت‌مدیره\n\n"+common+"\n\nطبقه معامله: کلان\nپیشنهاد کمیسیون معاملات:\n"+decision+"\n\nبرنده پیشنهادی: "+winner+"\nمبلغ پیشنهادی: "+winnerPrice+"\n\nتصمیم هیئت‌مدیره:\n................................................................\n\nشماره و تاریخ مصوبه: ........................................"}]:[])
   ];
 }
 
@@ -104,6 +110,11 @@ export function TenderDocumentsPanel({companyId,companyName,tender,base,canUpdat
     meeting_no:"",
     meeting_date:"",
     location:"",
+    secretary:"",
+    all_members_invited:true,
+    yes_votes:"",
+    no_votes:"",
+    abstain_votes:"",
     agenda:"بررسی گزارش ارزیابی پیشنهادها و اتخاذ تصمیم در خصوص نتیجه مناقصه",
     discussion:"",
     decision:"",
@@ -128,7 +139,7 @@ export function TenderDocumentsPanel({companyId,companyName,tender,base,canUpdat
     return "large";
   },[amount,thresholds.small,thresholds.medium,thresholds.major]);
   const categoryLabels:Record<string,string>={small:"کوچک",medium:"متوسط",major:"عمده",large:"کلان"};
-  const authority=category==="small"?"گردش تأییدهای مقرر برای معاملات کوچک":category==="medium"?"مدیرعامل، پس از تکمیل تأییدهای مقرر":category==="major"?"کمیسیون معاملات":category==="large"?"هیئت‌مدیره، پس از گزارش و پیشنهاد کمیسیون معاملات":"پس از تعیین نصاب و طبقه معامله مشخص می‌شود";
+  const authority=base.tender_type==="negotiated"?"هیئت‌مدیره؛ تصویب اختصاصی ترک تشریفات و غیرقابل تفویض":base.tender_type==="limited"?"مرجع تصویب بر اساس نصاب معامله؛ تأیید کمیسیون برای توجیه محدودیت دعوت نیز لازم است":category==="small"?"گردش تأییدهای مقرر برای معاملات کوچک":category==="medium"?"مدیرعامل، پس از تکمیل تأییدهای مقرر":category==="major"?"کمیسیون معاملات":category==="large"?"هیئت‌مدیره، پس از گزارش و پیشنهاد کمیسیون معاملات":"پس از تعیین نصاب و طبقه معامله مشخص می‌شود";
   const votingMembers=(committee.members||[]).filter((m:Member)=>m.voting);
   const presentVoting=votingMembers.filter((m:Member)=>m.present).length;
   const quorumMet=votingMembers.length>0&&presentVoting>votingMembers.length/2;
@@ -143,7 +154,7 @@ export function TenderDocumentsPanel({companyId,companyName,tender,base,canUpdat
     if(!canUpdate){notify("دسترسی ویرایش این پرونده را نداری.");return;}
     setSaving(true);
     try{
-      const workflowData={...(tender.workflow_data||{}),committee_record:{...nextCommittee,transaction_class:category,transaction_class_label:categoryLabels[category]||"",authority:nextCommittee.authority||authority,quorum_met:quorumMet},generated_documents:nextDocs};
+      const workflowData={...(tender.workflow_data||{}),committee_record:{...nextCommittee,transaction_class:category,transaction_class_label:categoryLabels[category]||"",authority:nextCommittee.authority||authority,quorum_met:quorumMet,quorum_rule:nextCommittee.quorum_rule||"اکثریت اعضای دارای حق رأی"},generated_documents:nextDocs};
       const {data,error}=await supabase.from("tenders").update({workflow_data:workflowData}).eq("id",tender.id).eq("company_id",companyId).select("*").single();
       if(error)throw error;
       onSaved(workflowData);
@@ -200,10 +211,12 @@ export function TenderDocumentsPanel({companyId,companyName,tender,base,canUpdat
         <label>تاریخ جلسه<PersianDatePicker value={committee.meeting_date||""} onChange={v=>updateCommittee("meeting_date",v)}/></label>
         <label>محل تشکیل جلسه<input value={committee.location||""} onChange={e=>updateCommittee("location",e.target.value)}/></label>
       </div>
+      <div className="td-grid"><label>دبیر جلسه<input value={committee.secretary||""} onChange={e=>updateCommittee("secretary",e.target.value)}/></label><label>وضعیت دعوت اعضا<select value={committee.all_members_invited===false?"no":"yes"} onChange={e=>updateCommittee("all_members_invited",e.target.value==="yes")}><option value="yes">همه اعضا دعوت شده‌اند</option><option value="no">همه اعضا دعوت نشده‌اند</option></select></label></div>
       <label className="td-wide">دستور جلسه<textarea rows={2} value={committee.agenda||""} onChange={e=>updateCommittee("agenda",e.target.value)}/></label>
       <label className="td-wide">مذاکرات و توضیحات جلسه<textarea rows={3} value={committee.discussion||""} onChange={e=>updateCommittee("discussion",e.target.value)}/></label>
       <div className="td-grid">
-        <label>نتیجه رأی‌گیری<input value={committee.vote_result||""} onChange={e=>updateCommittee("vote_result",e.target.value)} placeholder="مثلاً ۴ موافق، ۱ مخالف، صفر ممتنع"/></label>
+        <label>آرای موافق<input inputMode="numeric" value={committee.yes_votes||""} onChange={e=>updateCommittee("yes_votes",e.target.value.replace(/[^0-9۰-۹]/g,""))}/></label><label>آرای مخالف<input inputMode="numeric" value={committee.no_votes||""} onChange={e=>updateCommittee("no_votes",e.target.value.replace(/[^0-9۰-۹]/g,""))}/></label><label>آرای ممتنع<input inputMode="numeric" value={committee.abstain_votes||""} onChange={e=>updateCommittee("abstain_votes",e.target.value.replace(/[^0-9۰-۹]/g,""))}/></label>
+        <label>نتیجه رأی‌گیری<input value={committee.vote_result||""} onChange={e=>updateCommittee("vote_result",e.target.value)} placeholder="خلاصه نتیجه رأی‌گیری"/></label>
         <label>پیمانکار منتخب / برنده<input value={committee.winner||""} onChange={e=>updateCommittee("winner",e.target.value)}/></label>
         <label>مبلغ پیشنهاد برنده (ریال)<input inputMode="numeric" value={committee.winner_price?faNum(parseAmount(committee.winner_price)):""} onChange={e=>updateCommittee("winner_price",String(parseAmount(e.target.value)))} /></label>
       </div>
