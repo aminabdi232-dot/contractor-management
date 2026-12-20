@@ -258,7 +258,7 @@ td{color:#243b56}
 
 
 /* Unified soft mint icon color across the entire interface */
-.app-shell svg,.auth-screen svg{color:#79ad98!important}
+.app-shell svg,.app-shell svg *,.auth-screen svg,.auth-screen svg *{color:#79ad98!important;stroke:#79ad98!important}
 
 /* Soft mint navigation rail coordinated with the teal interface */
 .app-shell .sidebar{
