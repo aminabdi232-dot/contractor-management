@@ -197,10 +197,11 @@ export default function App() {
       const needed=new Set((activeModule.fields||[]).map(f=>f.lookup).filter(Boolean) as string[]);
       const next:Lookup={};
       for(const key of needed){
-        const table=key==="entities"?"entities":key;
-        const cols=key==="entities"?"id,display_name":key==="projects"?"id,name":key==="tenders"?"id,title": "id,title";
-        const {data:items}=await supabase.from(table).select(cols).eq("company_id",company.id).order(key==="entities"?"display_name":key==="projects"?"name":"title");
-        next[key]=(items||[]).map((x:any)=>({id:x.id,label:x.display_name||x.name||x.title}));
+        const table=key;
+        const cols=key==="entities"?"id,display_name":key==="projects"?"id,name":key==="progress_bills"?"id,bill_no":"id,title";
+        const orderBy=key==="entities"?"display_name":key==="projects"?"name":key==="progress_bills"?"bill_no":"title";
+        const {data:items}=await supabase.from(table).select(cols).eq("company_id",company.id).order(orderBy);
+        next[key]=(items||[]).map((x:any)=>({id:x.id,label:x.display_name||x.name||x.title||x.bill_no}));
       }
       if(alive)setLookups(next);
     })();
@@ -265,12 +266,10 @@ export default function App() {
     const key=map[field];return key?lookups[key]?.find(x=>x.id===value)?.label||"—":pretty(value);
   }
   function cellLabel(field:string,value:any){
-    if(["status","entity_type","contract_kind","project_type","employment_status","document_type"].includes(field)){
-      const all=(modules.flatMap(m=>m.fields||[]).find(f=>f.name===field)?.options)||[];
-      const extra:any={active:"فعال",planning:"در حال برنامه‌ریزی",paused:"متوقف",completed:"تکمیل‌شده",draft:"پیش‌نویس",person:"شخص حقیقی",organization:"سازمان / شرکت",main:"قرارداد اصلی",subcontract:"پیمان جزء",secondary_subcontract:"واگذاری فرعی",building:"ساختمان و ابنیه",general:"عمومی",approved:"تأییدشده",submitted:"ارسال‌شده",under_review:"در حال بررسی",rejected:"ردشده",superseded:"منسوخ",inactive:"غیرفعال",on_leave:"مرخصی"};
-      return all.find(o=>o.value===value)?.label||extra[value]||pretty(value);
-    }
-    return lookupLabel(field,value);
+    const all=(modules.flatMap(m=>m.fields||[]).find(f=>f.name===field)?.options)||[];
+    if(all.length)return all.find(o=>o.value===value)?.label||pretty(value);
+    const extra:any={active:"فعال",planning:"در حال برنامه‌ریزی",paused:"متوقف",completed:"تکمیل‌شده",draft:"پیش‌نویس",person:"شخص حقیقی",organization:"سازمان / شرکت",main:"قرارداد اصلی",subcontract:"پیمان جزء",secondary_subcontract:"واگذاری فرعی",building:"ساختمان و ابنیه",general:"عمومی",approved:"تأییدشده",submitted:"ارسال‌شده",under_review:"در حال بررسی",rejected:"ردشده",superseded:"منسوخ",inactive:"غیرفعال",on_leave:"مرخصی",incoming:"وارده",outgoing:"صادره",internal:"داخلی",interim:"موقت",final:"قطعی",advance:"پیش‌پرداخت",settlement:"تسویه",not_started:"شروع‌نشده",in_progress:"در حال اجرا",delayed:"دارای تأخیر",on_hold:"متوقف",temporary:"تحویل موقت",partial:"تحویل جزئی",defects_clearance:"رفع نواقص",income:"درآمد",cost:"هزینه",payment:"پرداخت",receipt:"دریافت",commitment:"تعهد",registered:"ثبت‌شده",paid:"پرداخت‌شده",cancelled:"لغوشده",nonconformity:"عدم انطباق",accepted:"پذیرفته‌شده",rejected:"ردشده",closed:"بسته‌شده",answered:"پاسخ داده‌شده",archived:"بایگانی"};
+    return extra[value]||lookupLabel(field,value);
   }
   if(loading)return <div className="loading-screen"><div className="spinner"/><span>در حال آماده‌سازی سامانه...</span></div>;
 
