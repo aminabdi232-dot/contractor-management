@@ -836,3 +836,8 @@ GRANT EXECUTE ON FUNCTION private.is_company_admin(uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION private.has_module_permission(uuid,text,text) TO authenticated;
 GRANT EXECUTE ON FUNCTION private.create_company_with_owner_impl(text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.create_company_with_owner(text) TO authenticated;
+
+REVOKE ALL ON FUNCTION public.set_updated_at() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.write_activity_log() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.create_company_with_owner(text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.create_company_with_owner(text) TO authenticated;
