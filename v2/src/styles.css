@@ -570,3 +570,28 @@ td{color:#243b56}
   .app-shell{font-size:1.02em}
   .app-shell .tender-task-check{font-size:1em}
 }
+
+
+/* Tender typography hierarchy: headings must dominate their supporting content */
+.app-shell .tender-workspace-head h2{font-size:21px!important;line-height:1.6;font-weight:900!important}
+.app-shell .tender-step-title b{font-size:16px!important;line-height:1.65;font-weight:900!important}
+.app-shell .tender-step-status{font-size:12px!important}
+.app-shell .tender-step-title small{font-size:11.5px!important;font-weight:600!important}
+.app-shell .tender-step-body>p{font-size:12px!important;font-weight:600!important}
+.app-shell .tender-task-check{font-size:13px!important;line-height:1.85;font-weight:700!important}
+.app-shell .tender-summary-grid label{font-size:13px!important;font-weight:700!important}
+.app-shell .tender-upload{font-size:12px!important;font-weight:700!important}
+.app-shell .tender-file{font-size:11.5px!important;font-weight:600!important}
+.app-shell .tender-tabs button{font-size:13px!important}
+.app-shell .tender-progress>div:first-child{font-size:12px!important}
+.app-shell .tender-workspace-foot,.app-shell .tender-list-toolbar span{font-size:11.5px!important}
+.app-shell .tender-record-card h3{font-size:16px!important;font-weight:900!important}
+.app-shell .tender-record-top,.app-shell .tender-record-card p{font-size:11.5px!important;font-weight:600!important}
+.app-shell .scope-choice-card b{font-size:18px!important;font-weight:900!important}
+.app-shell .scope-choice-card small{font-size:13px!important;font-weight:600!important}
+@media(max-width:680px){
+ .app-shell .tender-workspace-head h2{font-size:19px!important}
+ .app-shell .tender-step-title b{font-size:15px!important}
+ .app-shell .tender-task-check{font-size:12.5px!important}
+ .app-shell .scope-choice-card b{font-size:16px!important}
+}
