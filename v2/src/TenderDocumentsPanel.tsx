@@ -62,7 +62,7 @@ function makeDocs(data:any):Doc[] {
   const scope=b.scope_summary||"شرح کار و محدوده خدمات مطابق نقشه‌ها، مشخصات فنی و فهرست مقادیر پیوست اسناد مناقصه است.";
   const className=committee.transaction_class_label||"نیازمند تعیین طبقه معامله";
   const authority=committee.authority||"مرجع تصویب باید بر اساس آخرین نصاب و اختیارات معتبر شرکت تعیین شود.";
-  const memberText=members.map((m,i)=>(i+1).toLocaleString("fa-IR")+". "+m.name+"، "+m.title+(m.voting?"، دارای حق رأی":"، بدون حق رأی")).join("\n");
+  const memberText=members.map((m,i)=>(i+1).toLocaleString("fa-IR")+". "+m.name+"، "+m.title+(m.voting?"، دارای حق رأی":"، بدون حق رأی")+(m.present?"، حاضر":"، غایب")).join("\n");
   const presentText=present.map(m=>m.name+" ("+m.title+")").join("، ")||"اعضای حاضر در جلسه ثبت نشده‌اند.";
   const secretary=committee.secretary||"................";
   const invitations=committee.all_members_invited===false?"دعوت از همه اعضا انجام نشده است":"دعوت از همه اعضای کمیسیون انجام شده است";
@@ -109,11 +109,11 @@ export function TenderDocumentsPanel({companyId,companyName,tender,base,canUpdat
       thresholds:{...DEFAULT_THRESHOLDS,...(saved.thresholds||{})},
       members:Array.isArray(saved.members)?saved.members:DEFAULT_COMMISSION,
       technical_members:Array.isArray(saved.technical_members)?saved.technical_members:DEFAULT_TECHNICAL,
-      meeting_no:"",meeting_date:"",location:"",secretary:"",all_members_invited:true,
+      meeting_no:"",meeting_date:"",location:"",secretary:"بالاترین مقام واحد فنی و اجرایی",all_members_invited:true,
       yes_votes:"",no_votes:"",abstain_votes:"",
       agenda:"بررسی گزارش ارزیابی پیشنهادها و اتخاذ تصمیم در خصوص نتیجه مناقصه",
       discussion:"",decision:"",winner:"",winner_price:"",vote_result:"",
-      quorum_rule:"اکثریت اعضای دارای حق رأی",authority:"",authority_manual:false,
+      quorum_rule:"رسمیت جلسه: اکثریت اعضای دارای حق رأی؛ تصویب: اکثریت نسبی آرای مأخوذه؛ دعوت از همه اعضا الزامی است.",authority:"",authority_manual:false,
       ...saved,
       thresholds:{...DEFAULT_THRESHOLDS,...(saved.thresholds||{})},
       members:Array.isArray(saved.members)?saved.members:DEFAULT_COMMISSION,
@@ -150,7 +150,7 @@ export function TenderDocumentsPanel({companyId,companyName,tender,base,canUpdat
     if(!canUpdate){notify("دسترسی ویرایش این پرونده را نداری.");return;}
     setSaving(true);
     try{
-      const workflowData={...(tender.workflow_data||{}),committee_record:{...nextCommittee,transaction_class:category,transaction_class_label:categoryLabels[category]||"",authority:nextCommittee.authority_manual?nextCommittee.authority:null,authority_manual:!!nextCommittee.authority_manual,quorum_met:quorumMet,quorum_rule:nextCommittee.quorum_rule||"اکثریت اعضای دارای حق رأی"},generated_documents:nextDocs};
+      const workflowData={...(tender.workflow_data||{}),committee_record:{...nextCommittee,transaction_class:category,transaction_class_label:categoryLabels[category]||"",authority:nextCommittee.authority_manual?nextCommittee.authority:null,authority_manual:!!nextCommittee.authority_manual,quorum_met:quorumMet,quorum_rule:nextCommittee.quorum_rule||"رسمیت جلسه: اکثریت اعضای دارای حق رأی؛ تصویب: اکثریت نسبی آرای مأخوذه؛ دعوت از همه اعضا الزامی است."},generated_documents:nextDocs};
       const {data,error}=await supabase.from("tenders").update({workflow_data:workflowData}).eq("id",tender.id).eq("company_id",companyId).select("*").single();
       if(error)throw error;
       onSaved(workflowData);
