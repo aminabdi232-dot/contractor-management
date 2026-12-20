@@ -3,6 +3,8 @@ CREATE SCHEMA IF NOT EXISTS private;
 REVOKE ALL ON SCHEMA private FROM PUBLIC;
 GRANT USAGE ON SCHEMA private TO authenticated;
 
+INSERT INTO storage.buckets(id,name,public,file_size_limit,allowed_mime_types) VALUES ('project-documents','project-documents',false,52428800,ARRAY['application/pdf','image/png','image/jpeg','image/webp','application/msword','application/vnd.openxmlformats-officedocument.wordprocessingml.document','application/vnd.ms-excel','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','application/vnd.openxmlformats-officedocument.presentationml.presentation','text/plain']) ON CONFLICT(id) DO NOTHING;
+
 CREATE TABLE IF NOT EXISTS public.activity_log (
   id bigint GENERATED ALWAYS AS IDENTITY NOT NULL,
   company_id uuid NOT NULL,
@@ -26,7 +28,9 @@ CREATE TABLE IF NOT EXISTS public.adjustments (
   status text DEFAULT 'draft'::text NOT NULL,
   notes text,
   created_at timestamp with time zone DEFAULT now() NOT NULL,
-  updated_at timestamp with time zone DEFAULT now() NOT NULL
+  updated_at timestamp with time zone DEFAULT now() NOT NULL,
+  base_amount numeric(22,2) DEFAULT 0 NOT NULL,
+  coefficient numeric(12,6) DEFAULT 1 NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS public.claims (
@@ -62,7 +66,20 @@ CREATE TABLE IF NOT EXISTS public.companies (
   logo_path text,
   created_by uuid DEFAULT auth.uid() NOT NULL,
   created_at timestamp with time zone DEFAULT now() NOT NULL,
-  updated_at timestamp with time zone DEFAULT now() NOT NULL
+  updated_at timestamp with time zone DEFAULT now() NOT NULL,
+  project_access_mode text DEFAULT 'company'::text NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS public.company_invitations (
+  id uuid DEFAULT gen_random_uuid() NOT NULL,
+  company_id uuid NOT NULL,
+  email text NOT NULL,
+  role text NOT NULL,
+  status text DEFAULT 'pending'::text NOT NULL,
+  invited_by uuid,
+  created_at timestamp with time zone DEFAULT now() NOT NULL,
+  expires_at timestamp with time zone DEFAULT (now() + '7 days'::interval) NOT NULL,
+  accepted_at timestamp with time zone
 );
 
 CREATE TABLE IF NOT EXISTS public.company_memberships (
@@ -71,7 +88,8 @@ CREATE TABLE IF NOT EXISTS public.company_memberships (
   user_id uuid NOT NULL,
   role text DEFAULT 'viewer'::text NOT NULL,
   is_active boolean DEFAULT true NOT NULL,
-  joined_at timestamp with time zone DEFAULT now() NOT NULL
+  joined_at timestamp with time zone DEFAULT now() NOT NULL,
+  email text
 );
 
 CREATE TABLE IF NOT EXISTS public.company_role_permissions (
@@ -368,6 +386,8 @@ ALTER TABLE public.activity_log ADD CONSTRAINT activity_log_action_check CHECK (
 ALTER TABLE public.activity_log ADD CONSTRAINT activity_log_actor_id_fkey FOREIGN KEY (actor_id) REFERENCES auth.users(id) ON DELETE SET NULL;
 ALTER TABLE public.activity_log ADD CONSTRAINT activity_log_company_id_fkey FOREIGN KEY (company_id) REFERENCES companies(id) ON DELETE CASCADE;
 ALTER TABLE public.activity_log ADD CONSTRAINT activity_log_pkey PRIMARY KEY (id);
+ALTER TABLE public.adjustments ADD CONSTRAINT adjustments_base_amount_check CHECK ((base_amount >= (0)::numeric));
+ALTER TABLE public.adjustments ADD CONSTRAINT adjustments_coefficient_check CHECK ((coefficient >= (0)::numeric));
 ALTER TABLE public.adjustments ADD CONSTRAINT adjustments_company_id_fkey FOREIGN KEY (company_id) REFERENCES companies(id) ON DELETE CASCADE;
 ALTER TABLE public.adjustments ADD CONSTRAINT adjustments_contract_id_company_id_fkey FOREIGN KEY (contract_id, company_id) REFERENCES contracts(id, company_id) ON DELETE SET NULL (contract_id);
 ALTER TABLE public.adjustments ADD CONSTRAINT adjustments_pkey PRIMARY KEY (id);
@@ -386,6 +406,12 @@ ALTER TABLE public.claims ADD CONSTRAINT claims_status_check CHECK ((status = AN
 ALTER TABLE public.companies ADD CONSTRAINT companies_created_by_fkey FOREIGN KEY (created_by) REFERENCES auth.users(id);
 ALTER TABLE public.companies ADD CONSTRAINT companies_name_check CHECK ((length(TRIM(BOTH FROM name)) > 0));
 ALTER TABLE public.companies ADD CONSTRAINT companies_pkey PRIMARY KEY (id);
+ALTER TABLE public.companies ADD CONSTRAINT companies_project_access_mode_check CHECK ((project_access_mode = ANY (ARRAY['company'::text, 'assigned'::text])));
+ALTER TABLE public.company_invitations ADD CONSTRAINT company_invitations_company_id_fkey FOREIGN KEY (company_id) REFERENCES companies(id) ON DELETE CASCADE;
+ALTER TABLE public.company_invitations ADD CONSTRAINT company_invitations_invited_by_fkey FOREIGN KEY (invited_by) REFERENCES auth.users(id) ON DELETE SET NULL;
+ALTER TABLE public.company_invitations ADD CONSTRAINT company_invitations_pkey PRIMARY KEY (id);
+ALTER TABLE public.company_invitations ADD CONSTRAINT company_invitations_role_check CHECK ((role = ANY (ARRAY['company_admin'::text, 'project_manager'::text, 'technical_manager'::text, 'finance_manager'::text, 'contract_manager'::text, 'staff'::text, 'viewer'::text])));
+ALTER TABLE public.company_invitations ADD CONSTRAINT company_invitations_status_check CHECK ((status = ANY (ARRAY['pending'::text, 'accepted'::text, 'revoked'::text, 'expired'::text, 'failed'::text])));
 ALTER TABLE public.company_memberships ADD CONSTRAINT company_memberships_company_id_fkey FOREIGN KEY (company_id) REFERENCES companies(id) ON DELETE CASCADE;
 ALTER TABLE public.company_memberships ADD CONSTRAINT company_memberships_company_id_user_id_key UNIQUE (company_id, user_id);
 ALTER TABLE public.company_memberships ADD CONSTRAINT company_memberships_id_company_id_key UNIQUE (id, company_id);
@@ -522,6 +548,8 @@ ALTER TABLE public.tenders ADD CONSTRAINT tenders_title_check CHECK ((length(TRI
 
 CREATE INDEX activity_company_created_idx ON public.activity_log USING btree (company_id, created_at DESC);
 CREATE INDEX claims_project_idx ON public.claims USING btree (company_id, project_id);
+CREATE INDEX company_invitations_company_status_idx ON public.company_invitations USING btree (company_id, status, created_at DESC);
+CREATE UNIQUE INDEX company_invitations_one_pending_email ON public.company_invitations USING btree (company_id, lower(email)) WHERE (status = 'pending'::text);
 CREATE INDEX contract_items_contract_idx ON public.contract_items USING btree (company_id, contract_id);
 CREATE INDEX contracts_company_project_idx ON public.contracts USING btree (company_id, project_id);
 CREATE INDEX contracts_parent_idx ON public.contracts USING btree (parent_contract_id);
@@ -537,33 +565,123 @@ CREATE INDEX quality_records_project_idx ON public.quality_records USING btree (
 CREATE INDEX technical_reviews_project_idx ON public.technical_reviews USING btree (company_id, project_id, created_at DESC);
 CREATE INDEX tenders_company_status_idx ON public.tenders USING btree (company_id, status);
 
+CREATE OR REPLACE FUNCTION private.accept_company_invitations()
+ RETURNS integer
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare v_uid uuid := (select auth.uid()); v_email text; v_count integer := 0;
+begin
+ if v_uid is null then raise exception 'Authentication required'; end if;
+ select lower(u.email) into v_email from auth.users u where u.id=v_uid;
+ if v_email is null or v_email='' then raise exception 'An email address is required to accept company invitations'; end if;
+ with pending as (
+   select i.id,i.company_id,i.role
+   from public.company_invitations i
+   where lower(i.email)=v_email and i.status='pending' and i.expires_at>now()
+   for update
+ ), memberships as (
+   insert into public.company_memberships(company_id,user_id,role,is_active,email)
+   select p.company_id,v_uid,p.role,true,v_email from pending p
+   on conflict(company_id,user_id) do update
+     set is_active=true,role=excluded.role,email=excluded.email
+   returning company_id
+ )
+ update public.company_invitations i set status='accepted',accepted_at=now()
+ where i.id in (select id from pending);
+ get diagnostics v_count = row_count;
+ return v_count;
+end;
+$function$
+;
+
+CREATE OR REPLACE FUNCTION private.attach_project_document_file(target_document uuid, target_path text)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare doc record; expected_folder text;
+begin
+ if (select auth.uid()) is null then raise exception 'Authentication required'; end if;
+ select d.id,d.company_id,d.project_id,d.uploaded_by,d.storage_path into doc
+ from public.project_documents d where d.id=target_document;
+ if not found then raise exception 'Document not found'; end if;
+ if doc.storage_path is null and doc.uploaded_by=(select auth.uid()) then
+   if not private.has_module_permission(doc.company_id,'documents','create') then raise exception 'Create permission required'; end if;
+ else
+   if not private.has_module_permission(doc.company_id,'documents','update') then raise exception 'Update permission required'; end if;
+ end if;
+ expected_folder:=doc.company_id::text||'/'||coalesce(doc.project_id::text,'general')||'/'||doc.id::text||'/';
+ if left(target_path,length(expected_folder))<>expected_folder then raise exception 'Invalid document storage path'; end if;
+ if not exists(select 1 from storage.objects o where o.bucket_id='project-documents' and o.name=target_path) then
+   raise exception 'Uploaded object not found';
+ end if;
+ update public.project_documents set storage_path=target_path where id=target_document;
+end;
+$function$
+;
+
+CREATE OR REPLACE FUNCTION private.calculate_adjustment_amount()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO ''
+AS $function$
+begin
+ if new.base_index is null or new.current_index is null then
+   new.adjusted_amount:=0;
+ elsif new.base_index<=0 then
+   raise exception 'Base index must be greater than zero';
+ else
+   new.adjusted_amount:=round(new.base_amount*new.coefficient*((new.current_index/new.base_index)-1),2);
+ end if;
+ return new;
+end;
+$function$
+;
+
+CREATE OR REPLACE FUNCTION private.can_access_project_document_path(object_name text)
+ RETURNS boolean
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare parts text[] := storage.foldername(object_name); company_uuid uuid; project_uuid uuid;
+begin
+ if array_length(parts,1)<3 then return false; end if;
+ begin company_uuid:=parts[1]::uuid; exception when others then return false; end;
+ if parts[2]='general' then return private.is_company_member(company_uuid); end if;
+ begin project_uuid:=parts[2]::uuid; exception when others then return false; end;
+ if not exists(select 1 from public.projects p where p.id=project_uuid and p.company_id=company_uuid) then return false; end if;
+ return private.has_project_access(company_uuid,project_uuid);
+end;
+$function$
+;
+
 CREATE OR REPLACE FUNCTION private.create_company_with_owner_impl(company_name text)
  RETURNS uuid
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO ''
 AS $function$
-declare new_company uuid;
-declare role_name text;
-declare module_name text;
-declare can_v boolean;
-declare can_c boolean;
-declare can_u boolean;
-declare can_d boolean;
+declare new_company uuid; role_name text; module_name text;
+declare can_v boolean; can_c boolean; can_u boolean; can_d boolean; owner_email text;
 begin
  if auth.uid() is null then raise exception 'Authentication required'; end if;
  if length(trim(coalesce(company_name,'')))=0 then raise exception 'Company name is required'; end if;
+ select u.email into owner_email from auth.users u where u.id=auth.uid();
  insert into public.companies(name,created_by) values(trim(company_name),auth.uid()) returning id into new_company;
- insert into public.company_memberships(company_id,user_id,role) values(new_company,auth.uid(),'owner');
+ insert into public.company_memberships(company_id,user_id,role,email) values(new_company,auth.uid(),'owner',owner_email);
  foreach role_name in array array['owner','company_admin','project_manager','technical_manager','finance_manager','contract_manager','staff','viewer'] loop
-  foreach module_name in array array['projects','entities','tenders','contracts','employees','documents','technical','quantities','planning','billing','adjustment','correspondence','claims','subcontractors','quality','handover','finance','reports','settings'] loop
+  foreach module_name in array array['projects','entities','tenders','contracts','employees','documents','technical','quantities','planning','billing','adjustment','correspondence','claims','subcontractors','quality','handover','finance','reports','settings','team','project_access'] loop
    can_v := role_name in ('owner','company_admin')
-     or (role_name='project_manager' and module_name not in ('settings'))
+     or (role_name='project_manager' and module_name not in ('settings','team','project_access'))
      or (role_name='technical_manager' and module_name in ('projects','entities','documents','technical','quantities','planning','quality','handover','claims','correspondence','reports'))
      or (role_name='finance_manager' and module_name in ('projects','entities','contracts','tenders','billing','adjustment','finance','claims','correspondence','reports'))
      or (role_name='contract_manager' and module_name in ('projects','entities','tenders','contracts','subcontractors','claims','correspondence','documents','reports'))
      or (role_name='staff' and module_name in ('projects','entities','documents','technical','planning','quality','correspondence','handover'))
-     or (role_name='viewer');
+     or role_name='viewer';
    can_c := role_name in ('owner','company_admin','project_manager')
      or (role_name='technical_manager' and module_name in ('technical','documents','planning','quality','handover','correspondence'))
      or (role_name='finance_manager' and module_name in ('billing','adjustment','finance','correspondence'))
@@ -577,6 +695,28 @@ begin
  end loop;
  return new_company;
 end;
+$function$
+;
+
+CREATE OR REPLACE FUNCTION private.has_bill_project_access(target_company uuid, target_bill uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+ select private.has_project_access(target_company,
+   (select b.project_id from public.progress_bills b where b.id=target_bill and b.company_id=target_company));
+$function$
+;
+
+CREATE OR REPLACE FUNCTION private.has_contract_project_access(target_company uuid, target_contract uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+ select private.has_project_access(target_company,
+   (select c.project_id from public.contracts c where c.id=target_contract and c.company_id=target_company));
 $function$
 ;
 
@@ -607,6 +747,25 @@ AS $function$
 $function$
 ;
 
+CREATE OR REPLACE FUNCTION private.has_project_access(target_company uuid, target_project uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+ select case
+  when (select auth.uid()) is null then false
+  when target_project is null then private.is_company_member(target_company)
+  when private.is_company_admin(target_company) then true
+  when exists(select 1 from public.companies c where c.id=target_company and c.project_access_mode='company')
+    then private.is_company_member(target_company)
+  else exists(select 1 from public.project_members pm
+    where pm.company_id=target_company and pm.project_id=target_project
+      and pm.user_id=(select auth.uid()) and pm.is_active)
+ end;
+$function$
+;
+
 CREATE OR REPLACE FUNCTION private.is_company_admin(target_company uuid)
  RETURNS boolean
  LANGUAGE sql
@@ -628,6 +787,32 @@ AS $function$
  select exists (select 1 from public.company_memberships m
   where m.company_id=target_company and m.user_id=(select auth.uid()) and m.is_active);
 $function$
+;
+
+CREATE OR REPLACE FUNCTION private.is_company_owner(target_company uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+ select exists(select 1 from public.company_memberships m
+  where m.company_id=target_company and m.user_id=(select auth.uid())
+  and m.is_active and m.role='owner');
+$function$
+;
+
+CREATE OR REPLACE FUNCTION public.accept_company_invitations()
+ RETURNS integer
+ LANGUAGE sql
+ SET search_path TO 'public'
+AS $function$ select private.accept_company_invitations(); $function$
+;
+
+CREATE OR REPLACE FUNCTION public.attach_project_document_file(document_id uuid, storage_path text)
+ RETURNS void
+ LANGUAGE sql
+ SET search_path TO 'public'
+AS $function$ select private.attach_project_document_file(document_id,storage_path); $function$
 ;
 
 CREATE OR REPLACE FUNCTION public.create_company_with_owner(company_name text)
@@ -668,6 +853,7 @@ ALTER TABLE public.activity_log ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.adjustments ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.claims ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.companies ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.company_invitations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.company_memberships ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.company_role_permissions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.contract_items ENABLE ROW LEVEL SECURITY;
@@ -693,12 +879,18 @@ CREATE POLICY adjustments_delete_permission ON public.adjustments AS permissive 
 CREATE POLICY adjustments_insert_permission ON public.adjustments AS permissive FOR INSERT TO authenticated WITH CHECK (private.has_module_permission(company_id, 'adjustment'::text, 'create'::text));
 CREATE POLICY adjustments_select_permission ON public.adjustments AS permissive FOR SELECT TO authenticated USING (private.has_module_permission(company_id, 'adjustment'::text, 'view'::text));
 CREATE POLICY adjustments_update_permission ON public.adjustments AS permissive FOR UPDATE TO authenticated USING (private.has_module_permission(company_id, 'adjustment'::text, 'update'::text)) WITH CHECK (private.has_module_permission(company_id, 'adjustment'::text, 'update'::text));
+CREATE POLICY project_scope_guard ON public.adjustments AS restrictive FOR ALL TO authenticated USING ((private.has_contract_project_access(company_id, contract_id) AND private.has_bill_project_access(company_id, progress_bill_id))) WITH CHECK ((private.has_contract_project_access(company_id, contract_id) AND private.has_bill_project_access(company_id, progress_bill_id)));
 CREATE POLICY claims_delete_permission ON public.claims AS permissive FOR DELETE TO authenticated USING (private.has_module_permission(company_id, 'claims'::text, 'delete'::text));
 CREATE POLICY claims_insert_permission ON public.claims AS permissive FOR INSERT TO authenticated WITH CHECK (private.has_module_permission(company_id, 'claims'::text, 'create'::text));
 CREATE POLICY claims_select_permission ON public.claims AS permissive FOR SELECT TO authenticated USING (private.has_module_permission(company_id, 'claims'::text, 'view'::text));
 CREATE POLICY claims_update_permission ON public.claims AS permissive FOR UPDATE TO authenticated USING (private.has_module_permission(company_id, 'claims'::text, 'update'::text)) WITH CHECK (private.has_module_permission(company_id, 'claims'::text, 'update'::text));
+CREATE POLICY project_scope_guard ON public.claims AS restrictive FOR ALL TO authenticated USING (private.has_project_access(company_id, project_id)) WITH CHECK (private.has_project_access(company_id, project_id));
 CREATE POLICY companies_read_access ON public.companies AS permissive FOR SELECT TO authenticated USING (((created_by = ( SELECT auth.uid() AS uid)) OR private.is_company_member(id)));
 CREATE POLICY companies_update_admin ON public.companies AS permissive FOR UPDATE TO authenticated USING (private.is_company_admin(id)) WITH CHECK (private.is_company_admin(id));
+CREATE POLICY company_invitations_admin_read ON public.company_invitations AS permissive FOR SELECT TO authenticated USING (private.is_company_admin(company_id));
+CREATE POLICY company_invitations_admin_update ON public.company_invitations AS permissive FOR UPDATE TO authenticated USING (private.is_company_admin(company_id)) WITH CHECK (private.is_company_admin(company_id));
+CREATE POLICY company_memberships_protect_owner_delete ON public.company_memberships AS restrictive FOR DELETE TO authenticated USING (((role <> 'owner'::text) AND ((role <> 'company_admin'::text) OR private.is_company_owner(company_id))));
+CREATE POLICY company_memberships_protect_owner_update ON public.company_memberships AS restrictive FOR UPDATE TO authenticated USING (((role <> 'owner'::text) AND ((role <> 'company_admin'::text) OR private.is_company_owner(company_id)))) WITH CHECK (((role <> 'owner'::text) AND ((role <> 'company_admin'::text) OR private.is_company_owner(company_id))));
 CREATE POLICY memberships_admin_delete ON public.company_memberships AS permissive FOR DELETE TO authenticated USING (private.is_company_admin(company_id));
 CREATE POLICY memberships_admin_manage ON public.company_memberships AS permissive FOR UPDATE TO authenticated USING (private.is_company_admin(company_id)) WITH CHECK (private.is_company_admin(company_id));
 CREATE POLICY memberships_read_company ON public.company_memberships AS permissive FOR SELECT TO authenticated USING (private.is_company_member(company_id));
@@ -712,14 +904,17 @@ CREATE POLICY contract_items_delete_permission ON public.contract_items AS permi
 CREATE POLICY contract_items_insert_permission ON public.contract_items AS permissive FOR INSERT TO authenticated WITH CHECK (private.has_module_permission(company_id, 'quantities'::text, 'create'::text));
 CREATE POLICY contract_items_select_permission ON public.contract_items AS permissive FOR SELECT TO authenticated USING (private.has_module_permission(company_id, 'quantities'::text, 'view'::text));
 CREATE POLICY contract_items_update_permission ON public.contract_items AS permissive FOR UPDATE TO authenticated USING (private.has_module_permission(company_id, 'quantities'::text, 'update'::text)) WITH CHECK (private.has_module_permission(company_id, 'quantities'::text, 'update'::text));
+CREATE POLICY project_scope_guard ON public.contract_items AS restrictive FOR ALL TO authenticated USING (private.has_contract_project_access(company_id, contract_id)) WITH CHECK (private.has_contract_project_access(company_id, contract_id));
 CREATE POLICY contracts_delete_permission ON public.contracts AS permissive FOR DELETE TO authenticated USING (private.has_module_permission(company_id, 'contracts'::text, 'delete'::text));
 CREATE POLICY contracts_insert_permission ON public.contracts AS permissive FOR INSERT TO authenticated WITH CHECK (private.has_module_permission(company_id, 'contracts'::text, 'create'::text));
 CREATE POLICY contracts_select_permission ON public.contracts AS permissive FOR SELECT TO authenticated USING (private.has_module_permission(company_id, 'contracts'::text, 'view'::text));
 CREATE POLICY contracts_update_permission ON public.contracts AS permissive FOR UPDATE TO authenticated USING (private.has_module_permission(company_id, 'contracts'::text, 'update'::text)) WITH CHECK (private.has_module_permission(company_id, 'contracts'::text, 'update'::text));
+CREATE POLICY project_scope_guard ON public.contracts AS restrictive FOR ALL TO authenticated USING (private.has_project_access(company_id, project_id)) WITH CHECK (private.has_project_access(company_id, project_id));
 CREATE POLICY correspondence_delete_permission ON public.correspondence AS permissive FOR DELETE TO authenticated USING (private.has_module_permission(company_id, 'correspondence'::text, 'delete'::text));
 CREATE POLICY correspondence_insert_permission ON public.correspondence AS permissive FOR INSERT TO authenticated WITH CHECK (private.has_module_permission(company_id, 'correspondence'::text, 'create'::text));
 CREATE POLICY correspondence_select_permission ON public.correspondence AS permissive FOR SELECT TO authenticated USING (private.has_module_permission(company_id, 'correspondence'::text, 'view'::text));
 CREATE POLICY correspondence_update_permission ON public.correspondence AS permissive FOR UPDATE TO authenticated USING (private.has_module_permission(company_id, 'correspondence'::text, 'update'::text)) WITH CHECK (private.has_module_permission(company_id, 'correspondence'::text, 'update'::text));
+CREATE POLICY project_scope_guard ON public.correspondence AS restrictive FOR ALL TO authenticated USING (private.has_project_access(company_id, project_id)) WITH CHECK (private.has_project_access(company_id, project_id));
 CREATE POLICY employees_delete_permission ON public.employees AS permissive FOR DELETE TO authenticated USING (private.has_module_permission(company_id, 'employees'::text, 'delete'::text));
 CREATE POLICY employees_insert_permission ON public.employees AS permissive FOR INSERT TO authenticated WITH CHECK (private.has_module_permission(company_id, 'employees'::text, 'create'::text));
 CREATE POLICY employees_select_permission ON public.employees AS permissive FOR SELECT TO authenticated USING (private.has_module_permission(company_id, 'employees'::text, 'view'::text));
@@ -732,53 +927,67 @@ CREATE POLICY handover_events_delete_permission ON public.handover_events AS per
 CREATE POLICY handover_events_insert_permission ON public.handover_events AS permissive FOR INSERT TO authenticated WITH CHECK (private.has_module_permission(company_id, 'handover'::text, 'create'::text));
 CREATE POLICY handover_events_select_permission ON public.handover_events AS permissive FOR SELECT TO authenticated USING (private.has_module_permission(company_id, 'handover'::text, 'view'::text));
 CREATE POLICY handover_events_update_permission ON public.handover_events AS permissive FOR UPDATE TO authenticated USING (private.has_module_permission(company_id, 'handover'::text, 'update'::text)) WITH CHECK (private.has_module_permission(company_id, 'handover'::text, 'update'::text));
+CREATE POLICY project_scope_guard ON public.handover_events AS restrictive FOR ALL TO authenticated USING (private.has_project_access(company_id, project_id)) WITH CHECK (private.has_project_access(company_id, project_id));
 CREATE POLICY progress_bill_items_delete_permission ON public.progress_bill_items AS permissive FOR DELETE TO authenticated USING (private.has_module_permission(company_id, 'billing'::text, 'delete'::text));
 CREATE POLICY progress_bill_items_insert_permission ON public.progress_bill_items AS permissive FOR INSERT TO authenticated WITH CHECK (private.has_module_permission(company_id, 'billing'::text, 'create'::text));
 CREATE POLICY progress_bill_items_select_permission ON public.progress_bill_items AS permissive FOR SELECT TO authenticated USING (private.has_module_permission(company_id, 'billing'::text, 'view'::text));
 CREATE POLICY progress_bill_items_update_permission ON public.progress_bill_items AS permissive FOR UPDATE TO authenticated USING (private.has_module_permission(company_id, 'billing'::text, 'update'::text)) WITH CHECK (private.has_module_permission(company_id, 'billing'::text, 'update'::text));
+CREATE POLICY project_scope_guard ON public.progress_bill_items AS restrictive FOR ALL TO authenticated USING (private.has_bill_project_access(company_id, progress_bill_id)) WITH CHECK (private.has_bill_project_access(company_id, progress_bill_id));
 CREATE POLICY progress_bills_delete_permission ON public.progress_bills AS permissive FOR DELETE TO authenticated USING (private.has_module_permission(company_id, 'billing'::text, 'delete'::text));
 CREATE POLICY progress_bills_insert_permission ON public.progress_bills AS permissive FOR INSERT TO authenticated WITH CHECK (private.has_module_permission(company_id, 'billing'::text, 'create'::text));
 CREATE POLICY progress_bills_select_permission ON public.progress_bills AS permissive FOR SELECT TO authenticated USING (private.has_module_permission(company_id, 'billing'::text, 'view'::text));
 CREATE POLICY progress_bills_update_permission ON public.progress_bills AS permissive FOR UPDATE TO authenticated USING (private.has_module_permission(company_id, 'billing'::text, 'update'::text)) WITH CHECK (private.has_module_permission(company_id, 'billing'::text, 'update'::text));
+CREATE POLICY project_scope_guard ON public.progress_bills AS restrictive FOR ALL TO authenticated USING (private.has_project_access(company_id, project_id)) WITH CHECK (private.has_project_access(company_id, project_id));
 CREATE POLICY project_cost_entries_delete_permission ON public.project_cost_entries AS permissive FOR DELETE TO authenticated USING (private.has_module_permission(company_id, 'finance'::text, 'delete'::text));
 CREATE POLICY project_cost_entries_insert_permission ON public.project_cost_entries AS permissive FOR INSERT TO authenticated WITH CHECK (private.has_module_permission(company_id, 'finance'::text, 'create'::text));
 CREATE POLICY project_cost_entries_select_permission ON public.project_cost_entries AS permissive FOR SELECT TO authenticated USING (private.has_module_permission(company_id, 'finance'::text, 'view'::text));
 CREATE POLICY project_cost_entries_update_permission ON public.project_cost_entries AS permissive FOR UPDATE TO authenticated USING (private.has_module_permission(company_id, 'finance'::text, 'update'::text)) WITH CHECK (private.has_module_permission(company_id, 'finance'::text, 'update'::text));
+CREATE POLICY project_scope_guard ON public.project_cost_entries AS restrictive FOR ALL TO authenticated USING (private.has_project_access(company_id, project_id)) WITH CHECK (private.has_project_access(company_id, project_id));
 CREATE POLICY project_documents_delete_permission ON public.project_documents AS permissive FOR DELETE TO authenticated USING (private.has_module_permission(company_id, 'documents'::text, 'delete'::text));
 CREATE POLICY project_documents_insert_permission ON public.project_documents AS permissive FOR INSERT TO authenticated WITH CHECK (private.has_module_permission(company_id, 'documents'::text, 'create'::text));
 CREATE POLICY project_documents_select_permission ON public.project_documents AS permissive FOR SELECT TO authenticated USING (private.has_module_permission(company_id, 'documents'::text, 'view'::text));
 CREATE POLICY project_documents_update_permission ON public.project_documents AS permissive FOR UPDATE TO authenticated USING (private.has_module_permission(company_id, 'documents'::text, 'update'::text)) WITH CHECK (private.has_module_permission(company_id, 'documents'::text, 'update'::text));
+CREATE POLICY project_scope_guard ON public.project_documents AS restrictive FOR ALL TO authenticated USING (private.has_project_access(company_id, project_id)) WITH CHECK (private.has_project_access(company_id, project_id));
 CREATE POLICY project_members_delete_admin ON public.project_members AS permissive FOR DELETE TO authenticated USING (private.is_company_admin(company_id));
 CREATE POLICY project_members_insert_admin ON public.project_members AS permissive FOR INSERT TO authenticated WITH CHECK (private.is_company_admin(company_id));
 CREATE POLICY project_members_read_member ON public.project_members AS permissive FOR SELECT TO authenticated USING (private.is_company_member(company_id));
+CREATE POLICY project_members_scope_guard ON public.project_members AS restrictive FOR ALL TO authenticated USING ((private.is_company_admin(company_id) OR (user_id = ( SELECT auth.uid() AS uid)))) WITH CHECK (private.is_company_admin(company_id));
 CREATE POLICY project_members_update_admin ON public.project_members AS permissive FOR UPDATE TO authenticated USING (private.is_company_admin(company_id)) WITH CHECK (private.is_company_admin(company_id));
+CREATE POLICY project_scope_guard ON public.project_tasks AS restrictive FOR ALL TO authenticated USING (private.has_project_access(company_id, project_id)) WITH CHECK (private.has_project_access(company_id, project_id));
 CREATE POLICY project_tasks_delete_permission ON public.project_tasks AS permissive FOR DELETE TO authenticated USING (private.has_module_permission(company_id, 'planning'::text, 'delete'::text));
 CREATE POLICY project_tasks_insert_permission ON public.project_tasks AS permissive FOR INSERT TO authenticated WITH CHECK (private.has_module_permission(company_id, 'planning'::text, 'create'::text));
 CREATE POLICY project_tasks_select_permission ON public.project_tasks AS permissive FOR SELECT TO authenticated USING (private.has_module_permission(company_id, 'planning'::text, 'view'::text));
 CREATE POLICY project_tasks_update_permission ON public.project_tasks AS permissive FOR UPDATE TO authenticated USING (private.has_module_permission(company_id, 'planning'::text, 'update'::text)) WITH CHECK (private.has_module_permission(company_id, 'planning'::text, 'update'::text));
+CREATE POLICY project_scope_guard ON public.projects AS restrictive FOR ALL TO authenticated USING (private.has_project_access(company_id, id)) WITH CHECK (private.has_project_access(company_id, id));
 CREATE POLICY projects_delete_permission ON public.projects AS permissive FOR DELETE TO authenticated USING (private.has_module_permission(company_id, 'projects'::text, 'delete'::text));
 CREATE POLICY projects_insert_permission ON public.projects AS permissive FOR INSERT TO authenticated WITH CHECK (private.has_module_permission(company_id, 'projects'::text, 'create'::text));
 CREATE POLICY projects_select_permission ON public.projects AS permissive FOR SELECT TO authenticated USING (private.has_module_permission(company_id, 'projects'::text, 'view'::text));
 CREATE POLICY projects_update_permission ON public.projects AS permissive FOR UPDATE TO authenticated USING (private.has_module_permission(company_id, 'projects'::text, 'update'::text)) WITH CHECK (private.has_module_permission(company_id, 'projects'::text, 'update'::text));
+CREATE POLICY project_scope_guard ON public.quality_records AS restrictive FOR ALL TO authenticated USING (private.has_project_access(company_id, project_id)) WITH CHECK (private.has_project_access(company_id, project_id));
 CREATE POLICY quality_records_delete_permission ON public.quality_records AS permissive FOR DELETE TO authenticated USING (private.has_module_permission(company_id, 'quality'::text, 'delete'::text));
 CREATE POLICY quality_records_insert_permission ON public.quality_records AS permissive FOR INSERT TO authenticated WITH CHECK (private.has_module_permission(company_id, 'quality'::text, 'create'::text));
 CREATE POLICY quality_records_select_permission ON public.quality_records AS permissive FOR SELECT TO authenticated USING (private.has_module_permission(company_id, 'quality'::text, 'view'::text));
 CREATE POLICY quality_records_update_permission ON public.quality_records AS permissive FOR UPDATE TO authenticated USING (private.has_module_permission(company_id, 'quality'::text, 'update'::text)) WITH CHECK (private.has_module_permission(company_id, 'quality'::text, 'update'::text));
+CREATE POLICY project_scope_guard ON public.technical_reviews AS restrictive FOR ALL TO authenticated USING (private.has_project_access(company_id, project_id)) WITH CHECK (private.has_project_access(company_id, project_id));
 CREATE POLICY technical_reviews_delete_permission ON public.technical_reviews AS permissive FOR DELETE TO authenticated USING (private.has_module_permission(company_id, 'technical'::text, 'delete'::text));
 CREATE POLICY technical_reviews_insert_permission ON public.technical_reviews AS permissive FOR INSERT TO authenticated WITH CHECK (private.has_module_permission(company_id, 'technical'::text, 'create'::text));
 CREATE POLICY technical_reviews_select_permission ON public.technical_reviews AS permissive FOR SELECT TO authenticated USING (private.has_module_permission(company_id, 'technical'::text, 'view'::text));
 CREATE POLICY technical_reviews_update_permission ON public.technical_reviews AS permissive FOR UPDATE TO authenticated USING (private.has_module_permission(company_id, 'technical'::text, 'update'::text)) WITH CHECK (private.has_module_permission(company_id, 'technical'::text, 'update'::text));
+CREATE POLICY project_scope_guard ON public.tenders AS restrictive FOR ALL TO authenticated USING (private.has_project_access(company_id, project_id)) WITH CHECK (private.has_project_access(company_id, project_id));
 CREATE POLICY tenders_delete_permission ON public.tenders AS permissive FOR DELETE TO authenticated USING (private.has_module_permission(company_id, 'tenders'::text, 'delete'::text));
 CREATE POLICY tenders_insert_permission ON public.tenders AS permissive FOR INSERT TO authenticated WITH CHECK (private.has_module_permission(company_id, 'tenders'::text, 'create'::text));
 CREATE POLICY tenders_select_permission ON public.tenders AS permissive FOR SELECT TO authenticated USING (private.has_module_permission(company_id, 'tenders'::text, 'view'::text));
 CREATE POLICY tenders_update_permission ON public.tenders AS permissive FOR UPDATE TO authenticated USING (private.has_module_permission(company_id, 'tenders'::text, 'update'::text)) WITH CHECK (private.has_module_permission(company_id, 'tenders'::text, 'update'::text));
 
 CREATE TRIGGER adjustments_activity_log AFTER INSERT OR DELETE OR UPDATE ON public.adjustments FOR EACH ROW EXECUTE FUNCTION write_activity_log();
+CREATE TRIGGER adjustments_calculate_amount BEFORE INSERT OR UPDATE OF base_amount, coefficient, base_index, current_index ON public.adjustments FOR EACH ROW EXECUTE FUNCTION private.calculate_adjustment_amount();
 CREATE TRIGGER adjustments_set_updated_at BEFORE UPDATE ON public.adjustments FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 CREATE TRIGGER claims_activity_log AFTER INSERT OR DELETE OR UPDATE ON public.claims FOR EACH ROW EXECUTE FUNCTION write_activity_log();
 CREATE TRIGGER claims_set_updated_at BEFORE UPDATE ON public.claims FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 CREATE TRIGGER companies_set_updated_at BEFORE UPDATE ON public.companies FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+CREATE TRIGGER company_memberships_activity_log AFTER INSERT OR DELETE OR UPDATE ON public.company_memberships FOR EACH ROW EXECUTE FUNCTION write_activity_log();
 CREATE TRIGGER company_role_permissions_set_updated_at BEFORE UPDATE ON public.company_role_permissions FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+CREATE TRIGGER contract_items_activity_log AFTER INSERT OR DELETE OR UPDATE ON public.contract_items FOR EACH ROW EXECUTE FUNCTION write_activity_log();
 CREATE TRIGGER contract_items_set_updated_at BEFORE UPDATE ON public.contract_items FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 CREATE TRIGGER contracts_activity_log AFTER INSERT OR DELETE OR UPDATE ON public.contracts FOR EACH ROW EXECUTE FUNCTION write_activity_log();
 CREATE TRIGGER contracts_set_updated_at BEFORE UPDATE ON public.contracts FOR EACH ROW EXECUTE FUNCTION set_updated_at();
@@ -797,6 +1006,7 @@ CREATE TRIGGER project_cost_entries_activity_log AFTER INSERT OR DELETE OR UPDAT
 CREATE TRIGGER project_cost_entries_set_updated_at BEFORE UPDATE ON public.project_cost_entries FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 CREATE TRIGGER project_documents_activity_log AFTER INSERT OR DELETE OR UPDATE ON public.project_documents FOR EACH ROW EXECUTE FUNCTION write_activity_log();
 CREATE TRIGGER project_documents_set_updated_at BEFORE UPDATE ON public.project_documents FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+CREATE TRIGGER project_members_activity_log AFTER INSERT OR DELETE OR UPDATE ON public.project_members FOR EACH ROW EXECUTE FUNCTION write_activity_log();
 CREATE TRIGGER project_tasks_activity_log AFTER INSERT OR DELETE OR UPDATE ON public.project_tasks FOR EACH ROW EXECUTE FUNCTION write_activity_log();
 CREATE TRIGGER project_tasks_set_updated_at BEFORE UPDATE ON public.project_tasks FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 CREATE TRIGGER projects_activity_log AFTER INSERT OR DELETE OR UPDATE ON public.projects FOR EACH ROW EXECUTE FUNCTION write_activity_log();
@@ -812,6 +1022,7 @@ GRANT DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE pub
 GRANT DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE public.adjustments TO authenticated;
 GRANT DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE public.claims TO authenticated;
 GRANT DELETE, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE public.companies TO authenticated;
+GRANT DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE public.company_invitations TO authenticated;
 GRANT DELETE, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE public.company_memberships TO authenticated;
 GRANT DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE public.company_role_permissions TO authenticated;
 GRANT DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE public.contract_items TO authenticated;
@@ -831,25 +1042,20 @@ GRANT DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE pub
 GRANT DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE public.technical_reviews TO authenticated;
 GRANT DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE public.tenders TO authenticated;
 
+CREATE POLICY project_documents_storage_delete ON storage.objects AS permissive FOR DELETE TO authenticated USING (((bucket_id = 'project-documents'::text) AND private.can_access_project_document_path(name) AND private.has_module_permission(((storage.foldername(name))[1])::uuid, 'documents'::text, 'delete'::text)));
+CREATE POLICY project_documents_storage_insert ON storage.objects AS permissive FOR INSERT TO authenticated WITH CHECK (((bucket_id = 'project-documents'::text) AND private.can_access_project_document_path(name) AND private.has_module_permission(((storage.foldername(name))[1])::uuid, 'documents'::text, 'create'::text)));
+CREATE POLICY project_documents_storage_select ON storage.objects AS permissive FOR SELECT TO authenticated USING (((bucket_id = 'project-documents'::text) AND private.can_access_project_document_path(name) AND private.has_module_permission(((storage.foldername(name))[1])::uuid, 'documents'::text, 'view'::text)));
+
 GRANT EXECUTE ON FUNCTION private.is_company_member(uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION private.is_company_admin(uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION private.is_company_owner(uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION private.has_module_permission(uuid,text,text) TO authenticated;
-GRANT EXECUTE ON FUNCTION private.create_company_with_owner_impl(text) TO authenticated;
+GRANT EXECUTE ON FUNCTION private.has_project_access(uuid,uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION private.has_contract_project_access(uuid,uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION private.has_bill_project_access(uuid,uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION private.can_access_project_document_path(text) TO authenticated;
+GRANT EXECUTE ON FUNCTION private.accept_company_invitations() TO authenticated;
+GRANT EXECUTE ON FUNCTION private.attach_project_document_file(uuid,text) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.accept_company_invitations() TO authenticated;
+GRANT EXECUTE ON FUNCTION public.attach_project_document_file(uuid,text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.create_company_with_owner(text) TO authenticated;
-
-REVOKE ALL ON FUNCTION public.set_updated_at() FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION public.write_activity_log() FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION public.create_company_with_owner(text) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.create_company_with_owner(text) TO authenticated;
-
-DROP TRIGGER IF EXISTS contract_items_activity_log ON public.contract_items;
-CREATE TRIGGER contract_items_activity_log AFTER INSERT OR UPDATE OR DELETE ON public.contract_items
-FOR EACH ROW EXECUTE FUNCTION public.write_activity_log();
-
-DROP TRIGGER IF EXISTS project_members_activity_log ON public.project_members;
-CREATE TRIGGER project_members_activity_log AFTER INSERT OR UPDATE OR DELETE ON public.project_members
-FOR EACH ROW EXECUTE FUNCTION public.write_activity_log();
-
-DROP TRIGGER IF EXISTS company_memberships_activity_log ON public.company_memberships;
-CREATE TRIGGER company_memberships_activity_log AFTER INSERT OR UPDATE OR DELETE ON public.company_memberships
-FOR EACH ROW EXECUTE FUNCTION public.write_activity_log();
