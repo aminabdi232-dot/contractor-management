@@ -182,3 +182,9 @@ td{color:#243b56}
 .calendar-choice-grid button.chosen{background:#087d70;border-color:#087d70;color:#fff;font-weight:800}
 .company-delete-button{width:100%;justify-content:center;margin-top:3px;padding:10px 12px}
 .company-picker-card .company-delete-button{font-family:"Vazirmatn",Tahoma,sans-serif}
+
+
+.company-delete-picker{display:grid;gap:9px;margin-top:10px;padding:12px;border:1px solid #f0caca;border-radius:12px;background:#fffafa}
+.company-delete-picker label{font-size:12px;font-weight:700;color:#5a3540}
+.company-delete-picker select{width:100%;min-height:42px;border:1px solid #e6d6d6;border-radius:9px;padding:8px 10px;background:#fff;color:#27384b;font-family:inherit}
+.company-delete-picker .danger-outline{width:100%;justify-content:center}
