@@ -10,9 +10,10 @@ import { supabase } from "./supabase";
 import { GanttPanel, ProjectAccessPanel, ReportsPanel, TeamPanel } from "./AdvancedPanels";
 
 type FieldType = "text" | "number" | "date" | "textarea" | "select";
-type Field = { name: string; label: string; type?: FieldType; required?: boolean; readOnly?: boolean; options?: { value: string; label: string }[]; lookup?: "entities" | "projects" | "tenders" | "contracts" | "progress_bills" | "project_documents" };
+type Field = { name: string; label: string; type?: FieldType; required?: boolean; readOnly?: boolean; options?: { value: string; label: string }[]; lookup?: "entities" | "projects" | "tenders" | "contracts" | "progress_bills" | "project_documents" | "contract_items" };
 type ModuleDef = { id: string; title: string; desc: string; icon: LucideIcon; table?: string; fields?: Field[]; columns?: string[]; filter?: { field: string; value: string }; fixed?: Record<string, any> };
 
+const permissionKey=(id:string)=>id==="bill_items"?"billing":id;
 const statusOptions = [
   { value: "planning", label: "در مرحله برنامه‌ریزی" }, { value: "active", label: "فعال" },
   { value: "paused", label: "متوقف" }, { value: "completed", label: "تکمیل‌شده" },
@@ -77,6 +78,12 @@ const modules: ModuleDef[] = [
     {name:"period_start",label:"شروع دوره کارکرد",type:"date"},{name:"period_end",label:"پایان دوره کارکرد",type:"date"},{name:"gross_amount",label:"مبلغ ناخالص",type:"number"},{name:"deductions",label:"کسورات",type:"number"},
     {name:"status",label:"وضعیت",type:"select",options:[{value:"draft",label:"پیش‌نویس"},{value:"submitted",label:"ارسال‌شده"},{value:"under_review",label:"در حال رسیدگی"},{value:"approved",label:"تأییدشده"},{value:"rejected",label:"مردود"},{value:"paid",label:"پرداخت‌شده"}]},
     {name:"submission_date",label:"تاریخ ارسال",type:"date"},{name:"approval_date",label:"تاریخ تأیید",type:"date"},{name:"notes",label:"توضیحات",type:"textarea"}
+  ]},
+  { id: "bill_items", title: "ریزآیتم‌های صورت‌وضعیت", desc: "ثبت مقادیر کارکرد و محاسبه خودکار مبلغ ناخالص صورت‌وضعیت", icon: Calculator, table: "progress_bill_items", columns: ["progress_bill_id","contract_item_id","description","unit","quantity","unit_price","amount"], fields: [
+    {name:"progress_bill_id",label:"صورت‌وضعیت",type:"select",lookup:"progress_bills",required:true},
+    {name:"contract_item_id",label:"ردیف متناظر فهرست‌بها (اختیاری)",type:"select",lookup:"contract_items"},
+    {name:"description",label:"شرح عملیات",required:true},{name:"unit",label:"واحد"},
+    {name:"quantity",label:"مقدار کارکرد",type:"number",required:true},{name:"unit_price",label:"بهای واحد",type:"number",required:true}
   ]},
   { id: "adjustment", title: "تعدیل", desc: "محاسبه تعدیل بر اساس مبلغ پایه، ضریب و نسبت شاخص‌ها", icon: ChartNoAxesCombined, table: "adjustments", columns: ["contract_id","index_period","base_index","current_index","adjusted_amount","status"], fields: [
     {name:"contract_id",label:"قرارداد",type:"select",lookup:"contracts"},{name:"progress_bill_id",label:"صورت‌وضعیت مرتبط",type:"select",lookup:"progress_bills"},
@@ -173,7 +180,7 @@ export default function App() {
 
   const currentCompanyRole=companies.find(c=>c.id===company?.id)?.role;
   const isCompanyAdmin=currentCompanyRole==="owner"||currentCompanyRole==="company_admin";
-  const visibleModules = modules.filter(m=>(m.id==="team"||m.id==="project_access")?isCompanyAdmin:!!modulePermissions[m.id]?.can_view);
+  const visibleModules = modules.filter(m=>(m.id==="team"||m.id==="project_access")?isCompanyAdmin:!!modulePermissions[permissionKey(m.id)]?.can_view);
   const activeModule = visibleModules.find(m=>m.id===moduleId) || null;
   const workingModules = visibleModules.filter(m=>m.table);
   const filteredRows = useMemo(()=>rows.filter(row=>JSON.stringify(row).toLowerCase().includes(query.toLowerCase())),[rows,query]);
@@ -241,10 +248,10 @@ export default function App() {
       const next:Lookup={};
       for(const key of needed){
         const table=key;
-        const cols=key==="entities"?"id,display_name":key==="projects"?"id,name":key==="progress_bills"?"id,bill_no":"id,title";
-        const orderBy=key==="entities"?"display_name":key==="projects"?"name":key==="progress_bills"?"bill_no":"title";
+        const cols=key==="entities"?"id,display_name":key==="projects"?"id,name":key==="progress_bills"?"id,bill_no":key==="contract_items"?"id,item_no,description":"id,title";
+        const orderBy=key==="entities"?"display_name":key==="projects"?"name":key==="progress_bills"?"bill_no":key==="contract_items"?"item_no":"title";
         const {data:items}=await supabase.from(table).select(cols).eq("company_id",company.id).order(orderBy);
-        next[key]=(items||[]).map((x:any)=>({id:x.id,label:x.display_name||x.name||x.title||x.bill_no}));
+        next[key]=(items||[]).map((x:any)=>({id:x.id,label:x.display_name||x.name||x.title||x.bill_no||(x.item_no?x.item_no+" | "+x.description:x.description)}));
       }
       if(alive)setLookups(next);
     })();
@@ -338,7 +345,7 @@ export default function App() {
     window.open(data.signedUrl,"_blank","noopener,noreferrer");
   }
   function lookupLabel(field:string,value:any){
-    const map:Record<string,string>={employer_entity_id:"entities",consultant_entity_id:"entities",counterparty_entity_id:"entities",sender_entity_id:"entities",receiver_entity_id:"entities",entity_id:"entities",project_id:"projects",tender_id:"tenders",parent_contract_id:"contracts",contract_id:"contracts",progress_bill_id:"progress_bills",document_id:"project_documents"};
+    const map:Record<string,string>={employer_entity_id:"entities",consultant_entity_id:"entities",counterparty_entity_id:"entities",sender_entity_id:"entities",receiver_entity_id:"entities",entity_id:"entities",project_id:"projects",tender_id:"tenders",parent_contract_id:"contracts",contract_id:"contracts",progress_bill_id:"progress_bills",document_id:"project_documents",contract_item_id:"contract_items"};
     const key=map[field];return key?lookups[key]?.find(x=>x.id===value)?.label||"—":pretty(value);
   }
   function cellLabel(field:string,value:any){
@@ -368,9 +375,9 @@ export default function App() {
       </div></header>
       {!activeModule?<section className="home-content"><div className="welcome-line"><div><div className="eyebrow">محیط کاری شما</div><h1>{company.name}</h1><p>برای ورود به هر بخش، آیکون مربوط به آن را انتخاب کن.</p></div><div className="company-mark"><Building2 size={34}/></div></div><div className="module-grid">{visibleModules.map(m=><button className="module-tile" key={m.id} onClick={()=>openModule(m.id)}><span className="tile-icon"><m.icon size={25}/></span><b>{m.title}</b><small>{m.desc}</small><span className="tile-arrow"><ArrowRight size={16}/></span></button>)}</div></section>
       :<section className="work-content"><div className="section-heading"><div><div className="eyebrow">{workingModules.some(m=>m.id===moduleId)?"مدیریت اطلاعات":"ماژول نرم‌افزار"}</div><h1>{activeModule.title}</h1><p>{activeModule.desc}</p></div><button className="outline-button" onClick={()=>setModuleId(null)}><LayoutGrid size={16}/> صفحه اصلی</button></div>
-        {activeModule.table?<><div className="toolbar"><div className="searchbox"><Search size={16}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="جستجو در اطلاعات..."/></div>{modulePermissions[moduleId||""]?.can_create&&<button className="primary" onClick={()=>openForm()}><Plus size={17}/> ثبت مورد جدید</button>}</div>
+        {activeModule.table?<><div className="toolbar"><div className="searchbox"><Search size={16}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="جستجو در اطلاعات..."/></div>{modulePermissions[permissionKey(moduleId||"")]?.can_create&&<button className="primary" onClick={()=>openForm()}><Plus size={17}/> ثبت مورد جدید</button>}</div>
           {activeModule.id==="planning"&&<GanttPanel rows={filteredRows}/>}
-          <div className="table-card">{filteredRows.length?<div className="table-scroll"><table><thead><tr>{activeModule.columns?.map(c=><th key={c}>{activeModule.fields?.find(f=>f.name===c)?.label||c}</th>)}<th>عملیات</th></tr></thead><tbody>{filteredRows.map(row=><tr key={row.id}>{activeModule.columns?.map(c=><td key={c}>{cellLabel(c,row[c])}</td>)}<td><div className="row-actions">{moduleId==="documents"&&row.storage_path&&<button onClick={()=>void downloadDocument(row)}>دریافت فایل</button>}{modulePermissions[moduleId||""]?.can_update&&!(moduleId==="settings"&&["owner","company_admin"].includes(row.role))&&<button onClick={()=>openForm(row)}>ویرایش</button>}{modulePermissions[moduleId||""]?.can_delete&&!(moduleId==="settings"&&["owner","company_admin"].includes(row.role))&&<button className="danger-text" onClick={()=>deleteRecord(row)}>حذف</button>}</div></td></tr>)}</tbody></table></div>:<div className="empty-state"><div className="empty-icon"><activeModule.icon size={27}/></div><b>{query?"موردی مطابق جستجو پیدا نشد":"هنوز اطلاعاتی ثبت نشده است"}</b><p>برای شروع، اطلاعات این بخش را ثبت کن.</p>{modulePermissions[moduleId||""]?.can_create&&<button className="primary" onClick={()=>openForm()}><Plus size={16}/> ثبت اولین مورد</button>}</div>}</div><div className="table-foot">تعداد موارد: {filteredRows.length.toLocaleString("fa-IR")}</div></>
+          <div className="table-card">{filteredRows.length?<div className="table-scroll"><table><thead><tr>{activeModule.columns?.map(c=><th key={c}>{activeModule.fields?.find(f=>f.name===c)?.label||c}</th>)}<th>عملیات</th></tr></thead><tbody>{filteredRows.map(row=><tr key={row.id}>{activeModule.columns?.map(c=><td key={c}>{cellLabel(c,row[c])}</td>)}<td><div className="row-actions">{moduleId==="documents"&&row.storage_path&&<button onClick={()=>void downloadDocument(row)}>دریافت فایل</button>}{modulePermissions[permissionKey(moduleId||"")]?.can_update&&!(moduleId==="settings"&&["owner","company_admin"].includes(row.role))&&<button onClick={()=>openForm(row)}>ویرایش</button>}{modulePermissions[permissionKey(moduleId||"")]?.can_delete&&!(moduleId==="settings"&&["owner","company_admin"].includes(row.role))&&<button className="danger-text" onClick={()=>deleteRecord(row)}>حذف</button>}</div></td></tr>)}</tbody></table></div>:<div className="empty-state"><div className="empty-icon"><activeModule.icon size={27}/></div><b>{query?"موردی مطابق جستجو پیدا نشد":"هنوز اطلاعاتی ثبت نشده است"}</b><p>برای شروع، اطلاعات این بخش را ثبت کن.</p>{modulePermissions[moduleId||""]?.can_create&&<button className="primary" onClick={()=>openForm()}><Plus size={16}/> ثبت اولین مورد</button>}</div>}</div><div className="table-foot">تعداد موارد: {filteredRows.length.toLocaleString("fa-IR")}</div></>
         :activeModule.id==="team"?<TeamPanel companyId={company.id} isOwner={company.role==="owner"} notify={notify}/>
         :activeModule.id==="project_access"?<ProjectAccessPanel companyId={company.id} notify={notify}/>
         :activeModule.id==="reports"?<ReportsPanel companyId={company.id}/>
