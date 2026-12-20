@@ -213,6 +213,7 @@ export default function App() {
   const [modulePermissions,setModulePermissions] = useState<Record<string,ModulePermission>>({});
   const [companyName,setCompanyName] = useState("");
   const [loading,setLoading] = useState(true);
+  const [companiesLoading,setCompaniesLoading] = useState(false);
   const [authBusy,setAuthBusy] = useState(false);
   const [authError,setAuthError] = useState("");
   const [toast,setToast] = useState("");
@@ -235,26 +236,39 @@ export default function App() {
   const filteredRows = useMemo(()=>rows.filter(row=>JSON.stringify(row).toLowerCase().includes(query.toLowerCase())),[rows,query]);
 
   useEffect(()=>{
-    supabase.auth.getSession().then(({data})=>setUser(data.session?.user??null)).finally(()=>setLoading(false));
-    const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,session)=>setUser(session?.user??null));
+    supabase.auth.getSession().then(({data})=>{
+      const nextUser=data.session?.user??null;
+      setCompaniesLoading(!!nextUser);
+      setUser(nextUser);
+    }).finally(()=>setLoading(false));
+    const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,session)=>{
+      const nextUser=session?.user??null;
+      setCompaniesLoading(!!nextUser);
+      setUser(nextUser);
+    });
     return ()=>subscription.unsubscribe();
   },[]);
 
   useEffect(()=>{
-    if(!user){setCompany(null);setCompanies([]);return;}
+    if(!user){setCompany(null);setCompanies([]);setCompaniesLoading(false);return;}
     let alive=true;
     (async()=>{
-      if(user.email){
-        const {error:inviteError}=await supabase.rpc("accept_company_invitations");
-        if(inviteError)notify("پذیرش دعوت‌نامه انجام نشد: "+inviteError.message);
+      try{
+        if(user.email){
+          const {error:inviteError}=await supabase.rpc("accept_company_invitations");
+          if(inviteError)notify("پذیرش دعوت‌نامه انجام نشد: "+inviteError.message);
+        }
+        const {data:members,error}=await supabase.from("company_memberships")
+          .select("company_id,role,companies(id,name)").eq("user_id",user.id).eq("is_active",true);
+        if(!alive)return;
+        if(error){notify("خطا در دریافت شرکت‌ها: "+error.message);setCompaniesLoading(false);return;}
+        const list=(members||[]).map((m:any)=>({id:m.companies?.id||m.company_id,name:m.companies?.name||"شرکت",role:m.role}));
+        setCompanies(list);
+        setCompany(current=>current&&list.some(x=>x.id===current.id)?current:(list[0]||null));
+        setCompaniesLoading(false);
+      }catch(error:any){
+        if(alive){notify("بارگذاری فضای کاری ناموفق بود: "+(error?.message||"خطای نامشخص"));setCompaniesLoading(false);}
       }
-      const {data:members,error}=await supabase.from("company_memberships")
-        .select("company_id,role,companies(id,name)").eq("user_id",user.id).eq("is_active",true);
-      if(!alive)return;
-      if(error){notify("خطا در دریافت شرکت‌ها: "+error.message);return;}
-      const list=(members||[]).map((m:any)=>({id:m.companies?.id||m.company_id,name:m.companies?.name||"شرکت",role:m.role}));
-      setCompanies(list);
-      setCompany(current=>current&&list.some(x=>x.id===current.id)?current:(list[0]||null));
     })();
     return ()=>{alive=false;};
   },[user]);
@@ -403,7 +417,7 @@ export default function App() {
     const extra:any={active:"فعال",planning:"در حال برنامه‌ریزی",paused:"متوقف",completed:"تکمیل‌شده",draft:"پیش‌نویس",person:"شخص حقیقی",organization:"سازمان / شرکت",main:"قرارداد اصلی",subcontract:"پیمان جزء",secondary_subcontract:"واگذاری فرعی",building:"ساختمان و ابنیه",general:"عمومی",approved:"تأییدشده",submitted:"ارسال‌شده",under_review:"در حال بررسی",rejected:"ردشده",superseded:"منسوخ",inactive:"غیرفعال",on_leave:"مرخصی","true":"مجاز","false":"غیرمجاز",owner:"مالک",company_admin:"مدیر شرکت",project_manager:"مدیر پروژه",technical_manager:"مدیر فنی",finance_manager:"مدیر مالی",contract_manager:"مدیر قراردادها",staff:"کارشناس",viewer:"فقط مشاهده",projects:"پروژه‌ها",entities:"اشخاص و سازمان‌ها",tenders:"مناقصات",contracts:"قراردادها",employees:"پرسنل",documents:"اسناد",technical:"مدیریت فنی",quantities:"متره و برآورد",billing:"صورت‌وضعیت",adjustment:"تعدیل",correspondence:"مکاتبات",claims:"ادعاها",subcontractors:"پیمانکاران جزء",quality:"کنترل کیفیت",handover:"تحویل پروژه",finance:"مالی",reports:"گزارش‌ها",settings:"تنظیمات",incoming:"وارده",outgoing:"صادره",internal:"داخلی",interim:"موقت",final:"قطعی",advance:"پیش‌پرداخت",settlement:"تسویه",not_started:"شروع‌نشده",in_progress:"در حال اجرا",delayed:"دارای تأخیر",on_hold:"متوقف",temporary:"تحویل موقت",partial:"تحویل جزئی",defects_clearance:"رفع نواقص",income:"درآمد",cost:"هزینه",payment:"پرداخت",receipt:"دریافت",commitment:"تعهد",registered:"ثبت‌شده",paid:"پرداخت‌شده",cancelled:"لغوشده",nonconformity:"عدم انطباق",accepted:"پذیرفته‌شده",closed:"بسته‌شده",answered:"پاسخ داده‌شده",archived:"بایگانی"};
     return extra[value]||lookupLabel(field,value);
   }
-  if(loading)return <div className="loading-screen"><div className="spinner"/><span>در حال آماده‌سازی سامانه...</span></div>;
+  if(loading||companiesLoading)return <div className="loading-screen"><div className="spinner"/><span>در حال آماده‌سازی سامانه...</span></div>;
 
   if(!user)return <div className="auth-screen"><div className="auth-card"><div className="brand-symbol"><Building2 size={30}/></div><div className="eyebrow">سامانه سازمانی</div><h1>{authMode==="signup"?"ایجاد حساب کاربری":"مدیریت پروژه و پیمان"}</h1><p>{authMode==="signup"?"برای پیوستن به شرکت، با همان ایمیلی که دعوت‌نامه به آن ارسال شده ثبت‌نام کن.":"برای ورود به فضای کاری شرکت، اطلاعات حساب خود را وارد کن."}</p><form onSubmit={authMode==="signup"?signup:login}><label>{authMode==="signup"?"ایمیل":"شماره همراه یا ایمیل"}<input name="identifier" type={authMode==="signup"?"email":"text"} autoComplete="username" required placeholder={authMode==="signup"?"name@example.com":"شماره همراه یا ایمیل"}/></label><label>رمز عبور<input name="password" type="password" autoComplete={authMode==="signup"?"new-password":"current-password"} minLength={authMode==="signup"?8:undefined} required placeholder="رمز عبور"/></label>{authError&&<div className="error">{authError}</div>}<button className="primary full" disabled={authBusy}>{authBusy?(authMode==="signup"?"در حال ساخت حساب...":"در حال ورود..."):(authMode==="signup"?"ایجاد حساب":"ورود به سامانه")} <ArrowRight size={17}/></button></form><button className="text-button" onClick={()=>{setAuthMode(authMode==="signup"?"login":"signup");setAuthError("");}}>{authMode==="signup"?"حساب کاربری داری؟ ورود":"حساب نداری؟ ثبت‌نام با ایمیل"}</button><small>دسترسی کاربران بر اساس نقش سازمانی و عضویت در پروژه‌ها کنترل می‌شود.</small></div></div>;
 
