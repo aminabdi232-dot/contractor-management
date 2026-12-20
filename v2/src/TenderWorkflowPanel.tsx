@@ -186,6 +186,9 @@ export function TenderWorkflowPanel({companyId,companyName,mode,archiveOnly=fals
 
   const save = async()=>{
     if(!form.title.trim()){notify("عنوان مناقصه الزامی است.");return;}
+    const normalizedAmount=normalizeTenderNumber(form.estimated_amount);
+    const estimatedAmount=normalizedAmount===""?0:Number(normalizedAmount);
+    if(!Number.isFinite(estimatedAmount)||estimatedAmount<0){notify("مبلغ برآورد باید یک عدد معتبر و غیرمنفی باشد.");return;}
     const editingExisting=!!selected;
     setSaving(true);
     try{
@@ -193,7 +196,7 @@ export function TenderWorkflowPanel({companyId,companyName,mode,archiveOnly=fals
         company_id:companyId,tender_role:mode,tender_no:form.tender_no.trim()||null,title:form.title.trim(),
         project_id:form.project_id||null,employer_entity_id:mode==="participating"?(form.employer_entity_id||null):null,
         tender_type:form.tender_type||"other",submission_deadline:form.submission_deadline||null,
-        estimated_amount:form.estimated_amount?Number(form.estimated_amount.replace(/,/g,"")):null,
+        estimated_amount:estimatedAmount,
         status:form.status||"draft",notes:form.notes.trim()||null,
         workflow_data:{...Object.fromEntries(Object.entries(selected?.workflow_data||{}).filter(([key])=>key!=="invited_bidders")),...(mode==="issuing"?{organizer_name:companyName}:{}),scope_summary:form.scope_summary,documents_delivery_deadline:form.documents_delivery_deadline||null,deadline_reminder_days:form.deadline_reminder_days||null},workflow_checklist:checklist
       };
