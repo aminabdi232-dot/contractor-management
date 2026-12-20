@@ -7,6 +7,7 @@ type TenderMode = "participating" | "issuing";
 type TenderRow = Record<string, any> & { id: string; title: string; tender_role: TenderMode };
 type Props = {
   companyId: string;
+  companyName: string;
   mode: TenderMode;
   archiveOnly?: boolean;
   canCreate: boolean;
@@ -75,20 +76,19 @@ const issuingSteps: StepDef[] = [
     {id:"evaluation_criteria",label:"معیارها و وزن ارزیابی فنی و مالی تعیین شد",fileHint:"ماتریس ارزیابی"},
     {id:"schedule",label:"تقویم مناقصه و مهلت‌های دریافت و گشایش پیشنهادها تعیین شد"}
   ]},
-  {id:"approval_invite",title:"۳. تصویب و دعوت از پیمانکاران",description:"مناقصه پس از تأیید داخلی برای فهرست مشخصی از پیمانکاران ارسال شود.",tasks:[
+  {id:"approval_invite",title:"۳. تصویب و انتشار اسناد مناقصه",description:"پس از تأیید داخلی، اسناد و شرایط مناقصه برای اطلاع و دریافت پیشنهاد منتشر شود.",tasks:[
     {id:"internal_approval",label:"اسناد و شرایط مناقصه به تأیید مقام مجاز رسید",fileHint:"مجوز یا صورت‌جلسه تصویب"},
-    {id:"bidders_list",label:"فهرست پیمانکاران واجد شرایط تهیه شد",fileHint:"فهرست دعوت‌شدگان"},
-    {id:"invitations",label:"دعوت‌نامه‌ها ارسال و دریافت آن‌ها ثبت شد",fileHint:"دعوت‌نامه‌ها و رسید ارسال"},
+    {id:"publication",label:"آگهی یا اسناد مناقصه منتشر و قابل دریافت شد",fileHint:"آگهی یا مستند انتشار مناقصه"},
     {id:"bid_security",label:"مبلغ و شرایط تضمین شرکت در مناقصه تعیین شد"}
   ]},
   {id:"receipt",title:"۴. دریافت و ثبت پیشنهادها",description:"دریافت پیشنهادها با زمان، تحویل‌دهنده و وضعیت پاکت‌ها ثبت شود.",tasks:[
-    {id:"offers_log",label:"پیشنهادهای دریافتی در دفتر ثبت مناقصه ثبت شد",fileHint:"فهرست دریافت پیشنهادها"},
+    {id:"offers_log",label:"تعداد و مشخصات کلی پیشنهادهای دریافتی ثبت شد",fileHint:"گزارش دریافت پیشنهادها"},
     {id:"technical_envelopes",label:"پاکت‌های فنی دریافت و وضعیت پلمب ثبت شد",fileHint:"مدارک پاکت فنی"},
     {id:"financial_envelopes",label:"پاکت‌های مالی دریافت و تا زمان مجاز حفاظت شد",fileHint:"مدارک پاکت مالی"},
     {id:"guarantees",label:"ضمانت‌نامه‌ها و اعتبار آن‌ها کنترل شد",fileHint:"ضمانت‌نامه‌های شرکت‌کنندگان"}
   ]},
   {id:"evaluation",title:"۵. ارزیابی فنی و مالی",description:"ارزیابی مستند، قابل ردیابی و بر اساس معیارهای اعلام‌شده انجام شود.",tasks:[
-    {id:"admin_check",label:"کامل‌بودن مدارک و شرایط احراز شرکت‌کنندگان کنترل شد",fileHint:"چک‌لیست کنترل مدارک"},
+    {id:"admin_check",label:"کامل‌بودن مدارک پیشنهادهای دریافتی کنترل شد",fileHint:"چک‌لیست کنترل مدارک"},
     {id:"technical_eval",label:"ارزیابی فنی و امتیازدهی انجام شد",fileHint:"گزارش ارزیابی فنی"},
     {id:"clarifications",label:"ابهامات و استعلام‌های تکمیلی پاسخ داده شد",fileHint:"مکاتبات رفع ابهام"},
     {id:"financial_eval",label:"پیشنهادهای مالی بازگشایی و مقایسه شد",fileHint:"جدول مقایسه قیمت‌ها"},
@@ -102,7 +102,7 @@ const issuingSteps: StepDef[] = [
     {id:"committee_resolution",label:"مصوبه و نتیجه نهایی کمیسیون ثبت شد",fileHint:"مصوبه یا ابلاغ تصویب"}
   ]},
   {id:"award_contract",title:"۷. اعلام برنده و انعقاد قرارداد",description:"نتیجه ابلاغ و مدارک شروع همکاری تکمیل شود.",tasks:[
-    {id:"award_notice",label:"نتیجه به برنده و سایر شرکت‌کنندگان ابلاغ شد",fileHint:"ابلاغ نتیجه"},
+    {id:"award_notice",label:"نتیجه نهایی مناقصه تصویب و ثبت شد",fileHint:"ابلاغ یا صورت‌جلسه نتیجه مناقصه"},
     {id:"performance_bond",label:"تضمین انجام تعهدات دریافت و کنترل شد",fileHint:"ضمانت‌نامه انجام تعهدات"},
     {id:"contract_final",label:"مذاکره نهایی و نسخه قرارداد تکمیل شد",fileHint:"نسخه نهایی قرارداد"},
     {id:"contract_signed",label:"قرارداد امضا و به پیمانکار ابلاغ شد",fileHint:"قرارداد امضاشده"},
@@ -124,7 +124,7 @@ function progressFor(steps: StepDef[], checklist: Record<string, boolean>) {
   return {done,total:all.length,percent:all.length?Math.round(done*100/all.length):0};
 }
 
-export function TenderWorkflowPanel({companyId,mode,archiveOnly=false,canCreate,canUpdate,canDelete,notify,onBack}:Props) {
+export function TenderWorkflowPanel({companyId,companyName,mode,archiveOnly=false,canCreate,canUpdate,canDelete,notify,onBack}:Props) {
   const steps=mode==="participating"?participatingSteps:issuingSteps;
   const [records,setRecords]=useState<TenderRow[]>([]);
   const [loading,setLoading]=useState(true);
@@ -175,7 +175,7 @@ export function TenderWorkflowPanel({companyId,mode,archiveOnly=false,canCreate,
       tender_no:row.tender_no||"",title:row.title||"",project_id:row.project_id||"",employer_entity_id:row.employer_entity_id||"",
       tender_type:row.tender_type||"public_single_stage",submission_deadline:row.submission_deadline||"",
       estimated_amount:row.estimated_amount===null||row.estimated_amount===undefined?"":String(row.estimated_amount),
-      status:row.status||"draft",notes:row.notes||"",invited_bidders:d.invited_bidders||"",scope_summary:d.scope_summary||"",documents_delivery_deadline:d.documents_delivery_deadline||"",deadline_reminder_days:d.deadline_reminder_days||""
+      status:row.status||"draft",notes:row.notes||"",scope_summary:d.scope_summary||"",documents_delivery_deadline:d.documents_delivery_deadline||"",deadline_reminder_days:d.deadline_reminder_days||""
     });
     setChecklist(row.workflow_checklist||{});
     setFiles(Array.isArray(row.workflow_files)?row.workflow_files:[]);
@@ -193,7 +193,7 @@ export function TenderWorkflowPanel({companyId,mode,archiveOnly=false,canCreate,
         tender_type:form.tender_type||"other",submission_deadline:form.submission_deadline||null,
         estimated_amount:form.estimated_amount?Number(form.estimated_amount.replace(/,/g,"")):null,
         status:form.status||"draft",notes:form.notes.trim()||null,
-        workflow_data:{...(selected?.workflow_data||{}),invited_bidders:form.invited_bidders,scope_summary:form.scope_summary,documents_delivery_deadline:form.documents_delivery_deadline||null,deadline_reminder_days:form.deadline_reminder_days||null},workflow_checklist:checklist
+        workflow_data:{...Object.fromEntries(Object.entries(selected?.workflow_data||{}).filter(([key])=>key!=="invited_bidders")),...(mode==="issuing"?{organizer_name:companyName}:{}),scope_summary:form.scope_summary,documents_delivery_deadline:form.documents_delivery_deadline||null,deadline_reminder_days:form.deadline_reminder_days||null},workflow_checklist:checklist
       };
       const result=selected
         ? await supabase.from("tenders").update(payload).eq("id",selected.id).eq("company_id",companyId).select("*").single()
@@ -316,14 +316,13 @@ export function TenderWorkflowPanel({companyId,mode,archiveOnly=false,canCreate,
         <label>شماره مناقصه<input value={form.tender_no} onChange={e=>setForm(v=>({...v,tender_no:e.target.value}))}/></label>
         <label>عنوان مناقصه<input value={form.title} onChange={e=>setForm(v=>({...v,title:e.target.value}))}/></label>
         <label>پروژه مرتبط<select value={form.project_id} onChange={e=>setForm(v=>({...v,project_id:e.target.value}))}><option value="">بدون پروژه</option>{projects.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
-        <label>{mode==="participating"?"کارفرما":"واحد برگزارکننده / طرف دعوت‌شونده"}<select value={form.employer_entity_id} onChange={e=>setForm(v=>({...v,employer_entity_id:e.target.value}))}><option value="">انتخاب کنید</option>{entities.map(x=><option key={x.id} value={x.id}>{x.display_name}</option>)}</select></label>
+        {mode==="participating"?<label>کارفرما<select value={form.employer_entity_id} onChange={e=>setForm(v=>({...v,employer_entity_id:e.target.value}))}><option value="">انتخاب کنید</option>{entities.map(x=><option key={x.id} value={x.id}>{x.display_name}</option>)}</select></label>:<label>شرکت برگزارکننده<input value={companyName} readOnly/></label>}
         <label>نوع مناقصه<select value={form.tender_type} onChange={e=>setForm(v=>({...v,tender_type:e.target.value}))}><option value="public_single_stage">عمومی تک‌مرحله‌ای</option><option value="public_two_stage">عمومی دو‌مرحله‌ای</option><option value="limited">محدود</option><option value="price_inquiry">استعلام قیمت</option><option value="negotiated">ترک تشریفات</option><option value="other">سایر</option></select></label>
         <label>زمان تحویل اسناد مناقصه<PersianDatePicker value={form.documents_delivery_deadline||""} onChange={value=>setForm(v=>({...v,documents_delivery_deadline:value}))}/></label>
         <label>مهلت نهایی ارائه / دریافت پیشنهاد<PersianDatePicker value={form.submission_deadline||""} onChange={value=>setForm(v=>({...v,submission_deadline:value}))}/></label>
         <label>هشدار صفحه اصلی<select value={form.deadline_reminder_days||""} onChange={e=>setForm(v=>({...v,deadline_reminder_days:e.target.value}))}><option value="">بدون هشدار</option><option value="1">۱ روز مانده</option><option value="2">۲ روز مانده</option><option value="3">۳ روز مانده</option><option value="5">۵ روز مانده</option><option value="7">۷ روز مانده</option><option value="10">۱۰ روز مانده</option><option value="14">۱۴ روز مانده</option></select></label>
         <label>برآورد اولیه (ریال)<input type="text" inputMode="decimal" value={formatTenderNumber(form.estimated_amount||"")} onChange={e=>setForm(v=>({...v,estimated_amount:normalizeTenderNumber(e.target.value).replace(/[^0-9.-]/g,"")}))}/></label>
         <label>وضعیت<select value={form.status} onChange={e=>setForm(v=>({...v,status:e.target.value}))}>{(mode==="participating"?[{value:"draft",label:"پیش‌نویس"},{value:"preparing",label:"در حال تهیه پیشنهاد"},{value:"submitted",label:"پیشنهاد ارائه‌شده"},{value:"won",label:"برنده"},{value:"lost",label:"عدم انتخاب"},{value:"cancelled",label:"لغوشده"}]:[{value:"draft",label:"پیش‌نویس"},{value:"preparing",label:"در حال تهیه اسناد"},{value:"receiving_offers",label:"دریافت پیشنهادها"},{value:"evaluation",label:"در حال ارزیابی"},{value:"awarded",label:"انتخاب پیمانکار"},{value:"cancelled",label:"لغوشده"}]).map(x=><option key={x.value} value={x.value}>{x.label}</option>)}</select></label>
-        <label className="wide">پیمانکاران دعوت‌شونده / فهرست پیشنهاددهندگان<input value={form.invited_bidders} onChange={e=>setForm(v=>({...v,invited_bidders:e.target.value}))} placeholder="نام شرکت‌ها را با ویرگول جدا کن"/></label>
         <label className="wide">شرح محدوده کار / توضیحات<textarea rows={3} value={form.scope_summary} onChange={e=>setForm(v=>({...v,scope_summary:e.target.value}))}/></label>
         <label className="wide">یادداشت پرونده<textarea rows={2} value={form.notes} onChange={e=>setForm(v=>({...v,notes:e.target.value}))}/></label>
       </div>}
