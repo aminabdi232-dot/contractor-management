@@ -33,7 +33,7 @@ const modules: ModuleDef[] = [
   ]},
   { id: "tenders", title: "مناقصات", desc: "ثبت و پیگیری مناقصات مستقل یا مرتبط با پروژه", icon: ClipboardList, table: "tenders", columns: ["tender_no","title","tender_type","estimated_amount","submission_deadline","status"], fields: [
     {name:"tender_no",label:"شماره مناقصه"},{name:"title",label:"عنوان مناقصه",required:true},{name:"project_id",label:"پروژه مرتبط (اختیاری)",type:"select",lookup:"projects"},
-    {name:"employer_entity_id",label:"کارفرما",type:"select",lookup:"entities"},{name:"tender_type",label:"نوع مناقصه"},
+    {name:"employer_entity_id",label:"کارفرما",type:"select",lookup:"entities"},{name:"tender_type",label:"نوع مناقصه",type:"select",options:[{value:"public_single_stage",label:"عمومی تک‌مرحله‌ای"},{value:"public_two_stage",label:"عمومی دو‌مرحله‌ای"},{value:"limited",label:"محدود"},{value:"price_inquiry",label:"استعلام قیمت"},{value:"negotiated",label:"ترک تشریفات"},{value:"other",label:"سایر"}]},
     {name:"submission_deadline",label:"مهلت ارائه پیشنهاد",type:"date"},{name:"estimated_amount",label:"برآورد اولیه",type:"number"},
     {name:"status",label:"وضعیت",type:"select",options:[{value:"draft",label:"پیش‌نویس"},{value:"preparing",label:"در حال تهیه پیشنهاد"},{value:"submitted",label:"پیشنهاد ارائه‌شده"},{value:"won",label:"برنده"},{value:"lost",label:"بازنده"},{value:"cancelled",label:"لغوشده"},{value:"converted",label:"متصل به قرارداد"}]},{name:"notes",label:"توضیحات",type:"textarea"}
   ]},
@@ -180,6 +180,7 @@ function PersianDatePicker({ value, onChange }: { value: string; onChange: (valu
   const initial = value ? new Date(value + "T12:00:00Z") : new Date();
   const [visibleDate, setVisibleDate] = useState(dateAtUtc(initial));
   const [opened, setOpened] = useState(false);
+  const [view, setView] = useState<"days"|"months"|"years">("days");
   const parts = jalaliParts(visibleDate);
   const monthStart = findJalaliMonthStart(parts.year, parts.month);
   const offset = (monthStart.getUTCDay() + 1) % 7;
@@ -187,10 +188,14 @@ function PersianDatePicker({ value, onChange }: { value: string; onChange: (valu
     const d = new Date(monthStart); d.setUTCDate(d.getUTCDate() + i - offset); return d;
   });
   const selected = value ? new Date(value + "T12:00:00Z") : null;
-  const monthTitle = new Intl.DateTimeFormat("fa-IR-u-ca-persian", { month: "long", year: "numeric", timeZone: "UTC" }).format(monthStart);
+  const monthNames = Array.from({length:12},(_,i)=>new Intl.DateTimeFormat("fa-IR-u-ca-persian",{month:"long",timeZone:"UTC"}).format(findJalaliMonthStart(parts.year,i+1)));
+  const yearRangeStart = Math.floor(parts.year / 12) * 12;
+  const yearChoices = Array.from({length:12},(_,i)=>yearRangeStart+i);
   const shiftMonth = (amount: number) => {
     const d = new Date(monthStart); d.setUTCDate(d.getUTCDate() + (amount < 0 ? -1 : 35)); setVisibleDate(d);
   };
+  const chooseYear = (year:number) => { setVisibleDate(findJalaliMonthStart(year,parts.month)); setView("months"); };
+  const chooseMonth = (month:number) => { setVisibleDate(findJalaliMonthStart(parts.year,month)); setView("days"); };
   return <div className="persian-date-wrap">
     <div className="persian-date-input">
       <input type="text" readOnly value={value ? jalaliDisplay.format(new Date(value + "T12:00:00Z")) : ""} placeholder="انتخاب تاریخ شمسی" onClick={() => setOpened(v => !v)} />
@@ -198,9 +203,18 @@ function PersianDatePicker({ value, onChange }: { value: string; onChange: (valu
       {value && <button type="button" className="date-clear" aria-label="پاک کردن تاریخ" onClick={() => onChange("")}>×</button>}
     </div>
     {opened && <div className="persian-calendar" dir="rtl">
-      <div className="calendar-head"><button type="button" onClick={() => shiftMonth(-1)} aria-label="ماه قبل"><ChevronRight size={18}/></button><b>{monthTitle}</b><button type="button" onClick={() => shiftMonth(1)} aria-label="ماه بعد"><ChevronLeft size={18}/></button></div>
-      <div className="calendar-grid">{weekDaysFa.map((d,i)=><span className="calendar-weekday" key={i}>{d}</span>)}{cells.map((d,i)=>{const p=jalaliParts(d);const same=p.year===parts.year&&p.month===parts.month;const active=!!selected&&isoDate(d)===isoDate(selected);return <button type="button" key={i} className={`calendar-day ${same?"":"outside"} ${active?"chosen":""}`} onClick={()=>{onChange(isoDate(d));setVisibleDate(d);setOpened(false);}}>{new Intl.NumberFormat("fa-IR").format(p.day)}</button>})}</div>
-      <div className="calendar-foot"><button type="button" onClick={()=>{const today=dateAtUtc(new Date());onChange(isoDate(today));setVisibleDate(today);setOpened(false);}}>امروز</button><button type="button" onClick={()=>setOpened(false)}>بستن</button></div>
+      <div className="calendar-head">
+        <button type="button" onClick={() => view==="years"?setVisibleDate(findJalaliMonthStart(yearRangeStart-12,parts.month)):view==="months"?setVisibleDate(findJalaliMonthStart(parts.year-1,parts.month)):shiftMonth(-1)} aria-label="قبلی"><ChevronRight size={18}/></button>
+        <div className="calendar-head-selectors">
+          <button type="button" className={view==="months"?"active":""} onClick={()=>setView(view==="months"?"days":"months")}>{monthNames[parts.month-1]}</button>
+          <button type="button" className={view==="years"?"active":""} onClick={()=>setView(view==="years"?"days":"years")}>{new Intl.NumberFormat("fa-IR").format(parts.year)}</button>
+        </div>
+        <button type="button" onClick={() => view==="years"?setVisibleDate(findJalaliMonthStart(yearRangeStart+12,parts.month)):view==="months"?setVisibleDate(findJalaliMonthStart(parts.year+1,parts.month)):shiftMonth(1)} aria-label="بعدی"><ChevronLeft size={18}/></button>
+      </div>
+      {view==="days"&&<div className="calendar-grid">{weekDaysFa.map((d,i)=><span className="calendar-weekday" key={i}>{d}</span>)}{cells.map((d,i)=>{const p=jalaliParts(d);const same=p.year===parts.year&&p.month===parts.month;const active=!!selected&&isoDate(d)===isoDate(selected);return <button type="button" key={i} className={`calendar-day ${same?"":"outside"} ${active?"chosen":""}`} onClick={()=>{onChange(isoDate(d));setVisibleDate(d);setOpened(false);setView("days");}}>{new Intl.NumberFormat("fa-IR").format(p.day)}</button>})}</div>}
+      {view==="months"&&<div className="calendar-choice-grid months">{monthNames.map((name,i)=><button type="button" key={i} className={parts.month===i+1?"chosen":""} onClick={()=>chooseMonth(i+1)}>{name}</button>)}</div>}
+      {view==="years"&&<div className="calendar-choice-grid years">{yearChoices.map(year=><button type="button" key={year} className={parts.year===year?"chosen":""} onClick={()=>chooseYear(year)}>{new Intl.NumberFormat("fa-IR").format(year)}</button>)}</div>}
+      <div className="calendar-foot"><button type="button" onClick={()=>{const today=dateAtUtc(new Date());onChange(isoDate(today));setVisibleDate(today);setOpened(false);setView("days");}}>امروز</button><button type="button" onClick={()=>setOpened(false)}>بستن</button></div>
     </div>}
   </div>;
 }
@@ -354,6 +368,23 @@ export default function App() {
     }catch(error:any){setAuthError(error.message||"ورود انجام نشد.");}
     finally{setAuthBusy(false);}
   }
+  async function deleteCompany(target:Company){
+    if(target.role!=="owner")return;
+    const typed=window.prompt(`برای حذف دائمی شرکت «${target.name}» نام آن را دقیقاً وارد کن:`);
+    if(typed!==target.name)return;
+    if(!window.confirm(`هشدار: تمام اطلاعات این شرکت شامل پروژه‌ها، قراردادها، مناقصات، صورت‌وضعیت‌ها، اعضا و سوابق آن حذف می‌شود و قابل بازیابی نیست. شرکت «${target.name}» حذف شود؟`))return;
+    setAuthBusy(true);setAuthError("");
+    try{
+      const {error}=await supabase.rpc("delete_company_as_owner",{p_company_id:target.id});
+      if(error)throw error;
+      const remaining=companies.filter(c=>c.id!==target.id);
+      setCompanies(remaining);
+      setSelectedCompanyId(remaining[0]?.id||"");
+      setShowCreateCompany(remaining.length===0);
+      setAuthError("");
+    }catch(error:any){setAuthError("حذف شرکت انجام نشد: "+(error.message||"خطای نامشخص"));}
+    finally{setAuthBusy(false);}
+  }
   async function createCompany(e:FormEvent<HTMLFormElement>){
     e.preventDefault();if(!companyName.trim())return;setAuthBusy(true);
     try{
@@ -495,7 +526,7 @@ export default function App() {
   if(!user)return <div className="auth-screen"><div className="auth-card"><div className="brand-symbol"><Building2 size={30}/></div><div className="eyebrow">سامانه سازمانی</div><h1>{authMode==="signup"?"ایجاد حساب کاربری":"سامانه فنی و مهندسی"}</h1><p>{authMode==="signup"?"برای پیوستن به شرکت، با همان ایمیلی که دعوت‌نامه به آن ارسال شده ثبت‌نام کن.":"برای ورود به فضای کاری شرکت، اطلاعات حساب خود را وارد کن."}</p><form onSubmit={authMode==="signup"?signup:login}><label>{authMode==="signup"?"ایمیل":"شماره همراه یا ایمیل"}<input name="identifier" type={authMode==="signup"?"email":"text"} autoComplete="username" required placeholder={authMode==="signup"?"name@example.com":"شماره همراه یا ایمیل"}/></label><label>رمز عبور<input name="password" type="password" autoComplete={authMode==="signup"?"new-password":"current-password"} minLength={authMode==="signup"?8:undefined} required placeholder="رمز عبور"/></label>{authError&&<div className="error">{authError}</div>}<button className="primary full" disabled={authBusy}>{authBusy?(authMode==="signup"?"در حال ساخت حساب...":"در حال ورود..."):(authMode==="signup"?"ایجاد حساب":"ورود به سامانه")} <ArrowRight size={17}/></button></form><button className="text-button" onClick={()=>{setAuthMode(authMode==="signup"?"login":"signup");setAuthError("");}}>{authMode==="signup"?"حساب کاربری داری؟ ورود":"حساب نداری؟ ثبت‌نام با ایمیل"}</button><small>دسترسی کاربران بر اساس نقش سازمانی و عضویت در پروژه‌ها کنترل می‌شود.</small></div></div>;
 
   if(!company)return <div className="auth-screen"><div className="auth-card company-picker-card"><div className="brand-symbol"><Building2 size={30}/></div><div className="eyebrow">فضای کاری شما</div><h1>انتخاب شرکت</h1>{authError&&<div className="error">{authError}</div>}<p>شرکت موردنظر را انتخاب کن تا وارد محیط کاری مستقل همان شرکت شوی. می‌توانی چند شرکت را با همین حساب مدیریت کنی.</p>
-    {companies.length>0&&<div className="company-picker"><label>شرکت</label><select value={selectedCompanyId} onChange={e=>setSelectedCompanyId(e.target.value)}>{companies.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select><button className="primary full" onClick={enterSelectedCompany} disabled={!selectedCompanyId}>ورود به شرکت انتخاب‌شده <ArrowRight size={17}/></button></div>}
+    {companies.length>0&&<div className="company-picker"><label>شرکت</label><select value={selectedCompanyId} onChange={e=>setSelectedCompanyId(e.target.value)}>{companies.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select><button className="primary full" onClick={enterSelectedCompany} disabled={!selectedCompanyId}>ورود به شرکت انتخاب‌شده <ArrowRight size={17}/></button>{companies.find(c=>c.id===selectedCompanyId)?.role==="owner"&&<button type="button" className="danger-outline company-delete-button" disabled={authBusy} onClick={()=>{const target=companies.find(c=>c.id===selectedCompanyId);if(target)void deleteCompany(target);}}><X size={15}/> حذف دائمی شرکت انتخاب‌شده</button>}</div>}
     {(showCreateCompany||companies.length===0)&&<form className="company-create-form" onSubmit={createCompany}><label>نام شرکت جدید<input value={companyName} onChange={e=>{setCompanyName(e.target.value);setAuthError("");}} required placeholder="مثلاً شرکت پیمانکاری ..." /></label><button className="primary full" disabled={authBusy}>{authBusy?"در حال ایجاد شرکت...":"ثبت شرکت جدید"} <Plus size={17}/></button></form>}
     {companies.length>0&&!showCreateCompany&&<button className="text-button" onClick={()=>setShowCreateCompany(true)}><Plus size={16}/> افزودن شرکت جدید</button>}
     {companies.length>0&&showCreateCompany&&<button className="text-button" onClick={()=>setShowCreateCompany(false)}>بازگشت به فهرست شرکت‌ها</button>}
