@@ -256,10 +256,19 @@ export default function App() {
   const [addingLookupFor,setAddingLookupFor] = useState<string|null>(null);
   const [newLookup,setNewLookup] = useState<{table:string;values:Record<string,string>}>({table:"",values:{}});
   const [lookupSaving,setLookupSaving] = useState(false);
+  const [homePrefs,setHomePrefs] = useState<{visible:string[];order:string[]}>({visible:modules.map(m=>m.id),order:modules.map(m=>m.id)});
+  const [customizeHome,setCustomizeHome] = useState(false);
+  const [contextModule,setContextModule] = useState<string|null>(null);
+  const [draggingModule,setDraggingModule] = useState<string|null>(null);
 
   const currentCompanyRole=companies.find(c=>c.id===company?.id)?.role;
   const isCompanyAdmin=currentCompanyRole==="owner"||currentCompanyRole==="company_admin";
-  const visibleModules = modules.filter(m=>(m.id==="team"||m.id==="project_access")?isCompanyAdmin:!!modulePermissions[permissionKey(m.id)]?.can_view);
+  const permittedModules = modules.filter(m=>(m.id==="team"||m.id==="project_access")?isCompanyAdmin:!!modulePermissions[permissionKey(m.id)]?.can_view);
+  const visibleModules = permittedModules.filter(m=>homePrefs.visible.includes(m.id)).sort((a,b)=>{const ai=homePrefs.order.indexOf(a.id),bi=homePrefs.order.indexOf(b.id);return (ai<0?999:ai)-(bi<0?999:bi);});
+  const saveHomePrefs = (next:{visible:string[];order:string[]}) => {setHomePrefs(next);try{if(company)localStorage.setItem("eng-v2-home-"+company.id,JSON.stringify(next));}catch{}};
+  const toggleHomeModule = (id:string,checked:boolean) => {const current=homePrefs.visible;saveHomePrefs({...homePrefs,visible:checked?[...current,id]:current.filter(x=>x!==id)});};
+  const moveHomeModule = (from:string,to:string) => {if(from===to)return;const next=[...homePrefs.order];const a=next.indexOf(from),b=next.indexOf(to);if(a<0||b<0)return;next.splice(a,1);next.splice(b,0,from);saveHomePrefs({...homePrefs,order:next});};
+  const restoreHomeModules = () => {const all=permittedModules.map(m=>m.id);saveHomePrefs({visible:all,order:modules.map(m=>m.id)});setContextModule(null);};
   const activeModule = visibleModules.find(m=>m.id===moduleId) || null;
   const workingModules = visibleModules.filter(m=>m.table);
   const filteredRows = useMemo(()=>rows.filter(row=>JSON.stringify(row).toLowerCase().includes(query.toLowerCase())),[rows,query]);
@@ -305,6 +314,12 @@ export default function App() {
     })();
     return ()=>{alive=false;};
   },[user]);
+
+  useEffect(()=>{
+    if(!company){setHomePrefs({visible:modules.map(m=>m.id),order:modules.map(m=>m.id)});return;}
+    try {const raw=localStorage.getItem("eng-v2-home-"+company.id);if(raw){const parsed=JSON.parse(raw);setHomePrefs({visible:Array.isArray(parsed.visible)?parsed.visible:modules.map(m=>m.id),order:Array.isArray(parsed.order)?parsed.order:modules.map(m=>m.id)});}else setHomePrefs({visible:modules.map(m=>m.id),order:modules.map(m=>m.id)});}catch{setHomePrefs({visible:modules.map(m=>m.id),order:modules.map(m=>m.id)});}
+    setCustomizeHome(false);setContextModule(null);
+  },[company?.id]);
 
   useEffect(()=>{
     if(!company){setModulePermissions({});return;}
@@ -588,7 +603,12 @@ export default function App() {
         <button className="company-switch" onClick={changeCompany}><Building2 size={15}/> تغییر شرکت</button>
         <div className="user-chip"><span className="avatar">{profileName.slice(0,1)}</span><span>{profileName}</span></div><button className="icon-button" title="خروج" onClick={logout}><LogOut size={17}/></button>
       </div></header>
-      {!activeModule?<section className="home-content"><div className="welcome-line"><div><div className="eyebrow">محیط کاری شما</div><h1>{company.name}</h1><p>برای ورود به هر بخش، آیکون مربوط به آن را انتخاب کن.</p></div><div className="company-mark"><Building2 size={34}/></div></div><div className="module-grid">{visibleModules.map(m=><button className="module-tile" key={m.id} onClick={()=>openModule(m.id)}><span className="tile-icon"><m.icon size={25}/></span><b>{m.title}</b><small>{m.desc}</small><span className="tile-arrow"><ArrowRight size={16}/></span></button>)}</div></section>
+      {!activeModule?<section className="home-content"><div className="welcome-line"><div><div className="eyebrow">محیط کاری شما</div><h1>{company.name}</h1><p>آیکون‌ها را با کشیدن جابه‌جا کن؛ با راست‌کلیک می‌توانی آن‌ها را از صفحه اصلی حذف کنی.</p></div><div className="home-head-actions"><button className="outline-button" onClick={()=>{setCustomizeHome(v=>!v);setContextModule(null);}}><Settings size={16}/> سفارشی‌سازی صفحه اصلی</button><div className="company-mark"><Building2 size={34}/></div></div></div>
+        {customizeHome&&<div className="home-customize-panel"><div className="home-customize-head"><div><b>نمایش آیکون‌های صفحه اصلی</b><small>با تیک زدن، آیکون‌ها را اضافه یا مخفی کن.</small></div><button className="text-button" onClick={restoreHomeModules}>بازگردانی همه</button></div><div className="home-customize-list">{permittedModules.map(m=><label key={m.id} className="home-module-check"><input type="checkbox" checked={homePrefs.visible.includes(m.id)} onChange={e=>toggleHomeModule(m.id,e.target.checked)}/><m.icon size={17}/><span>{m.title}</span></label>)}</div></div>}
+        <div className="module-grid">{visibleModules.map(m=><div className="module-tile-wrap" key={m.id} draggable onDragStart={e=>{setDraggingModule(m.id);e.dataTransfer.effectAllowed="move";e.dataTransfer.setData("text/plain",m.id);}} onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();const from=e.dataTransfer.getData("text/plain")||draggingModule;if(from)moveHomeModule(from,m.id);setDraggingModule(null);}} onDragEnd={()=>setDraggingModule(null)} onContextMenu={e=>{e.preventDefault();setContextModule(contextModule===m.id?null:m.id);}}>
+          <button className={"module-tile "+(draggingModule===m.id?"is-dragging":"")} onClick={()=>openModule(m.id)}><span className="tile-icon"><m.icon size={25}/></span><b>{m.title}</b><small>{m.desc}</small><span className="tile-arrow"><ArrowRight size={16}/></span></button>
+          {contextModule===m.id&&<div className="module-context-menu"><button onClick={()=>{toggleHomeModule(m.id,false);setContextModule(null);}}><X size={14}/> حذف از صفحه اصلی</button></div>}
+        </div>)}</div></section>
       :<section className="work-content"><div className="section-heading"><div><div className="eyebrow">{workingModules.some(m=>m.id===moduleId)?"مدیریت اطلاعات":"ماژول نرم‌افزار"}</div><h1>{activeModule.title}</h1><p>{activeModule.desc}</p></div><button className="outline-button" onClick={()=>setModuleId(null)}><LayoutGrid size={16}/> صفحه اصلی</button></div>
         {activeModule.table&&(activeModule.id==="tenders"||activeModule.id==="contracts")&&!moduleScope?<div className="scope-choice-grid"><button className="scope-choice-card" onClick={()=>chooseModuleScope(activeModule.id==="tenders"?"participating":"upstream")}><span className="scope-choice-icon"><Landmark size={26}/></span><b>{activeModule.id==="tenders"?"شرکت در مناقصه کارفرما":"قراردادهای بالادستی با کارفرما"}</b><small>{activeModule.id==="tenders"?"مناقصاتی که شرکت شما به‌عنوان مناقصه‌گر در آن شرکت می‌کند":"قراردادهایی که شرکت شما با کارفرما منعقد می‌کند"}</small><span className="scope-choice-arrow"><ArrowRight size={17}/></span></button><button className="scope-choice-card" onClick={()=>chooseModuleScope(activeModule.id==="tenders"?"issuing":"downstream")}><span className="scope-choice-icon"><Handshake size={26}/></span><b>{activeModule.id==="tenders"?"برگزاری مناقصه برای انتخاب پیمانکار جزء":"قراردادهای پایین‌دستی با پیمانکاران جزء"}</b><small>{activeModule.id==="tenders"?"مناقصاتی که شرکت شما برای واگذاری کار و انتخاب پیمانکار برگزار می‌کند":"قراردادهایی که شرکت شما با پیمانکاران جزء، تأمین‌کنندگان یا عوامل اجرایی منعقد می‌کند"}</small><span className="scope-choice-arrow"><ArrowRight size={17}/></span></button></div>:activeModule.table?<><div className="scope-toolbar"><button type="button" className="outline-button" onClick={()=>{setModuleScope(null);setRows([]);setQuery("");}}><ChevronRight size={16}/> بازگشت به انتخاب دسته</button><span>{activeModule.id==="tenders"?(moduleScope==="participating"?"شرکت در مناقصه کارفرما":"برگزاری مناقصه برای انتخاب پیمانکار جزء"):(moduleScope==="upstream"?"قراردادهای بالادستی با کارفرما":"قراردادهای پایین‌دستی با پیمانکاران جزء")}</span></div><div className="toolbar"><div className="searchbox"><Search size={16}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="جستجو در اطلاعات..."/></div><div className="view-switch"><button type="button" className={recordView==="table"?"active":""} title="نمایش جدولی" onClick={()=>changeRecordView("table")}><ListIcon size={17}/></button><button type="button" className={recordView==="cards"?"active":""} title="نمایش آیکونی" onClick={()=>changeRecordView("cards")}><Grid2X2 size={17}/></button></div>{modulePermissions[permissionKey(moduleId||"")]?.can_create&&<button className="primary" onClick={()=>openForm()}><Plus size={17}/> ثبت مورد جدید</button>}</div>
           {activeModule.id==="planning"&&<GanttPanel rows={filteredRows}/>}
