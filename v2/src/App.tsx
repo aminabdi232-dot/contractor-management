@@ -122,7 +122,7 @@ const modules: ModuleDef[] = [
 ];
 
 type Lookup = Record<string, { id: string; label: string }[]>;
-type Company = { id: string; name: string; role: string };
+type Company = { id: string; name: string; role: string };\ntype ModulePermission = { can_view: boolean; can_create: boolean; can_update: boolean; can_delete: boolean };
 type Row = Record<string, any> & { id: string };
 
 function normalizePhone(value: string) {
@@ -141,7 +141,7 @@ export default function App() {
   const [user,setUser] = useState<any>(null);
   const [profileName,setProfileName] = useState("کاربر سامانه");
   const [company,setCompany] = useState<Company|null>(null);
-  const [companies,setCompanies] = useState<Company[]>([]);
+  const [companies,setCompanies] = useState<Company[]>([]);\n  const [modulePermissions,setModulePermissions] = useState<Record<string,ModulePermission>>({});
   const [companyName,setCompanyName] = useState("");
   const [loading,setLoading] = useState(true);
   const [authBusy,setAuthBusy] = useState(false);
@@ -207,6 +207,22 @@ export default function App() {
     })();
     return ()=>{alive=false;};
   },[company,moduleId]);
+
+  useEffect(()=>{
+    if(!company){setModulePermissions({});return;}
+    let alive=true;
+    (async()=>{
+      const member=companies.find(c=>c.id===company.id);
+      if(!member)return;
+      const {data,error}=await supabase.from("company_role_permissions").select("module_key,can_view,can_create,can_update,can_delete").eq("company_id",company.id).eq("role",member.role);
+      if(!alive)return;
+      if(error){notify("دریافت سطح دسترسی ناموفق بود: "+error.message);return;}
+      const next:Record<string,ModulePermission>={};
+      (data||[]).forEach((p:any)=>{next[p.module_key]={can_view:p.can_view,can_create:p.can_create,can_update:p.can_update,can_delete:p.can_delete};});
+      setModulePermissions(next);
+    })();
+    return ()=>{alive=false;};
+  },[company,companies]);
 
   function notify(message:string){setToast(message);window.setTimeout(()=>setToast(""),3200);}
   async function login(e:FormEvent<HTMLFormElement>){
@@ -282,7 +298,7 @@ export default function App() {
       <div className="side-brand"><div className="brand-symbol small"><Building2 size={22}/></div><div><b>مدیریت پروژه و پیمان</b><small>نسخه سازمانی</small></div></div>
       <button className={"side-link "+(!moduleId?"selected":"")} onClick={()=>setModuleId(null)}><LayoutGrid size={18}/> صفحه اصلی</button>
       <div className="side-caption">ماژول‌ها</div>
-      {modules.map(m=><button key={m.id} className={"side-link "+(moduleId===m.id?"selected":"")} onClick={()=>openModule(m.id)}><m.icon size={17}/><span>{m.title}</span></button>)}
+      {visibleModules.map(m=><button key={m.id} className={"side-link "+(moduleId===m.id?"selected":"")} onClick={()=>openModule(m.id)}><m.icon size={17}/><span>{m.title}</span></button>)}
       <div className="sidebar-bottom"><ShieldCheck size={16}/><span>اتصال امن و کنترل دسترسی فعال</span></div>
     </aside>
     <main className="main-area">
@@ -290,10 +306,10 @@ export default function App() {
         {companies.length>1&&<select className="company-select" value={company.id} onChange={e=>setCompany(companies.find(c=>c.id===e.target.value)||null)}>{companies.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select>}
         <div className="user-chip"><span className="avatar">{profileName.slice(0,1)}</span><span>{profileName}</span></div><button className="icon-button" title="خروج" onClick={logout}><LogOut size={17}/></button>
       </div></header>
-      {!activeModule?<section className="home-content"><div className="welcome-line"><div><div className="eyebrow">محیط کاری شما</div><h1>{company.name}</h1><p>برای ورود به هر بخش، آیکون مربوط به آن را انتخاب کن.</p></div><div className="company-mark"><Building2 size={34}/></div></div><div className="module-grid">{modules.map(m=><button className="module-tile" key={m.id} onClick={()=>openModule(m.id)}><span className="tile-icon"><m.icon size={25}/></span><b>{m.title}</b><small>{m.desc}</small><span className="tile-arrow"><ArrowRight size={16}/></span></button>)}</div></section>
+      {!activeModule?<section className="home-content"><div className="welcome-line"><div><div className="eyebrow">محیط کاری شما</div><h1>{company.name}</h1><p>برای ورود به هر بخش، آیکون مربوط به آن را انتخاب کن.</p></div><div className="company-mark"><Building2 size={34}/></div></div><div className="module-grid">{visibleModules.map(m=><button className="module-tile" key={m.id} onClick={()=>openModule(m.id)}><span className="tile-icon"><m.icon size={25}/></span><b>{m.title}</b><small>{m.desc}</small><span className="tile-arrow"><ArrowRight size={16}/></span></button>)}</div></section>
       :<section className="work-content"><div className="section-heading"><div><div className="eyebrow">{workingModules.some(m=>m.id===moduleId)?"مدیریت اطلاعات":"ماژول نرم‌افزار"}</div><h1>{activeModule.title}</h1><p>{activeModule.desc}</p></div><button className="outline-button" onClick={()=>setModuleId(null)}><LayoutGrid size={16}/> صفحه اصلی</button></div>
-        {activeModule.table?<><div className="toolbar"><div className="searchbox"><Search size={16}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="جستجو در اطلاعات..."/></div><button className="primary" onClick={()=>openForm()}><Plus size={17}/> ثبت مورد جدید</button></div>
-          <div className="table-card">{filteredRows.length?<div className="table-scroll"><table><thead><tr>{activeModule.columns?.map(c=><th key={c}>{activeModule.fields?.find(f=>f.name===c)?.label||c}</th>)}<th>عملیات</th></tr></thead><tbody>{filteredRows.map(row=><tr key={row.id}>{activeModule.columns?.map(c=><td key={c}>{cellLabel(c,row[c])}</td>)}<td><div className="row-actions"><button onClick={()=>openForm(row)}>ویرایش</button><button className="danger-text" onClick={()=>deleteRecord(row)}>حذف</button></div></td></tr>)}</tbody></table></div>:<div className="empty-state"><div className="empty-icon"><activeModule.icon size={27}/></div><b>{query?"موردی مطابق جستجو پیدا نشد":"هنوز اطلاعاتی ثبت نشده است"}</b><p>برای شروع، اطلاعات این بخش را ثبت کن.</p><button className="primary" onClick={()=>openForm()}><Plus size={16}/> ثبت اولین مورد</button></div>}</div><div className="table-foot">تعداد موارد: {filteredRows.length.toLocaleString("fa-IR")}</div></>
+        {activeModule.table?<><div className="toolbar"><div className="searchbox"><Search size={16}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="جستجو در اطلاعات..."/></div>{modulePermissions[moduleId||""]?.can_create&&<button className="primary" onClick={()=>openForm()}><Plus size={17}/> ثبت مورد جدید</button>}</div>
+          <div className="table-card">{filteredRows.length?<div className="table-scroll"><table><thead><tr>{activeModule.columns?.map(c=><th key={c}>{activeModule.fields?.find(f=>f.name===c)?.label||c}</th>)}<th>عملیات</th></tr></thead><tbody>{filteredRows.map(row=><tr key={row.id}>{activeModule.columns?.map(c=><td key={c}>{cellLabel(c,row[c])}</td>)}<td><div className="row-actions">{modulePermissions[moduleId||""]?.can_update&&<button onClick={()=>openForm(row)}>ویرایش</button>}{modulePermissions[moduleId||""]?.can_delete&&<button className="danger-text" onClick={()=>deleteRecord(row)}>حذف</button>}</div></td></tr>)}</tbody></table></div>:<div className="empty-state"><div className="empty-icon"><activeModule.icon size={27}/></div><b>{query?"موردی مطابق جستجو پیدا نشد":"هنوز اطلاعاتی ثبت نشده است"}</b><p>برای شروع، اطلاعات این بخش را ثبت کن.</p>{modulePermissions[moduleId||""]?.can_create&&<button className="primary" onClick={()=>openForm()}><Plus size={16}/> ثبت اولین مورد</button>}</div>}</div><div className="table-foot">تعداد موارد: {filteredRows.length.toLocaleString("fa-IR")}</div></>
         :<div className="coming-soon"><div className="empty-icon"><activeModule.icon size={30}/></div><h2>این ماژول در حال توسعه است</h2><p>ساختار اصلی نرم‌افزار و اتصال به پایگاه داده آماده شده است. امکانات تخصصی این بخش در مرحله بعد تکمیل می‌شود.</p><button className="outline-button" onClick={()=>setModuleId(null)}>بازگشت به صفحه اصلی</button></div>}
       </section>}
     </main>
