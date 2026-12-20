@@ -103,26 +103,22 @@ function makeDocs(data:any):Doc[] {
 
 export function TenderDocumentsPanel({companyId,companyName,tender,base,canUpdate,notify,onSaved}:Props){
   const stored=tender.workflow_data||{};
-  const [committee,setCommittee]=useState<any>(()=>stored.committee_record||{
-    thresholds:DEFAULT_THRESHOLDS,
-    members:DEFAULT_COMMISSION,
-    technical_members:DEFAULT_TECHNICAL,
-    meeting_no:"",
-    meeting_date:"",
-    location:"",
-    secretary:"",
-    all_members_invited:true,
-    yes_votes:"",
-    no_votes:"",
-    abstain_votes:"",
-    agenda:"بررسی گزارش ارزیابی پیشنهادها و اتخاذ تصمیم در خصوص نتیجه مناقصه",
-    discussion:"",
-    decision:"",
-    winner:"",
-    winner_price:"",
-    vote_result:"",
-    quorum_rule:"اکثریت اعضای دارای حق رأی",
-    authority:""
+  const [committee,setCommittee]=useState<any>(()=>{
+    const saved=stored.committee_record||{};
+    return {
+      thresholds:{...DEFAULT_THRESHOLDS,...(saved.thresholds||{})},
+      members:Array.isArray(saved.members)?saved.members:DEFAULT_COMMISSION,
+      technical_members:Array.isArray(saved.technical_members)?saved.technical_members:DEFAULT_TECHNICAL,
+      meeting_no:"",meeting_date:"",location:"",secretary:"",all_members_invited:true,
+      yes_votes:"",no_votes:"",abstain_votes:"",
+      agenda:"بررسی گزارش ارزیابی پیشنهادها و اتخاذ تصمیم در خصوص نتیجه مناقصه",
+      discussion:"",decision:"",winner:"",winner_price:"",vote_result:"",
+      quorum_rule:"اکثریت اعضای دارای حق رأی",authority:"",authority_manual:false,
+      ...saved,
+      thresholds:{...DEFAULT_THRESHOLDS,...(saved.thresholds||{})},
+      members:Array.isArray(saved.members)?saved.members:DEFAULT_COMMISSION,
+      technical_members:Array.isArray(saved.technical_members)?saved.technical_members:DEFAULT_TECHNICAL
+    };
   });
   const [docs,setDocs]=useState<Doc[]>(()=>Array.isArray(stored.generated_documents)?stored.generated_documents:[]);
   const [activeDoc,setActiveDoc]=useState("");
@@ -176,7 +172,7 @@ export function TenderDocumentsPanel({companyId,companyName,tender,base,canUpdat
   const saveAll=()=>void saveState(committee,docs);
 
   const printDocuments=async(selectedDocs:Doc[])=>{
-    const pages=selectedDocs.map(d=>"<article class='page'><h1>"+esc(d.title)+"</h1><div class='body'>"+esc(d.content).replace(/\\r?\\n/g,"<br>")+"</div><footer>"+esc(companyName)+" · "+esc(base.tender_no||"بدون شماره")+" · "+esc(formatJalaliDate(new Date().toISOString().slice(0,10)))+"</footer></article>").join("");
+    const pages=selectedDocs.map(d=>"<article class='page'><h1>"+esc(d.title)+"</h1><div class='body'>"+esc(d.content).replace(/\r?\n/g,"<br>")+"</div><footer>"+esc(companyName)+" · "+esc(base.tender_no||"بدون شماره")+" · "+esc(formatJalaliDate(new Date().toISOString().slice(0,10)))+"</footer></article>").join("");
     try{
       const opened=await openPdfPrintWindow("اسناد مناقصه",pages);
       if(!opened)notify("مرورگر پنجره خروجی PDF را مسدود کرد. اجازه بازشدن پنجره جدید را فعال کن.");
