@@ -212,6 +212,8 @@ export default function App() {
   const [companies,setCompanies] = useState<Company[]>([]);
   const [modulePermissions,setModulePermissions] = useState<Record<string,ModulePermission>>({});
   const [companyName,setCompanyName] = useState("");
+  const [selectedCompanyId,setSelectedCompanyId] = useState("");
+  const [showCreateCompany,setShowCreateCompany] = useState(false);
   const [loading,setLoading] = useState(true);
   const [companiesLoading,setCompaniesLoading] = useState(false);
   const [authBusy,setAuthBusy] = useState(false);
@@ -264,7 +266,9 @@ export default function App() {
         if(error){notify("خطا در دریافت شرکت‌ها: "+error.message);setCompaniesLoading(false);return;}
         const list=(members||[]).map((m:any)=>({id:m.companies?.id||m.company_id,name:m.companies?.name||"شرکت",role:m.role}));
         setCompanies(list);
-        setCompany(current=>current&&list.some(x=>x.id===current.id)?current:(list[0]||null));
+        setSelectedCompanyId(current=>current&&list.some(x=>x.id===current)?current:(list[0]?.id||""));
+        setCompany(null);
+        setShowCreateCompany(list.length===0);
         setCompaniesLoading(false);
       }catch(error:any){
         if(alive){notify("بارگذاری فضای کاری ناموفق بود: "+(error?.message||"خطای نامشخص"));setCompaniesLoading(false);}
@@ -346,9 +350,25 @@ export default function App() {
   }
   async function createCompany(e:FormEvent<HTMLFormElement>){
     e.preventDefault();if(!companyName.trim())return;setAuthBusy(true);
-    const {data,error}=await supabase.rpc("create_company_with_owner",{company_name:companyName.trim()});
-    if(error){notify("ساخت شرکت انجام نشد: "+error.message);setAuthBusy(false);return;}
-    const next={id:data,name:companyName.trim(),role:"owner"};setCompanies([next]);setCompany(next);setAuthBusy(false);notify("شرکت با موفقیت ایجاد شد.");
+    try{
+      const {data,error}=await supabase.rpc("create_company_with_owner",{company_name:companyName.trim()});
+      if(error)throw error;
+      const next={id:data,name:companyName.trim(),role:"owner"};
+      setCompanies(current=>[...current.filter(c=>c.id!==next.id),next]);
+      setSelectedCompanyId(next.id);
+      setCompanyName("");
+      setShowCreateCompany(false);
+      notify("شرکت با موفقیت ایجاد شد. برای ورود، شرکت را انتخاب کن.");
+    }catch(error:any){notify("ساخت شرکت انجام نشد: "+(error.message||"خطای نامشخص"));}
+    finally{setAuthBusy(false);}
+  }
+  function enterSelectedCompany(){
+    const next=companies.find(c=>c.id===selectedCompanyId);
+    if(next){setCompany(next);setModuleId(null);}
+  }
+  function changeCompany(){
+    if(company)setSelectedCompanyId(company.id);
+    setModuleId(null);setCompany(null);setShowCreateCompany(false);
   }
   async function logout(){await supabase.auth.signOut();setModuleId(null);}
   async function openModule(id:string){
@@ -419,13 +439,18 @@ export default function App() {
   }
   if(loading||companiesLoading)return <div className="loading-screen"><div className="spinner"/><span>در حال آماده‌سازی سامانه...</span></div>;
 
-  if(!user)return <div className="auth-screen"><div className="auth-card"><div className="brand-symbol"><Building2 size={30}/></div><div className="eyebrow">سامانه سازمانی</div><h1>{authMode==="signup"?"ایجاد حساب کاربری":"مدیریت پروژه و پیمان"}</h1><p>{authMode==="signup"?"برای پیوستن به شرکت، با همان ایمیلی که دعوت‌نامه به آن ارسال شده ثبت‌نام کن.":"برای ورود به فضای کاری شرکت، اطلاعات حساب خود را وارد کن."}</p><form onSubmit={authMode==="signup"?signup:login}><label>{authMode==="signup"?"ایمیل":"شماره همراه یا ایمیل"}<input name="identifier" type={authMode==="signup"?"email":"text"} autoComplete="username" required placeholder={authMode==="signup"?"name@example.com":"شماره همراه یا ایمیل"}/></label><label>رمز عبور<input name="password" type="password" autoComplete={authMode==="signup"?"new-password":"current-password"} minLength={authMode==="signup"?8:undefined} required placeholder="رمز عبور"/></label>{authError&&<div className="error">{authError}</div>}<button className="primary full" disabled={authBusy}>{authBusy?(authMode==="signup"?"در حال ساخت حساب...":"در حال ورود..."):(authMode==="signup"?"ایجاد حساب":"ورود به سامانه")} <ArrowRight size={17}/></button></form><button className="text-button" onClick={()=>{setAuthMode(authMode==="signup"?"login":"signup");setAuthError("");}}>{authMode==="signup"?"حساب کاربری داری؟ ورود":"حساب نداری؟ ثبت‌نام با ایمیل"}</button><small>دسترسی کاربران بر اساس نقش سازمانی و عضویت در پروژه‌ها کنترل می‌شود.</small></div></div>;
+  if(!user)return <div className="auth-screen"><div className="auth-card"><div className="brand-symbol"><Building2 size={30}/></div><div className="eyebrow">سامانه سازمانی</div><h1>{authMode==="signup"?"ایجاد حساب کاربری":"سامانه فنی و مهندسی"}</h1><p>{authMode==="signup"?"برای پیوستن به شرکت، با همان ایمیلی که دعوت‌نامه به آن ارسال شده ثبت‌نام کن.":"برای ورود به فضای کاری شرکت، اطلاعات حساب خود را وارد کن."}</p><form onSubmit={authMode==="signup"?signup:login}><label>{authMode==="signup"?"ایمیل":"شماره همراه یا ایمیل"}<input name="identifier" type={authMode==="signup"?"email":"text"} autoComplete="username" required placeholder={authMode==="signup"?"name@example.com":"شماره همراه یا ایمیل"}/></label><label>رمز عبور<input name="password" type="password" autoComplete={authMode==="signup"?"new-password":"current-password"} minLength={authMode==="signup"?8:undefined} required placeholder="رمز عبور"/></label>{authError&&<div className="error">{authError}</div>}<button className="primary full" disabled={authBusy}>{authBusy?(authMode==="signup"?"در حال ساخت حساب...":"در حال ورود..."):(authMode==="signup"?"ایجاد حساب":"ورود به سامانه")} <ArrowRight size={17}/></button></form><button className="text-button" onClick={()=>{setAuthMode(authMode==="signup"?"login":"signup");setAuthError("");}}>{authMode==="signup"?"حساب کاربری داری؟ ورود":"حساب نداری؟ ثبت‌نام با ایمیل"}</button><small>دسترسی کاربران بر اساس نقش سازمانی و عضویت در پروژه‌ها کنترل می‌شود.</small></div></div>;
 
-  if(!company)return <div className="auth-screen"><div className="auth-card"><div className="brand-symbol"><Building2 size={30}/></div><div className="eyebrow">راه‌اندازی فضای کاری</div><h1>ثبت شرکت</h1><p>برای شروع، نام شرکت یا مجموعه پیمانکاری را ثبت کن. حساب فعلی به‌عنوان مالک شرکت تعریف می‌شود.</p><form onSubmit={createCompany}><label>نام شرکت<input value={companyName} onChange={e=>setCompanyName(e.target.value)} required placeholder="مثلاً شرکت پیمانکاری ..." /></label><button className="primary full" disabled={authBusy}>ایجاد فضای کاری <ArrowRight size={17}/></button></form><button className="text-button" onClick={logout}>خروج از حساب</button></div></div>;
+  if(!company)return <div className="auth-screen"><div className="auth-card company-picker-card"><div className="brand-symbol"><Building2 size={30}/></div><div className="eyebrow">فضای کاری شما</div><h1>انتخاب شرکت</h1><p>شرکت موردنظر را انتخاب کن تا وارد محیط کاری مستقل همان شرکت شوی. می‌توانی چند شرکت را با همین حساب مدیریت کنی.</p>
+    {companies.length>0&&<div className="company-picker"><label>شرکت</label><select value={selectedCompanyId} onChange={e=>setSelectedCompanyId(e.target.value)}>{companies.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select><button className="primary full" onClick={enterSelectedCompany} disabled={!selectedCompanyId}>ورود به شرکت انتخاب‌شده <ArrowRight size={17}/></button></div>}
+    {(showCreateCompany||companies.length===0)&&<form className="company-create-form" onSubmit={createCompany}><label>نام شرکت جدید<input value={companyName} onChange={e=>setCompanyName(e.target.value)} required placeholder="مثلاً شرکت پیمانکاری ..." /></label><button className="primary full" disabled={authBusy}>{authBusy?"در حال ایجاد شرکت...":"ثبت شرکت جدید"} <Plus size={17}/></button></form>}
+    {companies.length>0&&!showCreateCompany&&<button className="text-button" onClick={()=>setShowCreateCompany(true)}><Plus size={16}/> افزودن شرکت جدید</button>}
+    {companies.length>0&&showCreateCompany&&<button className="text-button" onClick={()=>setShowCreateCompany(false)}>بازگشت به فهرست شرکت‌ها</button>}
+    <button className="text-button logout-picker" onClick={logout}>خروج از حساب کاربری</button></div></div>;
 
   return <div className="app-shell">
     <aside className="sidebar">
-      <div className="side-brand"><div className="brand-symbol small"><Building2 size={22}/></div><div><b>مدیریت پروژه و پیمان</b><small>نسخه سازمانی</small></div></div>
+      <div className="side-brand"><div className="brand-symbol small"><Building2 size={22}/></div><div><b>سامانه فنی و مهندسی</b><small>نسخه سازمانی</small></div></div>
       <button className={"side-link "+(!moduleId?"selected":"")} onClick={()=>setModuleId(null)}><LayoutGrid size={18}/> صفحه اصلی</button>
       <div className="side-caption">ماژول‌ها</div>
       {visibleModules.map(m=><button key={m.id} className={"side-link "+(moduleId===m.id?"selected":"")} onClick={()=>openModule(m.id)}><m.icon size={17}/><span>{m.title}</span></button>)}
@@ -433,7 +458,7 @@ export default function App() {
     </aside>
     <main className="main-area">
       <header className="topbar"><div className="crumb"><span>فضای کاری</span><ChevronDown size={14}/><b>{activeModule?.title||"صفحه اصلی"}</b></div><div className="top-actions">
-        {companies.length>1&&<select className="company-select" value={company.id} onChange={e=>setCompany(companies.find(c=>c.id===e.target.value)||null)}>{companies.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select>}
+        <button className="company-switch" onClick={changeCompany}><Building2 size={15}/> تغییر شرکت</button>
         <div className="user-chip"><span className="avatar">{profileName.slice(0,1)}</span><span>{profileName}</span></div><button className="icon-button" title="خروج" onClick={logout}><LogOut size={17}/></button>
       </div></header>
       {!activeModule?<section className="home-content"><div className="welcome-line"><div><div className="eyebrow">محیط کاری شما</div><h1>{company.name}</h1><p>برای ورود به هر بخش، آیکون مربوط به آن را انتخاب کن.</p></div><div className="company-mark"><Building2 size={34}/></div></div><div className="module-grid">{visibleModules.map(m=><button className="module-tile" key={m.id} onClick={()=>openModule(m.id)}><span className="tile-icon"><m.icon size={25}/></span><b>{m.title}</b><small>{m.desc}</small><span className="tile-arrow"><ArrowRight size={16}/></span></button>)}</div></section>
