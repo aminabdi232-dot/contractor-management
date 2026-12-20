@@ -241,7 +241,7 @@ export function TenderDocumentsPanel({companyId,companyName,tender,base,canUpdat
     </section>
 
     <section className="td-card">
-      <div className="td-card-head"><div><b>ترکیب کمیسیون معاملات</b><small>ترکیب پیش‌فرض از فایل شما وارد شده و قابل اصلاح است. حق رأی و حضور هر عضو جداگانه ثبت می‌شود.</small></div><button type="button" className="outline-button" onClick={addMember}><Plus size={14}/> افزودن عضو</button></div>
+      <div className="td-card-head"><div><b>ترکیب کمیسیون معاملات</b><small>ترکیب پیش‌فرض از فایل شما وارد شده و قابل اصلاح است. حق رأی و حضور هر عضو جداگانه ثبت می‌شود.</small></div><button type="button" className="outline-button" disabled={!canUpdate||useCompanyDefaults} onClick={addMember}><Plus size={14}/> افزودن عضو</button></div>
       <div className="td-members">{(committee.members||[]).map((m:Member,i:number)=><div className="td-member" key={i}>
         <input aria-label="نام عضو" placeholder="نام و نام خانوادگی" value={m.name} disabled={useCompanyDefaults} onChange={e=>updateMember(i,"name",e.target.value)}/>
         <input aria-label="سمت عضو" placeholder="سمت" value={m.title} disabled={useCompanyDefaults} onChange={e=>updateMember(i,"title",e.target.value)}/>
