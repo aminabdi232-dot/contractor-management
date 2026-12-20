@@ -17,17 +17,19 @@ Deno.serve(async(req:Request)=>{
   const {data:membership,error:membershipError}=await admin.from("company_memberships").select("role").eq("company_id",companyId).eq("user_id",user.id).eq("is_active",true).maybeSingle();
   if(membershipError||!membership||!["owner","company_admin"].includes(membership.role))return json({error:"فقط مالک یا مدیر شرکت می‌تواند عضو اضافه کند."},403);
   if(role==="company_admin"&&membership.role!=="owner")return json({error:"ایجاد مدیر شرکت فقط توسط مالک امکان‌پذیر است."},403);
-  const {data:existing,error:existingError}=await admin.from("company_memberships").select("id").eq("company_id",companyId).eq("email",email).eq("is_active",true).maybeSingle();
-  if(existingError)throw existingError;if(existing)return json({error:"این ایمیل از قبل عضو فعال شرکت است."},409);
-
   // Existing authenticated accounts can be attached directly; new accounts receive a Supabase Auth invitation.
   const {data:userPage,error:listError}=await admin.auth.admin.listUsers({page:1,perPage:1000});
   if(listError)throw listError;
   const existingUser=userPage.users.find((u:any)=>(u.email||"").toLowerCase()===email);
   if(existingUser){
-   const {error:addError}=await admin.from("company_memberships").insert({company_id:companyId,user_id:existingUser.id,email,role,is_active:true});
-   if(addError)throw addError;
-   return json({ok:true,added_existing:true,message:"کاربر موجود به شرکت اضافه شد."});
+   const {data:existingMembership,error:existingMembershipError}=await admin.from("company_memberships").select("id,is_active").eq("company_id",companyId).eq("user_id",existingUser.id).maybeSingle();
+   if(existingMembershipError)throw existingMembershipError;
+   if(existingMembership?.is_active)return json({error:"این کاربر از قبل عضو فعال شرکت است."},409);
+   const change=existingMembership
+    ? await admin.from("company_memberships").update({email,role,is_active:true}).eq("id",existingMembership.id)
+    : await admin.from("company_memberships").insert({company_id:companyId,user_id:existingUser.id,email,role,is_active:true});
+   if(change.error)throw change.error;
+   return json({ok:true,added_existing:true,message:"کاربر موجود به شرکت اضافه یا عضویت غیرفعال او فعال شد."});
   }
   const {data:pending,error:pendingError}=await admin.from("company_invitations").select("id").eq("company_id",companyId).eq("email",email).eq("status","pending").maybeSingle();
   if(pendingError)throw pendingError;if(pending)return json({error:"برای این ایمیل دعوت‌نامه فعال وجود دارد."},409);
