@@ -269,7 +269,8 @@ export default function App() {
   const currentCompanyRole=companies.find(c=>c.id===company?.id)?.role;
   const isCompanyAdmin=currentCompanyRole==="owner"||currentCompanyRole==="company_admin";
   const permittedModules = modules.filter(m=>(m.id==="team"||m.id==="project_access")?isCompanyAdmin:!!modulePermissions[permissionKey(m.id)]?.can_view);
-  const visibleModules = permittedModules.filter(m=>homePrefs.visible.includes(m.id)).sort((a,b)=>{const ai=homePrefs.order.indexOf(a.id),bi=homePrefs.order.indexOf(b.id);return (ai<0?999:ai)-(bi<0?999:bi);});
+  const navigationModules = [...permittedModules].sort((a,b)=>{const ai=homePrefs.order.indexOf(a.id),bi=homePrefs.order.indexOf(b.id);return (ai<0?999:ai)-(bi<0?999:bi);});
+  const visibleModules = navigationModules.filter(m=>homePrefs.visible.includes(m.id));
   const saveHomePrefs = (next:{visible:string[];order:string[]}) => {setHomePrefs(next);try{if(company)localStorage.setItem("eng-v2-home-"+company.id,JSON.stringify(next));}catch{}};
   const toggleHomeModule = (id:string,checked:boolean) => {const current=homePrefs.visible;saveHomePrefs({...homePrefs,visible:checked?[...current,id]:current.filter(x=>x!==id)});};
   const moveHomeModule = (from:string,to:string) => {
@@ -286,8 +287,8 @@ export default function App() {
     });
   };
   const restoreHomeModules = () => {const all=permittedModules.map(m=>m.id);saveHomePrefs({visible:all,order:modules.map(m=>m.id)});setContextModule(null);};
-  const activeModule = visibleModules.find(m=>m.id===moduleId) || null;
-  const workingModules = visibleModules.filter(m=>m.table);
+  const activeModule = navigationModules.find(m=>m.id===moduleId) || null;
+  const workingModules = navigationModules.filter(m=>m.table);
   const filteredRows = useMemo(()=>rows.filter(row=>JSON.stringify(row).toLowerCase().includes(query.toLowerCase())),[rows,query]);
   const fieldLabel = (field:Field) => activeModule?.id==="tenders"&&field.name==="employer_entity_id" ? (moduleScope==="issuing"?"پیمانکار جزء / شرکت دعوت‌شونده":"کارفرما") : activeModule?.id==="contracts"&&field.name==="counterparty_entity_id" ? (moduleScope==="downstream"?"پیمانکار جزء":"کارفرما") : field.label;
   const fieldOptions = (field:Field) => activeModule?.id==="tenders"&&moduleScope==="issuing"&&field.name==="status" ? [{value:"draft",label:"پیش‌نویس"},{value:"preparing",label:"در حال تهیه اسناد"},{value:"receiving_offers",label:"در حال دریافت پیشنهادها"},{value:"evaluation",label:"در حال ارزیابی"},{value:"awarded",label:"انتخاب پیمانکار"},{value:"cancelled",label:"لغوشده"}] : field.options;
@@ -647,7 +648,7 @@ export default function App() {
       <div className="side-brand"><div className="brand-symbol small"><Building2 size={22}/></div><div><b>سامانه فنی و مهندسی</b><small>نسخه سازمانی</small></div></div>
       <button className={"side-link "+(!moduleId?"selected":"")} onClick={()=>setModuleId(null)}><LayoutGrid size={18}/> صفحه اصلی</button>
       <div className="side-caption">ماژول‌ها</div>
-      {visibleModules.map(m=><button key={m.id} className={"side-link "+(moduleId===m.id?"selected":"")} onClick={()=>openModule(m.id)}><m.icon size={17}/><span>{m.title}</span></button>)}
+      {navigationModules.map(m=><button key={m.id} className={"side-link "+(moduleId===m.id?"selected":"")} onClick={()=>openModule(m.id)}><m.icon size={17}/><span>{m.title}</span></button>)}
       <div className="sidebar-bottom"><ShieldCheck size={16}/><span>اتصال امن و کنترل دسترسی فعال</span></div>
     </aside>
     <main className="main-area">
