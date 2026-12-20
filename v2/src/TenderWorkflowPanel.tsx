@@ -261,8 +261,8 @@ export function TenderWorkflowPanel({companyId,mode,archiveOnly=false,canCreate,
   if(editorOpen){
     return <div className="tender-workspace" dir="rtl">
       <div className="tender-workspace-head">
-        <div><div className="eyebrow">{mode==="participating"?"فرآیند شرکت در مناقصه":"فرآیند برگزاری مناقصه"}</div><h2>{selected.title}</h2><p>{selected.tender_no||"بدون شماره"} · {p.done.toLocaleString("fa-IR")} از {p.total.toLocaleString("fa-IR")} اقدام انجام‌شده</p></div>
-        <div className="tender-head-actions"><button className="outline-button" onClick={()=>{resetEditor();}}><ArrowRight size={16}/> فهرست پرونده‌ها</button><button className="primary" onClick={()=>void save()} disabled={saving||!canUpdate}><Save size={16}/> ذخیره اطلاعات پایه</button></div>
+        <div><div className="eyebrow">{mode==="participating"?"فرآیند شرکت در مناقصه":"فرآیند برگزاری مناقصه"}</div><h2>{selected?.title||"پرونده جدید مناقصه"}</h2><p>{selected?.tender_no||"شماره پس از ثبت تعیین می‌شود"} · {p.done.toLocaleString("fa-IR")} از {p.total.toLocaleString("fa-IR")} اقدام انجام‌شده</p></div>
+        <div className="tender-head-actions"><button className="outline-button" onClick={()=>{resetEditor();}}><ArrowRight size={16}/> فهرست پرونده‌ها</button><button className="primary" onClick={()=>void save()} disabled={saving||!(selected?canUpdate:canCreate)}><Save size={16}/> ذخیره اطلاعات پایه</button></div>
       </div>
       <div className="tender-progress"><div><span>پیشرفت چک‌لیست</span><b>{p.percent.toLocaleString("fa-IR")}٪</b></div><div className="tender-progress-track"><span style={{width:p.percent+"%"}}/></div></div>
       <div className="tender-tabs"><button className={detailTab==="workflow"?"active":""} onClick={()=>setDetailTab("workflow")}>مراحل و مدارک</button><button className={detailTab==="summary"?"active":""} onClick={()=>setDetailTab("summary")}>خلاصه پرونده</button></div>
@@ -301,7 +301,7 @@ export function TenderWorkflowPanel({companyId,mode,archiveOnly=false,canCreate,
         <label className="wide">شرح محدوده کار / توضیحات<textarea rows={3} value={form.scope_summary} onChange={e=>setForm(v=>({...v,scope_summary:e.target.value}))}/></label>
         <label className="wide">یادداشت پرونده<textarea rows={2} value={form.notes} onChange={e=>setForm(v=>({...v,notes:e.target.value}))}/></label>
       </div>}
-      <div className="tender-workspace-foot"><span>مراحل تکمیل‌شده: {completedSteps.toLocaleString("fa-IR")} از {steps.length.toLocaleString("fa-IR")}</span><button className="primary" onClick={()=>void save()} disabled={saving||!canUpdate}><Save size={16}/>{saving?"در حال ذخیره...":"ذخیره اطلاعات پایه"}</button></div>
+      <div className="tender-workspace-foot"><span>مراحل تکمیل‌شده: {completedSteps.toLocaleString("fa-IR")} از {steps.length.toLocaleString("fa-IR")}</span><button className="primary" onClick={()=>void save()} disabled={saving||!(selected?canUpdate:canCreate)}><Save size={16}/>{saving?"در حال ذخیره...":"ذخیره اطلاعات پایه"}</button></div>
     </div>;
   }
 
