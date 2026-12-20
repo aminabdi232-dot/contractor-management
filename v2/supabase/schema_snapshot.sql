@@ -1086,3 +1086,14 @@ GRANT EXECUTE ON FUNCTION private.attach_project_document_file(uuid,text) TO aut
 GRANT EXECUTE ON FUNCTION public.accept_company_invitations() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.attach_project_document_file(uuid,text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.create_company_with_owner(text) TO authenticated;
+
+-- Tender and contract direction categories (2026-12-20)
+ALTER TABLE public.tenders ADD COLUMN IF NOT EXISTS tender_role text NOT NULL DEFAULT 'participating';
+ALTER TABLE public.tenders DROP CONSTRAINT IF EXISTS tenders_tender_role_check;
+ALTER TABLE public.tenders ADD CONSTRAINT tenders_tender_role_check CHECK (tender_role IN ('participating','issuing'));
+ALTER TABLE public.contracts ADD COLUMN IF NOT EXISTS contract_role text NOT NULL DEFAULT 'upstream';
+ALTER TABLE public.contracts DROP CONSTRAINT IF EXISTS contracts_contract_role_check;
+ALTER TABLE public.contracts ADD CONSTRAINT contracts_contract_role_check CHECK (contract_role IN ('upstream','downstream'));
+UPDATE public.contracts SET contract_role='downstream' WHERE contract_kind IN ('subcontract','secondary_subcontract');
+CREATE INDEX IF NOT EXISTS tenders_company_role_created_idx ON public.tenders(company_id,tender_role,created_at DESC);
+CREATE INDEX IF NOT EXISTS contracts_company_role_created_idx ON public.contracts(company_id,contract_role,created_at DESC);
