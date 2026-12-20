@@ -168,3 +168,17 @@ td{color:#243b56}
 .inline-entity-fields input,.inline-entity-fields select{width:100%;min-width:0}
 .inline-entity-actions{display:flex;justify-content:flex-start;margin-top:14px}
 @media(max-width:640px){.inline-entity-fields{grid-template-columns:1fr}}
+
+
+/* Click-to-select year and month in the Jalali date picker */
+.calendar-head-selectors{display:flex;align-items:center;gap:5px}
+.calendar-head-selectors button{border:0;background:transparent;color:#183451;border-radius:7px;padding:6px 8px;font:800 12px "Vazirmatn",Tahoma,sans-serif}
+.calendar-head-selectors button:hover,.calendar-head-selectors button.active{background:#e5f3ef;color:#087568}
+.calendar-choice-grid{display:grid;gap:7px;min-height:180px;align-content:center;padding:5px 1px}
+.calendar-choice-grid.months{grid-template-columns:repeat(3,minmax(0,1fr))}
+.calendar-choice-grid.years{grid-template-columns:repeat(3,minmax(0,1fr))}
+.calendar-choice-grid button{height:39px;border:1px solid #e8edf2;border-radius:9px;background:#f7f9fb;color:#344b62;font:600 11px "Vazirmatn",Tahoma,sans-serif}
+.calendar-choice-grid button:hover{border-color:#9acdbd;background:#edf8f4}
+.calendar-choice-grid button.chosen{background:#087d70;border-color:#087d70;color:#fff;font-weight:800}
+.company-delete-button{width:100%;justify-content:center;margin-top:3px;padding:10px 12px}
+.company-picker-card .company-delete-button{font-family:"Vazirmatn",Tahoma,sans-serif}
