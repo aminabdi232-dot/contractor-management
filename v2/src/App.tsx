@@ -542,7 +542,7 @@ export default function App() {
   }
   function cellLabel(field:string,value:any,fieldDef?:Field){
     if(value===null||value===undefined||value==="")return "—";
-    if(fieldDef?.type==="date"){const d=new Date(String(value).slice(0,10)+"T12:00:00Z");return Number.isNaN(d.getTime())?String(value):jalaliDisplay.format(d);}
+    const rawDate=String(value);\n    if(fieldDef?.type==="date"||/^\\d{4}-\\d{2}-\\d{2}(?:$|T)/.test(rawDate)){const d=new Date(rawDate.slice(0,10)+"T12:00:00Z");return Number.isNaN(d.getTime())?rawDate:jalaliDisplay.format(d);}
     if(fieldDef?.type==="number"){const n=Number(value);return Number.isFinite(n)?n.toLocaleString("fa-IR"):String(value);}
     const all=fieldDef?.options||[];
     if(all.length)return all.find(o=>o.value===value)?.label||pretty(value);
