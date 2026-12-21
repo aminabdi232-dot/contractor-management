@@ -56,7 +56,7 @@ function makeArticles(f:FormData,projectName=""):Article[]{
 }
 function Field({label,children,wide=false}:{label:string;children:any;wide?:boolean}){return <label style={{display:"flex",flexDirection:"column",gap:7,minWidth:0,gridColumn:wide?"1 / -1":undefined,fontSize:13,fontWeight:700,color:"#344b57"}}>{label}{children}</label>;}
 const inputStyle:React.CSSProperties={width:"100%",minWidth:0,border:"1px solid #d7e0e5",borderRadius:10,padding:"10px 12px",font:"inherit",fontWeight:400,color:"#1e3440",background:"#fff",boxSizing:"border-box"};
-const contractDocumentStyles=\`
+const contractDocumentStyles=`
 .contract-document{direction:rtl;background:#fff;color:#172d39;font-family:'B Nazanin',serif;font-size:16pt;line-height:1.85;text-align:justify}
 .contract-document .doc-head{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:1.5px solid #314f4a;padding-bottom:10px;margin-bottom:18px;font-size:13pt}
 .contract-document .doc-title{text-align:center;font-size:22pt;font-weight:bold;margin:16px 0 20px}
@@ -69,7 +69,7 @@ const contractDocumentStyles=\`
 .contract-document .article-body p{margin:0 0 7px;text-indent:0}
 .contract-document .signatures{display:grid;grid-template-columns:1fr 1fr;gap:28px;margin-top:34px;break-inside:avoid}
 .contract-document .signature{border-top:1px solid #7b8985;padding-top:8px;text-align:center;min-height:70px}
-\`;
+`;
 function buildContractMarkup(form:FormData,articles:Article[],parentLabel:string,projectName:string,contractorName:string){
  const fa=(n:number)=>String(n).replace(/[0-9]/g,d=>"۰۱۲۳۴۵۶۷۸۹"[Number(d)]);
  const money=grouped(form.amount)+" "+(form.currency==="IRR"?"ریال":form.currency==="IRT"?"تومان":form.currency);
