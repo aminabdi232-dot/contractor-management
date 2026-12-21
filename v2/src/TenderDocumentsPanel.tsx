@@ -211,7 +211,7 @@ export function TenderDocumentsPanel({companyId,companyName,tender,base,canUpdat
   return <div className="tender-documents-panel" dir="rtl">
   return <div className="tender-documents-panel" dir="rtl">
     <section className="td-card">
-      <div className="td-card-head"><div><b>تنظیمات پیش‌فرض معاملات شرکت</b><small>یک‌بار تعریف می‌شوند و در همه مناقصه‌ها استفاده خواهند شد. تغییرات اختصاصی هر مناقصه مستقل است.</small></div><span className="td-chip">{defaultsLoaded?"بارگذاری شد":"در حال دریافت..."}</span></div>
+      <div className="td-card-head"><div><b>تنظیمات پیش‌فرض معاملات شرکت</b></div><span className="td-chip">{defaultsLoaded?"بارگذاری شد":"در حال دریافت..."}</span></div>
       <div className="td-grid">
         <label>حداکثر معامله کوچک (ریال)<input value={faNum(Number(companyDefaults.thresholds.small)||0)} onChange={e=>setCompanyDefaults((v:any)=>({...v,thresholds:{...v.thresholds,small:parseAmount(e.target.value)}}))}/></label>
         <label>حداکثر معامله متوسط (ریال)<input value={faNum(Number(companyDefaults.thresholds.medium)||0)} onChange={e=>setCompanyDefaults((v:any)=>({...v,thresholds:{...v.thresholds,medium:parseAmount(e.target.value)}}))}/></label>
@@ -225,11 +225,11 @@ export function TenderDocumentsPanel({companyId,companyName,tender,base,canUpdat
       <div className="td-actions"><button className="primary" type="button" disabled={!canManageDefaults||saving||!defaultsLoaded} onClick={saveCompanyDefaults}><Save size={15}/> ذخیره تنظیمات پیش‌فرض شرکت</button></div>
     </section>
     <section className="td-card">
-      <div className="td-card-head"><div><b>اطلاعات این مناقصه</b><small>در حالت پیش‌فرض اطلاعات شرکت استفاده می‌شود؛ برای تغییر مستقل، گزینه را خاموش کن.</small></div></div>
+      <div className="td-card-head"><div><b>اطلاعات این مناقصه</b></div></div>
       <label className="td-wide"><input type="checkbox" checked={useCompanyDefaults} onChange={e=>{const on=e.target.checked;setUseCompanyDefaults(on);if(on)setCommittee((v:any)=>({...v,thresholds:companyDefaults.thresholds,members:companyDefaults.commission_members,technical_members:companyDefaults.technical_members,quorum_rule:companyDefaults.quorum_rule}));}}/> استفاده از تنظیمات پیش‌فرض شرکت</label>
     </section>
     <section className="td-card">
-      <div className="td-card-head"><div><b>طبقه‌بندی معامله و مرجع تصویب</b><small>بر اساس راهنمای ارسالی. نصاب‌های مالی اولیه مربوط به سال ۱۴۰۴ هستند و باید با آخرین مصوبه شرکت به‌روزرسانی شوند.</small></div><span className="td-chip">{category?categoryLabels[category]:"نیازمند برآورد"}</span></div>
+      <div className="td-card-head"><div><b>طبقه‌بندی معامله و مرجع تصویب</b></div><span className="td-chip">{category?categoryLabels[category]:"نیازمند برآورد"}</span></div>
       <label className="td-wide">مبنای نصاب مالی<input value={thresholds.basis||""} disabled={useCompanyDefaults} onChange={e=>updateCommittee("thresholds",{...thresholds,basis:e.target.value})}/></label>
       <div className="td-grid">
         <label>حداکثر معامله کوچک (ریال)<input inputMode="numeric" value={faNum(Number(thresholds.small)||0)} disabled={useCompanyDefaults} onChange={e=>updateCommittee("thresholds",{...thresholds,small:parseAmount(e.target.value)})}/></label>
@@ -241,7 +241,7 @@ export function TenderDocumentsPanel({companyId,companyName,tender,base,canUpdat
     </section>
 
     <section className="td-card">
-      <div className="td-card-head"><div><b>ترکیب کمیسیون معاملات</b><small>ترکیب پیش‌فرض از فایل شما وارد شده و قابل اصلاح است. حق رأی و حضور هر عضو جداگانه ثبت می‌شود.</small></div><button type="button" className="outline-button" disabled={!canUpdate||useCompanyDefaults} onClick={addMember}><Plus size={14}/> افزودن عضو</button></div>
+      <div className="td-card-head"><div><b>ترکیب کمیسیون معاملات</b></div><button type="button" className="outline-button" disabled={!canUpdate||useCompanyDefaults} onClick={addMember}><Plus size={14}/> افزودن عضو</button></div>
       <div className="td-members">{(committee.members||[]).map((m:Member,i:number)=><div className="td-member" key={i}>
         <input aria-label="نام عضو" placeholder="نام و نام خانوادگی" value={m.name} disabled={useCompanyDefaults} onChange={e=>updateMember(i,"name",e.target.value)}/>
         <input aria-label="سمت عضو" placeholder="سمت" value={m.title} disabled={useCompanyDefaults} onChange={e=>updateMember(i,"title",e.target.value)}/>
@@ -272,17 +272,13 @@ export function TenderDocumentsPanel({companyId,companyName,tender,base,canUpdat
         <label>مبلغ پیشنهاد برنده (ریال)<input inputMode="numeric" value={committee.winner_price?faNum(parseAmount(committee.winner_price)):""} onChange={e=>updateCommittee("winner_price",String(parseAmount(e.target.value)))} /></label>
       </div>
       <label className="td-wide">متن مصوبه و تصمیم نهایی<textarea rows={4} value={committee.decision||""} onChange={e=>updateCommittee("decision",e.target.value)}/></label>
-      <div className="td-technical"><b>ترکیب کمیته فنی و بازرگانی</b><small>اعضای پیشنهادی فایل راهنما. هر نفر را در یک خط وارد کن.</small><textarea rows={5} value={(committee.technical_members||DEFAULT_TECHNICAL).join("\n")} disabled={useCompanyDefaults} onChange={e=>updateCommittee("technical_members",toLines(e.target.value))}/></div>
+      <div className="td-technical"><b>ترکیب کمیته فنی و بازرگانی</b><textarea rows={5} value={(committee.technical_members||DEFAULT_TECHNICAL).join("\n")} disabled={useCompanyDefaults} onChange={e=>updateCommittee("technical_members",toLines(e.target.value))}/></div>
       <div className="td-actions"><button className="primary" type="button" disabled={!canUpdate||saving} onClick={saveAll}><Save size={15}/>{saving?"در حال ذخیره...":"ذخیره اطلاعات کمیسیون"}</button></div>
     </section>
 
-    <section className="td-card">
-      <div className="td-card-head"><div><b>فونت اسناد PDF</b><small>فونت B Nazanin از فایل راهنمای ارسالی استخراج شده و مستقیماً داخل بسته نرم‌افزار قرار گرفته است؛ در خروجی PDF نیز به‌صورت داده فونت تعبیه می‌شود.</small></div><span className={"td-chip "+(fontReady?"success":"warning")}>{fontReady?"B Nazanin آماده است":"در حال بارگذاری فونت..."}</span></div>
-      <div className="td-font-note">برای حفظ یکسانی نمایش در رایانه‌های مختلف، نیازی به نصب فونت روی سیستم کاربر نیست.</div>
-    </section>
 
     <section className="td-card">
-      <div className="td-card-head"><div><b>تولید خودکار اسناد مناقصه</b><small>اطلاعات پایه مناقصه، مشخصات شرکت و داده‌های کمیسیون در پیش‌نویس‌ها درج می‌شوند. متن هر سند قابل اصلاح است.</small></div><button className="primary" type="button" onClick={generateDocs}><FileText size={15}/> {docs.length?"بازسازی پیش‌نویس‌ها":"ساخت پیش‌نویس اسناد"}</button></div>
+      <div className="td-card-head"><div><b>تولید خودکار اسناد مناقصه</b></div><button className="primary" type="button" onClick={generateDocs}><FileText size={15}/> {docs.length?"بازسازی پیش‌نویس‌ها":"ساخت پیش‌نویس اسناد"}</button></div>
       {docs.length===0?<div className="td-empty">هنوز پیش‌نویسی ساخته نشده است. ابتدا اطلاعات پایه و کمیسیون را ذخیره و سپس اسناد را تولید کن.</div>:<>
         <div className="td-doc-layout">
           <div className="td-doc-list">{docs.map(d=><button type="button" key={d.id} className={activeDoc===d.id?"active":""} onClick={()=>setActiveDoc(d.id)}><FileText size={15}/>{d.title}</button>)}</div>
@@ -290,7 +286,6 @@ export function TenderDocumentsPanel({companyId,companyName,tender,base,canUpdat
         </div>
         <div className="td-actions"><button className="primary" type="button" onClick={saveAll} disabled={!canUpdate||saving}><Save size={15}/> ذخیره متن اسناد</button><button type="button" className="outline-button" onClick={()=>void printDocuments(docs)} disabled={!fontReady}><Download size={15}/> خروجی PDF همه اسناد</button></div>
       </>}
-      {!fontReady&&<small className="td-font-note">در حال آماده‌سازی فونت تعبیه‌شده B Nazanin...</small>}
     </section>
   </div>;
 }
