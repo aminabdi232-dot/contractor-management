@@ -899,3 +899,14 @@ td{color:#243b56}
 .app-shell .tender-tabs button:disabled{opacity:.48;cursor:not-allowed;filter:grayscale(.3)}
 @media(max-width:850px){.app-shell .td-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.app-shell .td-doc-layout{grid-template-columns:1fr}.app-shell .td-doc-list{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:620px){.app-shell .td-card{padding:13px}.app-shell .td-grid{grid-template-columns:1fr}.app-shell .td-member{grid-template-columns:1fr 1fr}.app-shell .td-card-head{flex-direction:column}.app-shell .td-doc-list{grid-template-columns:1fr}.app-shell .td-doc-title{align-items:flex-start;flex-direction:column}}
+
+/* Compact step navigation for the subcontract contract builder */
+.contract-builder-panel .contract-step-nav{display:flex;flex-wrap:wrap;align-items:stretch;gap:8px;margin:14px 0 0}
+.contract-builder-panel .contract-step-nav .scope-choice-card{flex:0 1 auto;width:max-content;max-width:100%;min-height:0;padding:8px 12px;gap:3px;border-radius:11px;box-shadow:0 3px 10px #19344c0b}
+.contract-builder-panel .contract-step-nav .scope-choice-card b{font-size:12px!important;line-height:1.55}
+.contract-builder-panel .contract-step-nav .scope-choice-card small{font-size:10.5px!important;line-height:1.5;max-width:260px;overflow-wrap:anywhere}
+.contract-builder-panel .contract-step-nav .scope-choice-card:hover{transform:translateY(-1px)}
+.contract-builder-panel .contract-inline-entity{margin:0 0 12px;background:#f2f7fa;border:1px solid #d6e3eb}
+.contract-builder-panel .contract-inline-entity .inline-entity-heading{color:#24445b}
+.contract-builder-panel .contract-inline-entity .inline-entity-fields label{color:#526a7c}
+.contract-builder-panel .contract-inline-entity .inline-entity-fields input,.contract-builder-panel .contract-inline-entity .inline-entity-fields select{background:#fff;color:#203a50;border:1px solid #d4e0e9;border-radius:8px;padding:9px}
