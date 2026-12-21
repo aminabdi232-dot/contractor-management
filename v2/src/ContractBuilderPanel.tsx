@@ -92,7 +92,7 @@ function makeArticles(f:FormData,projectName=""):Article[]{
  {label:"تحویل مرحله‌ای و رفع punch list",text:"پیمانکار مکلف است هر بخش از کار را پس از تکمیل، برای بازدید و تحویل مرحله‌ای معرفی نموده و کلیه موارد نقص و نواقص مندرج در فهرست نواقص را در مهلت مقرر برطرف کند."}
  ];
  options[6]=[...generalObligations,...typeObligations];
- return articleTitles.map((title,i)=>{const normalized=texts[i].replace(/\\n[۰-۹0-9]+-\\s*/g," ").replace(/\\n+/g," ").replace(/\\s{2,}/g," ").trim();return {id:"article_"+(i+1),title,text:normalized,defaultText:normalized,enabled:true,suggestions:options[i]||[]};});
+ return articleTitles.map((title,i)=>{const normalized=texts[i].replace(/\n[۰-۹0-9]+-\s*/g," ").replace(/\n+/g," ").replace(/\s{2,}/g," ").trim();return {id:"article_"+(i+1),title,text:normalized,defaultText:normalized,enabled:true,suggestions:options[i]||[]};});
 }
 function Field({label,children,wide=false}:{label:string;children:any;wide?:boolean}){return <label style={{display:"flex",flexDirection:"column",gap:7,minWidth:0,gridColumn:wide?"1 / -1":undefined,fontSize:13,fontWeight:700,color:"#344b57"}}>{label}{children}</label>;}
 const inputStyle:React.CSSProperties={width:"100%",minWidth:0,border:"1px solid #d7e0e5",borderRadius:10,padding:"10px 12px",font:"inherit",fontWeight:400,color:"#1e3440",background:"#fff",boxSizing:"border-box"};
