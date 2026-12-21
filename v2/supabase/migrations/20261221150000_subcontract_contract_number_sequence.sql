@@ -7,11 +7,18 @@ create table if not exists public.subcontract_contract_sequences (
 );
 
 alter table public.subcontract_contract_sequences enable row level security;
+grant select,insert,update on public.subcontract_contract_sequences to authenticated;
+drop policy if exists subcontract_sequence_select on public.subcontract_contract_sequences;
+create policy subcontract_sequence_select on public.subcontract_contract_sequences for select to authenticated using (private.has_module_permission(company_id,'contracts','view'));
+drop policy if exists subcontract_sequence_insert on public.subcontract_contract_sequences;
+create policy subcontract_sequence_insert on public.subcontract_contract_sequences for insert to authenticated with check (private.has_module_permission(company_id,'contracts','create'));
+drop policy if exists subcontract_sequence_update on public.subcontract_contract_sequences;
+create policy subcontract_sequence_update on public.subcontract_contract_sequences for update to authenticated using (private.has_module_permission(company_id,'contracts','create')) with check (private.has_module_permission(company_id,'contracts','create'));
 
 create or replace function public.next_subcontract_no(p_company_id uuid,p_parent_contract_id uuid)
 returns text
 language plpgsql
-security definer
+security invoker
 set search_path = ''
 as $$
 declare
