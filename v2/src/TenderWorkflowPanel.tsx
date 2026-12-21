@@ -16,7 +16,6 @@ type Props = {
   canUpdate: boolean;
   canDelete: boolean;
   canManageDefaults: boolean;
-  canManageDefaults: boolean;
   notify: (message: string) => void;
   onBack: () => void;
 };
@@ -296,7 +295,7 @@ export function TenderWorkflowPanel({companyId,companyName,mode,archiveOnly=fals
       </div>
       <div className="tender-progress"><div><span>پیشرفت چک‌لیست</span><b>{p.percent.toLocaleString("fa-IR")}٪</b></div><div className="tender-progress-track"><span style={{width:p.percent+"%"}}/></div></div>
       <div className="tender-tabs"><button className={detailTab==="summary"?"active":""} onClick={()=>setDetailTab("summary")}>۱. اطلاعات پایه مناقصه</button><button className={detailTab==="workflow"?"active":""} onClick={()=>setDetailTab("workflow")}>۲. مراحل و مدارک</button>{mode==="issuing"&&<button className={detailTab==="documents"?"active":""} onClick={()=>setDetailTab("documents")} disabled={!selected}>۳. اسناد و کمیسیون معاملات</button>}</div>
-      {detailTab==="documents"&&selected&&mode==="issuing"?<TenderDocumentsPanel companyId={companyId} companyName={companyName} tender={{...selected,project_name:projects.find(x=>x.id===form.project_id)?.name||""}} base={{...form,project_name:projects.find(x=>x.id===form.project_id)?.name||""}} canUpdate={canUpdate} notify={notify} onSaved={workflowData=>setSelected(current=>current?({...current,workflow_data:workflowData}):current)}/>:detailTab==="workflow"?<>
+      {detailTab==="documents"&&selected&&mode==="issuing"?<TenderDocumentsPanel companyId={companyId} companyName={companyName} tender={{...selected,project_name:projects.find(x=>x.id===form.project_id)?.name||""}} base={{...form,project_name:projects.find(x=>x.id===form.project_id)?.name||""}} canUpdate={canUpdate} canManageDefaults={canManageDefaults} notify={notify} onSaved={workflowData=>setSelected(current=>current?({...current,workflow_data:workflowData}):current)}/>:detailTab==="workflow"?<>
         <div className="tender-steps">{steps.map((step,index)=>{
           const done=step.tasks.filter(t=>checklist[t.id]).length;
           const isOpen=expanded===step.id;
