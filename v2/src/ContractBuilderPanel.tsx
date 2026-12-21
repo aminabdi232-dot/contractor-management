@@ -66,6 +66,5 @@ export function ContractBuilderPanel({companyId,canCreate,canUpdate,canCreateEnt
 </div>
 
    <section className="advanced-card"><div className="advanced-title"><div><h2>پیش‌نمایش متن قرارداد</h2><p>این متن پیش‌نویس اولیه است و پیش از امضا باید با نمونه‌ها و شرایط واقعی تطبیق داده شود.</p></div><FileText size={22}/></div><pre style={{whiteSpace:"pre-wrap",fontFamily:"'B Nazanin',serif",lineHeight:2,background:"#fbfcfe",padding:18,borderRadius:12}}>{contractText()}</pre><div style={{display:"flex",gap:10,flexWrap:"wrap"}}><button className="primary" disabled={saving||(!canCreate&&!savedId)} onClick={()=>void saveContract()}><Save size={16}/>{saving?"در حال ذخیره...":savedId?"به‌روزرسانی پیش‌نویس":"ذخیره پیش‌نویس قرارداد"}</button><button className="outline-button" onClick={onBack}>بازگشت</button></div></section>
-  </section>
  </div>;
 }
