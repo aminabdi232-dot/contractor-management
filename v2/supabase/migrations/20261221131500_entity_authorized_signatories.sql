@@ -1,0 +1,1 @@
+alter table public.entities add column if not exists authorized_signatories jsonb not null default '[]'::jsonb;
