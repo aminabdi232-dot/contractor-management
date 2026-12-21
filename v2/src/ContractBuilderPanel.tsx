@@ -94,7 +94,7 @@ export function ContractBuilderPanel({companyId,canCreate,canUpdate,canCreateEnt
   const data=row.contract_data||{};
   if(Array.isArray(data.steps)&&data.steps.length)setSteps(data.steps);
   setValues(data.values||{});
-  setForm({...empty,...(data.form||{}),contract_no:"",title:"نسخه جدید - "+(row.title||data.form?.title||""),amount:String(row.contract_amount??data.form?.amount??""),start_date:row.start_date||data.form?.start_date||"",end_date:row.end_date||data.form?.end_date||"",counterparty_entity_id:row.counterparty_entity_id||data.form?.counterparty_entity_id||"",parent_contract_id:row.parent_contract_id||data.form?.parent_contract_id||"",project_id:row.project_id||data.form?.project_id||""});
+  setForm({...empty,...(data.form||{}),contract_no:"",title:"نسخه جدید - "+(row.title||data.form?.title||""),amount:String(row.contract_amount??data.form?.amount??""),start_date:row.start_date||data.form?.start_date||"",end_date:row.end_date||data.form?.end_date||"",counterparty_entity_id:row.counterparty_entity_id||data.form?.counterparty_entity_id||"",parent_contract_id:"",project_id:row.project_id||data.form?.project_id||""});
   setSavedId("");
   setViewingDraft(null);
   setStepIndex(0);
