@@ -47,7 +47,7 @@ td,th{border:1px solid #d5e1dc;padding:6px 9px}
 <body>
 ${contentHtml}
 <script>
-window.addEventListener("load",()=>document.fonts.load("17pt BNazanin").then(()=>{window.focus();window.print();}));
+window.addEventListener("afterprint",()=>{try{window.close();}finally{if(window.opener&&!window.opener.closed)window.opener.focus();}});\nwindow.addEventListener("load",()=>document.fonts.load("17pt BNazanin").then(()=>{window.focus();window.print();}));
 </script>
 </body>
 </html>`;
