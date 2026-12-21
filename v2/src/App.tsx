@@ -550,7 +550,7 @@ export default function App() {
     const {data,error}=await supabase.from("contracts").insert(payload).select("*").single();
     if(error)throw error;
     if(moduleScope===data.contract_role)setRows(current=>[data,...current]);
-    notify("قرارداد جدید از روی قرارداد مبنا ایجاد شد؛ شماره مستقل می‌گیرد و سوابق مالی، الحاقیه‌ها و فایل امضاشده منتقل نشدند.");
+    notify("نسخه جدید قرارداد ایجاد شد؛ قرارداد مبنا دست‌نخورده ماند و سوابق مالی، الحاقیه‌ها و فایل امضاشده منتقل نشدند.");
   }
   async function copyContract(row:Row){
     if(!company||!modulePermissions.contracts?.can_create)return;
