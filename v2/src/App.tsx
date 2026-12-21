@@ -280,7 +280,7 @@ export default function App() {
 
   useEffect(()=>{
     if(!company){setHomePrefs({visible:modules.map(m=>m.id),order:modules.map(m=>m.id)});return;}
-    try {const raw=localStorage.getItem("eng-v2-home-"+company.id);if(raw){const parsed=JSON.parse(raw);setHomePrefs({visible:Array.isArray(parsed.visible)?parsed.visible:modules.map(m=>m.id),order:Array.isArray(parsed.order)?parsed.order:modules.map(m=>m.id)});}else setHomePrefs({visible:modules.map(m=>m.id),order:modules.map(m=>m.id)});}catch{setHomePrefs({visible:modules.map(m=>m.id),order:modules.map(m=>m.id)});}
+    try {const raw=localStorage.getItem("eng-v2-home-"+company.id);if(raw){const parsed=JSON.parse(raw);const hasAmendments=Array.isArray(parsed.order)&&parsed.order.includes("amendments");const next={visible:Array.isArray(parsed.visible)?(hasAmendments?parsed.visible:[...parsed.visible,"amendments"]):modules.map(m=>m.id),order:Array.isArray(parsed.order)?(hasAmendments?parsed.order:[...parsed.order,"amendments"]):modules.map(m=>m.id)};setHomePrefs(next);if(!hasAmendments)localStorage.setItem("eng-v2-home-"+company.id,JSON.stringify(next));}else setHomePrefs({visible:modules.map(m=>m.id),order:modules.map(m=>m.id)});}catch{setHomePrefs({visible:modules.map(m=>m.id),order:modules.map(m=>m.id)});}
     setCustomizeHome(false);setContextModule(null);
   },[company?.id]);
 
@@ -552,7 +552,7 @@ export default function App() {
       }
       const newTitle=String(row.title||"قرارداد")+" - نسخه جدید";
       const sourceData:any=row.contract_data&&typeof row.contract_data==="object"?JSON.parse(JSON.stringify(row.contract_data)):{};
-      if(sourceData.form)sourceData.form={...sourceData.form,contract_no:"",title:newTitle,parent_contract_id:parentId||""};
+      if(sourceData.form)sourceData.form={...sourceData.form,contract_no:"",title:newTitle,sign_date:"",parent_contract_id:parentId||""};
       const sourceText=String(row.generated_contract_text||"");
       const generatedText=sourceText?sourceText.split(String(row.title||"")).join(newTitle):null;
       const payload={company_id:company.id,project_id:row.project_id||null,tender_id:null,parent_contract_id:parentId,contract_no:null,title:newTitle,contract_kind:row.contract_kind||"main",contract_role:row.contract_role||moduleScope||"upstream",counterparty_entity_id:row.counterparty_entity_id||null,contract_amount:row.contract_amount||0,currency:row.currency||"IRR",sign_date:null,start_date:row.start_date||null,end_date:row.end_date||null,status:"draft",description:row.description||null,contract_data:sourceData,generated_contract_text:generatedText};
