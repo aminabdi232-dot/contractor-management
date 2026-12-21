@@ -33,7 +33,7 @@ const modules: ModuleDef[] = [
     {name:"entity_type",label:"نوع موجودیت",type:"select",required:true,options:[{value:"organization",label:"سازمان / شرکت"},{value:"person",label:"شخص حقیقی"}]},
     {name:"display_name",label:"نام و نام خانوادگی / نام شرکت",required:true},{name:"first_name",label:"نام"},{name:"last_name",label:"نام خانوادگی"},
     {name:"national_id",label:"کد ملی"},{name:"registration_no",label:"شماره ثبت"},{name:"economic_code",label:"کد اقتصادی"},
-    {name:"phone",label:"تلفن ثابت"},{name:"mobile",label:"تلفن همراه"},{name:"email",label:"ایمیل"},{name:"address",label:"نشانی",type:"textarea"},{name:"notes",label:"توضیحات",type:"textarea"}
+    {name:"phone",label:"تلفن ثابت"},{name:"mobile",label:"تلفن همراه"},{name:"email",label:"ایمیل"},{name:"authorized_signatories",label:"صاحبان امضا (هر خط: نام | سمت)",type:"textarea"},{name:"address",label:"نشانی",type:"textarea"},{name:"notes",label:"توضیحات",type:"textarea"}
   ]},
   { id: "tenders", title: "مناقصات", desc: "ثبت و پیگیری مناقصات مستقل یا مرتبط با پروژه", icon: ClipboardList, table: "tenders", columns: ["tender_no","title","tender_type","estimated_amount","submission_deadline","status"], fields: [
     {name:"tender_no",label:"شماره مناقصه"},{name:"title",label:"عنوان مناقصه",required:true},{name:"project_id",label:"پروژه مرتبط (اختیاری)",type:"select",lookup:"projects"},
@@ -482,7 +482,7 @@ export default function App() {
   function openForm(row:Row|null=null){
     setEditing(row);
     const next:Record<string,string>={};
-    (activeModule?.fields||[]).forEach(f=>{next[f.name]=row?.[f.name]===null||row?.[f.name]===undefined?"":String(row[f.name]);});
+    (activeModule?.fields||[]).forEach(f=>{const value=row?.[f.name];next[f.name]=value===null||value===undefined?"":f.name==="authorized_signatories"&&Array.isArray(value)?value.map((s:any)=>String(s.name||"")+" | "+String(s.title||"")).join("\\n"):String(value);});
     if(!row&&activeModule?.id==="contracts"&&moduleScope==="downstream")next.contract_kind="subcontract";
     if(!row&&activeModule?.id==="contracts"&&moduleScope==="upstream")next.contract_kind="main";
     setForm(next);setSelectedFile(null);setModal(true);
@@ -543,7 +543,7 @@ export default function App() {
       if(f.readOnly)return;
       const value=form[f.name]?.trim()||null;
       if(value===null)return;
-      payload[f.name]=["can_view","can_create","can_update","can_delete","is_active"].includes(f.name)?value==="true":f.type==="number"?Number(normalizeNumeric(value)):value;
+      payload[f.name]=f.name==="authorized_signatories"?value.split(/\\r?\\n/).map(line=>{const parts=line.split("|");return {name:(parts[0]||"").trim(),title:(parts.slice(1).join("|")||"").trim()};}).filter((s:any)=>s.name):["can_view","can_create","can_update","can_delete","is_active"].includes(f.name)?value==="true":f.type==="number"?Number(normalizeNumeric(value)):value;
     });
     try{
       const result=editing
