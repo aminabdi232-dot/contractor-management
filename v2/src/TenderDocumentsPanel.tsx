@@ -192,7 +192,8 @@ export function TenderDocumentsPanel({companyId,companyName,tender,base,canUpdat
   const updateMember=(index:number,key:string,value:any)=>setCommittee((v:any)=>({...v,members:v.members.map((m:Member,i:number)=>i===index?{...m,[key]:value}:m)}));
   const addMember=()=>setCommittee((v:any)=>({...v,members:[...v.members,{name:"",title:"عضو کمیسیون",voting:true,present:false}]}));
   const generateDocs=async()=>{
-    if(!defaultsLoaded){notify("تنظیمات پیش‌فرض هنوز بارگذاری نشده است.");return;}\n    if(!base.title?.trim()){notify("ابتدا عنوان مناقصه را در اطلاعات پایه تکمیل کن.");return;}
+    if(!defaultsLoaded){notify("تنظیمات پیش‌فرض هنوز بارگذاری نشده است.");return;}
+    if(!base.title?.trim()){notify("ابتدا عنوان مناقصه را در اطلاعات پایه تکمیل کن.");return;}
     const generated=makeDocs({base:{...base,project_name:tender.project_name},companyName,committee:{...committee,transaction_class:category,transaction_class_label:categoryLabels[category]||"",authority:committee.authority_manual?committee.authority:authority,quorum_met:quorumMet}});
     setDocs(generated);setActiveDoc(generated[0]?.id||"");
     await saveState(committee,generated);
@@ -208,7 +209,6 @@ export function TenderDocumentsPanel({companyId,companyName,tender,base,canUpdat
     }catch(error:any){notify("ساخت خروجی PDF ناموفق بود: "+(error.message||"خطای نامشخص"));}
   };
 
-  return <div className="tender-documents-panel" dir="rtl">
   return <div className="tender-documents-panel" dir="rtl">
     <section className="td-card">
       <div className="td-card-head"><div><b>تنظیمات پیش‌فرض معاملات شرکت</b></div><span className="td-chip">{defaultsLoaded?"بارگذاری شد":"در حال دریافت..."}</span></div>
