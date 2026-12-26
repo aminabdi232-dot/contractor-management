@@ -2,7 +2,7 @@ import { useState } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 
 const jalaliFormatter = new Intl.DateTimeFormat("en-US-u-ca-persian-nu-latn", { year: "numeric", month: "numeric", day: "numeric", timeZone: "UTC" });
-const jalaliDisplay = new Intl.DateTimeFormat("fa-IR-u-ca-persian", { year: "numeric", month: "long", day: "numeric", timeZone: "UTC" });
+const jalaliDisplay = new Intl.DateTimeFormat("en-US-u-ca-persian-nu-latn", { year: "numeric", month: "2-digit", day: "2-digit", timeZone: "UTC" });
 const weekDaysFa = ["ش", "ی", "د", "س", "چ", "پ", "ج"];
 
 function dateAtUtc(value: Date) { return new Date(Date.UTC(value.getUTCFullYear(), value.getUTCMonth(), value.getUTCDate(), 12)); }
@@ -25,7 +25,10 @@ export function formatJalaliDate(value: string | null | undefined) {
   if (!value) return "—";
   const datePart = String(value).slice(0, 10);
   const date = new Date(datePart + "T12:00:00Z");
-  return Number.isNaN(date.getTime()) ? String(value) : jalaliDisplay.format(date);
+  if (Number.isNaN(date.getTime())) return String(value);
+  const parts = jalaliDisplay.formatToParts(date);
+  const part = (type: string) => parts.find(p => p.type === type)?.value || "00";
+  return `${part("year")}/${part("month").padStart(2, "0")}/${part("day").padStart(2, "0")}`;
 }
 
 export function PersianDatePicker({ value, onChange }: { value: string; onChange: (value: string) => void }) {
