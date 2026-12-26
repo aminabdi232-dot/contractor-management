@@ -299,7 +299,7 @@ export default function App() {
       }
     })();
     return ()=>{alive=false;};
-  },[user]);
+  },[user?.id]);
 
   useEffect(()=>{
     if(!user||!company)return;
