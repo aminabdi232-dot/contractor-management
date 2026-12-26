@@ -811,6 +811,7 @@ export type Database = {
       }
       entities: {
         Row: {
+          authorized_signatories: Json
           address: string | null
           company_id: string
           created_at: string
@@ -831,6 +832,8 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          authorized_signatories?: Json
+          authorized_signatories?: Json
           address?: string | null
           company_id: string
           created_at?: string
