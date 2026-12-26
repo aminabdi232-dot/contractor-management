@@ -243,24 +243,25 @@ export default function App() {
   const fieldOptions = (field:Field) => activeModule?.id==="tenders"&&moduleScope==="issuing"&&field.name==="status" ? [{value:"draft",label:"پیش‌نویس"},{value:"preparing",label:"در حال تهیه اسناد"},{value:"receiving_offers",label:"در حال دریافت پیشنهادها"},{value:"evaluation",label:"در حال ارزیابی"},{value:"awarded",label:"انتخاب پیمانکار"},{value:"cancelled",label:"لغوشده"}] : field.options;
 
   useEffect(()=>{
+    let observedUserId:string|null=null;
     supabase.auth.getSession().then(({data})=>{
       const nextUser=data.session?.user??null;
+      observedUserId=nextUser?.id??null;
       setCompaniesLoading(!!nextUser);
       setUser(nextUser);
     }).finally(()=>setLoading(false));
     const {data:{subscription}}=supabase.auth.onAuthStateChange((event,session)=>{
       const nextUser=session?.user??null;
       if(!nextUser||event==="SIGNED_OUT"){
+        observedUserId=null;
         setCompaniesLoading(false);
         setUser(null);
         return;
       }
-      if(event==="SIGNED_IN"||event==="INITIAL_SESSION"){
-        setUser(current=>{
-          if(current?.id===nextUser.id)return current;
-          setCompaniesLoading(true);
-          return nextUser;
-        });
+      if((event==="SIGNED_IN"||event==="INITIAL_SESSION")&&observedUserId!==nextUser.id){
+        observedUserId=nextUser.id;
+        setCompaniesLoading(true);
+        setUser(nextUser);
       }
       // TOKEN_REFRESHED and other same-user events must not restart workspace loading.
     });
