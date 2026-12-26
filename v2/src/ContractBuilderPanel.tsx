@@ -27,15 +27,36 @@ const calculateContractDuration=(start:string,end:string)=>{
  if(!a||!b)return "";
  const startDate=new Date(start.slice(0,10)+"T00:00:00Z"),endDate=new Date(end.slice(0,10)+"T00:00:00Z");
  if(endDate<startDate)return "";
+ const dayMs=86400000;
+ const fmt=(n:number)=>new Intl.NumberFormat("fa-IR").format(n);
  let months=(b.year-a.year)*12+b.month-a.month;
  if(b.day<a.day)months--;
- if(months<2){
-  const days=Math.floor((endDate.getTime()-startDate.getTime())/86400000)+1;
-  return days>0?new Intl.NumberFormat("fa-IR").format(days)+" روز":"";
+ months=Math.max(0,months);
+ // Find the Gregorian date corresponding to the completed Jalali-month anniversary.
+ const targetMonthIndex=a.year*12+(a.month-1)+months;
+ const targetYear=Math.floor(targetMonthIndex/12),targetMonth=targetMonthIndex%12+1;
+ let cursor=new Date(startDate),anniversary:Date|null=null,lastDay:Date|null=null;
+ while(cursor<=endDate){
+  const p=jalaliDateParts(cursor.toISOString().slice(0,10));
+  if(p&&p.year===targetYear&&p.month===targetMonth){
+   lastDay=new Date(cursor);
+   if(p.day===a.day){anniversary=new Date(cursor);break;}
+  }else if(p&&p.year>targetYear||(p&&p.year===targetYear&&p.month>targetMonth))break;
+  cursor=new Date(cursor.getTime()+dayMs);
  }
- if(months<=12)return new Intl.NumberFormat("fa-IR").format(months)+" ماه";
- const years=Math.floor(months/12),remaining=months%12;
- return new Intl.NumberFormat("fa-IR").format(years)+" سال"+(remaining?" و "+new Intl.NumberFormat("fa-IR").format(remaining)+" ماه":"");
+ if(!anniversary)anniversary=lastDay;
+ if(!anniversary)return "";
+ const extraDays=Math.max(0,Math.floor((endDate.getTime()-anniversary.getTime())/dayMs));
+ if(months<2){
+  const totalDays=Math.floor((endDate.getTime()-startDate.getTime())/dayMs)+1;
+  return fmt(totalDays)+" روز";
+ }
+ const years=Math.floor(months/12),remainingMonths=months%12;
+ const parts:string[]=[];
+ if(years)parts.push(fmt(years)+" سال");
+ if(remainingMonths)parts.push(fmt(remainingMonths)+" ماه");
+ if(extraDays)parts.push(fmt(extraDays)+" روز");
+ return parts.join(" و ")||"۰ روز";
 };
 const jalaliContractDate=(value:string)=>value?formatJalaliDate(value):"....................";
 const articleTitles=["موضوع قرارداد و شرح خدمات","اسناد و مدارک قرارداد","محل و محدوده اجرای کار","مبلغ قرارداد و مبنای قیمت‌گذاری","نحوه پرداخت و کسورات","مدت قرارداد و برنامه اجرا","تعهدات پیمانکار جزء","تعهدات شرکت واگذارنده کار","تضمین‌ها، بیمه، مالیات و مسئولیت‌ها","تغییر مقادیر و کارهای جدید","فسخ، خاتمه و حل اختلاف","قوه قاهره و حوادث خارج از اختیار","مقررات عمومی و مکاتبات","شرایط اختصاصی و سایر توافق‌ها"];
