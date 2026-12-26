@@ -174,10 +174,13 @@ function buildContractMarkup(form:FormData,articles:Article[],parentLabel:string
 }
 
 export function ContractBuilderPanel({companyId,canCreate,canUpdate,canCreateEntity,notify,onBack}:Props){
- const [form,setForm]=useState<FormData>(empty),[entities,setEntities]=useState<any[]>([]),[projects,setProjects]=useState<any[]>([]),[parents,setParents]=useState<any[]>([]),[drafts,setDrafts]=useState<any[]>([]);
- const [articles,setArticles]=useState<Article[]>([]),[stage,setStage]=useState<"home"|"base"|"articles"|"review">("home"),[articleIndex,setArticleIndex]=useState(0),[savedId,setSavedId]=useState(""),[saving,setSaving]=useState(false),[showSuggestions,setShowSuggestions]=useState(true),[numberMode,setNumberMode]=useState<"auto"|"manual">("auto");
+ const workStateKey="eng-v2-contract-builder:"+companyId+":working";
+ const restoredWork=(()=>{try{const raw=localStorage.getItem(workStateKey);return raw?JSON.parse(raw):null;}catch{return null;}})();
+ const [form,setForm]=useState<FormData>(()=>restoredWork?.form?{...empty,...restoredWork.form}:empty),[entities,setEntities]=useState<any[]>([]),[projects,setProjects]=useState<any[]>([]),[parents,setParents]=useState<any[]>([]),[drafts,setDrafts]=useState<any[]>([]);
+ const [articles,setArticles]=useState<Article[]>(()=>Array.isArray(restoredWork?.articles)?restoredWork.articles:[]),[stage,setStage]=useState<"home"|"base"|"articles"|"review">(()=>["home","base","articles","review"].includes(restoredWork?.stage)?restoredWork.stage:"home"),[articleIndex,setArticleIndex]=useState(()=>Number.isInteger(restoredWork?.articleIndex)?restoredWork.articleIndex:0),[savedId,setSavedId]=useState(()=>String(restoredWork?.savedId||"")),[saving,setSaving]=useState(false),[showSuggestions,setShowSuggestions]=useState(()=>restoredWork?.showSuggestions!==false),[numberMode,setNumberMode]=useState<"auto"|"manual">(()=>restoredWork?.numberMode==="manual"?"manual":"auto");
  const [previewDraft,setPreviewDraft]=useState<any|null>(null);
  const [addingEntity,setAddingEntity]=useState(false),[newEntity,setNewEntity]=useState({entity_type:"organization",display_name:"",mobile:"",national_id:""}),[entitySaving,setEntitySaving]=useState(false);
+ useEffect(()=>{try{localStorage.setItem(workStateKey,JSON.stringify({form,articles,stage,articleIndex,savedId,showSuggestions,numberMode,updatedAt:Date.now()}));}catch{/* local recovery is best-effort; normal form use must continue */}},[workStateKey,form,articles,stage,articleIndex,savedId,showSuggestions,numberMode]);
  useEffect(()=>{let live=true;(async()=>{const [e,p,c,d]=await Promise.all([
   supabase.from("entities").select("id,display_name").eq("company_id",companyId).order("display_name"),
   supabase.from("projects").select("id,name").eq("company_id",companyId).order("name"),
