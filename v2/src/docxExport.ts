@@ -76,11 +76,11 @@ export function buildContractDocx(markup: string): Blob {
     const rows = Array.from(meta.querySelectorAll("tr")).map(tr => Array.from(tr.querySelectorAll("td,th")).map(td => td.textContent?.trim() || ""));
     if (rows.length) content.push(table(rows, [4500, 4500]));
   }
-  root.querySelectorAll(":scope > .preamble").forEach(el => content.push(paragraph(el.textContent || "", { size: 30 })));
+  root.querySelectorAll(":scope > .preamble").forEach(el => content.push(paragraph(el.textContent || "", { size: 28 })));
   root.querySelectorAll(".article").forEach(article => {
     const heading = article.querySelector("h2");
     if (heading) content.push(paragraph(heading.textContent || "", { bold: true, size: 34, align: "center" }));
-    article.querySelectorAll(".article-body p").forEach(p => content.push(paragraph(p.textContent || "", { size: 32 })));
+    article.querySelectorAll(".article-body p").forEach(p => content.push(paragraph(p.textContent || "", { size: 28 })));
     if (!article.querySelector(".article-body p")) content.push(paragraph(article.querySelector(".article-body")?.textContent || "", { size: 32 }));
   });
   const signatures = root.querySelector(".signatures");
