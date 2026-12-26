@@ -114,11 +114,10 @@ export function buildContractDocx(markup: string): Blob {
 }
 
 export function buildTextDocx(title:string, body:string):Blob {
- const content:string[]=[paragraph(title,{bold:true,size:32,align:"center"})];
- body.split(/\\r?\\n+/).map(x=>x.trim()).filter(Boolean).forEach(line=>{
-   const heading=/^(مقدمه|ماده\\s*[۰-۹0-9]+|امضای|طرف اول|طرف دوم)/.test(line);
-   content.push(paragraph(line,{bold:heading,size:heading?30:28,align:heading?"right":"both",before:heading?130:0,after:90,keep:heading}));
- });
- const original=buildContractDocx("<div class='contract-document'>"+content.map(x=>x).join("")+"</div>");
- return original;
+ const escape=(v:string)=>v.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+ const lines=body.split(/\\r?\\n+/).map(x=>x.trim()).filter(Boolean);
+ const html=lines.map(line=>/^(مقدمه|ماده\\s*[۰-۹0-9]+|امضای|طرف اول|طرف دوم)/.test(line)
+   ? "<section class='article'><h2>"+escape(line)+"</h2></section>"
+   : "<section class='article'><div class='article-body'><p>"+escape(line)+"</p></div></section>").join("");
+ return buildContractDocx("<div class='contract-document'><h1 class='doc-title'>"+escape(title)+"</h1>"+html+"</div>");
 }
