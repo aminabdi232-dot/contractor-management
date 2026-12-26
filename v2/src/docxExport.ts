@@ -11,7 +11,7 @@ function paragraph(value: string, options: ParagraphOptions = {}) {
       "<w:sz w:val=\"" + Math.min(options.size || 28, 32) + "\"/><w:szCs w:val=\"" + Math.min(options.size || 28, 32) + "\"/><w:rtl/>" +
       "</w:rPr><w:t xml:space=\"preserve\">" + xml(part) + "</w:t></w:r>" : "")
   ).join("");
-  return "<w:p><w:pPr><w:bidi/><w:jc w:val=\"" + align + "\"/><w:spacing w:before=\""+(options.before||0)+"\" w:after=\""+(options.after??100)+"\" w:line=\"330\" w:lineRule=\"auto\"/>" + (options.keep ? "<w:keepNext/>" : "") + "<w:widowControl/>"/></w:pPr>" + text + "</w:p>";
+  return "<w:p><w:pPr><w:bidi/><w:jc w:val=\"" + align + "\"/><w:spacing w:before=\""+(options.before||0)+"\" w:after=\""+(options.after??100)+"\" w:line=\"330\" w:lineRule=\"auto\"/>" + (options.keep ? "<w:keepNext/>" : "") + "<w:widowControl/></w:pPr>" + text + "</w:p>";
 }
 function table(rows: string[][], widths: number[], boldFirst = false) {
   const borders = "<w:tblBorders><w:top w:val=\"single\" w:sz=\"6\" w:color=\"9EAAA7\"/><w:left w:val=\"single\" w:sz=\"6\" w:color=\"9EAAA7\"/><w:bottom w:val=\"single\" w:sz=\"6\" w:color=\"9EAAA7\"/><w:right w:val=\"single\" w:sz=\"6\" w:color=\"9EAAA7\"/><w:insideH w:val=\"single\" w:sz=\"4\" w:color=\"C5CECB\"/><w:insideV w:val=\"single\" w:sz=\"4\" w:color=\"C5CECB\"/></w:tblBorders>";
