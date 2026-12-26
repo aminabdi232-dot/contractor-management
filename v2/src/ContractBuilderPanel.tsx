@@ -198,8 +198,9 @@ export function ContractBuilderPanel({companyId,canCreate,canUpdate,canCreateEnt
  const [previewDraft,setPreviewDraft]=useState<any|null>(null);
  const [addingEntity,setAddingEntity]=useState(false),[newEntity,setNewEntity]=useState({entity_type:"organization",display_name:"",mobile:"",national_id:""}),[entitySaving,setEntitySaving]=useState(false);
  useEffect(()=>{try{localStorage.setItem(workStateKey,JSON.stringify({form,articles,stage,articleIndex,savedId,showSuggestions,numberMode,updatedAt:Date.now()}));}catch{/* local recovery is best-effort; normal form use must continue */}},[workStateKey,form,articles,stage,articleIndex,savedId,showSuggestions,numberMode]);
- useEffect(()=>{let live=true;(async()=>{const [e,p,c,d]=await Promise.all([
-  supabase.from("entities").select("id,display_name").eq("company_id",companyId).order("display_name"),
+ useEffect(()=>{let live=true;(async()=>{const [co,e,p,c,d]=await Promise.all([
+  supabase.from("companies").select("id,name,legal_name,national_id,registration_no,economic_code,address").eq("id",companyId).maybeSingle(),
+  supabase.from("entities").select("id,display_name,entity_type,national_id,registration_no,economic_code,address").eq("company_id",companyId).order("display_name"),
   supabase.from("projects").select("id,name").eq("company_id",companyId).order("name"),
   supabase.from("contracts").select("id,contract_no,title,project_id").eq("company_id",companyId).eq("contract_role","upstream").order("contract_no"),
   supabase.from("contracts").select("id,contract_no,title,status,contract_amount,contract_data,generated_contract_text,start_date,end_date,counterparty_entity_id,parent_contract_id,project_id,created_at").eq("company_id",companyId).eq("contract_role","downstream").order("created_at",{ascending:false})
