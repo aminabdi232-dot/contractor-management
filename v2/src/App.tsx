@@ -303,9 +303,17 @@ export default function App() {
 
   useEffect(()=>{
     if(!user||!company)return;
-    const workspace={companyId:company.id,moduleId,moduleScope,query,modal,editing,form,addingEntityFor,newEntity,addingLookupFor,newLookup};
-    const timer=window.setTimeout(()=>{try{localStorage.setItem("eng-v2-workspace:"+user.id,JSON.stringify(workspace));}catch{}},250);
-    return()=>window.clearTimeout(timer);
+    const saveWorkspace=()=>{
+      const workspace={companyId:company.id,moduleId,moduleScope,query,modal,editing,form,addingEntityFor,newEntity,addingLookupFor,newLookup};
+      try{localStorage.setItem("eng-v2-workspace:"+user.id,JSON.stringify(workspace));}catch{}
+    };
+    saveWorkspace();
+    document.addEventListener("visibilitychange",saveWorkspace);
+    window.addEventListener("pagehide",saveWorkspace);
+    return()=>{
+      document.removeEventListener("visibilitychange",saveWorkspace);
+      window.removeEventListener("pagehide",saveWorkspace);
+    };
   },[user?.id,company?.id,moduleId,moduleScope,query,modal,editing,form,addingEntityFor,newEntity,addingLookupFor,newLookup]);
 
   useEffect(()=>{
