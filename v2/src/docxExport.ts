@@ -90,6 +90,12 @@ export function buildContractDocx(markup: string): Blob {
   }
   const headerXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:hdr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:p><w:pPr><w:bidi/><w:jc w:val="both"/><w:pBdr><w:bottom w:val="single" w:sz="8" w:color="526A63" w:space="7"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="B Nazanin" w:hAnsi="B Nazanin" w:cs="B Nazanin"/><w:sz w:val="24"/></w:rPr><w:t>محل درج سربرگ و نام شرکت</w:t></w:r><w:r><w:tab/></w:r><w:r><w:rPr><w:rFonts w:ascii="B Nazanin" w:hAnsi="B Nazanin" w:cs="B Nazanin"/><w:sz w:val="20"/></w:rPr><w:t>محل درج لوگو</w:t></w:r></w:p></w:hdr>';
   const footerXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:ftr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:p><w:pPr><w:bidi/><w:jc w:val="center"/><w:pBdr><w:top w:val="single" w:sz="6" w:color="B8C3C0" w:space="6"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="B Nazanin" w:hAnsi="B Nazanin" w:cs="B Nazanin"/><w:sz w:val="20"/></w:rPr><w:t>صفحه </w:t></w:r><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> PAGE </w:instrText></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p></w:ftr>';
+  root.querySelectorAll(".appendix").forEach(el => {
+    content.push("<w:p><w:pPr><w:pageBreakBefore/><w:bidi/></w:pPr></w:p>");
+    const heading=el.querySelector("h2");
+    if(heading) content.push(paragraph(heading.textContent||"پیوست",{bold:true,size:32,align:"center"}));
+    el.querySelectorAll("p,li").forEach(p=>content.push(paragraph(p.textContent||"",{size:26,after:90})));
+  });
   const documentXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
     '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:body>' + content.join("") +
     '<w:sectPr><w:headerReference w:type="default" r:id="rIdHeader"/><w:footerReference w:type="default" r:id="rIdFooter"/><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1450" w:right="1050" w:bottom="1250" w:left="1050" w:header="500" w:footer="500" w:gutter="0"/><w:bidi/></w:sectPr></w:body></w:document>';
@@ -105,4 +111,14 @@ export function buildContractDocx(markup: string): Blob {
     { name: "word/_rels/document.xml.rels", data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdHeader" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/header" Target="header1.xml"/><Relationship Id="rIdFooter" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/></Relationships>' }
   ];
   return new Blob([zipStore(files)], { type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" });
+}
+
+export function buildTextDocx(title:string, body:string):Blob {
+ const content:string[]=[paragraph(title,{bold:true,size:32,align:"center"})];
+ body.split(/\\r?\\n+/).map(x=>x.trim()).filter(Boolean).forEach(line=>{
+   const heading=/^(مقدمه|ماده\\s*[۰-۹0-9]+|امضای|طرف اول|طرف دوم)/.test(line);
+   content.push(paragraph(line,{bold:heading,size:heading?30:28,align:heading?"right":"both",before:heading?130:0,after:90,keep:heading}));
+ });
+ const original=buildContractDocx("<div class='contract-document'>"+content.map(x=>x).join("")+"</div>");
+ return original;
 }
