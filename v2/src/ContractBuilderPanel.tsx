@@ -206,7 +206,7 @@ export function ContractBuilderPanel({companyId,canCreate,canUpdate,canCreateEnt
    <section style={{background:"#f3f5f6",width:"min(1100px,100%)",height:"min(92vh,100%)",borderRadius:14,display:"flex",flexDirection:"column",overflow:"hidden",boxShadow:"0 18px 60px rgba(0,0,0,.25)"}}>
     <header style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:12,padding:"13px 18px",background:"#fff",borderBottom:"1px solid #dce5e8"}}>
      <div><b>مشاهده قرارداد</b><div style={{fontSize:12,color:"#657780",marginTop:4}}>{previewDraft.contract_no||"پیش‌نویس بدون شماره"} · {previewDraft.title||"بدون عنوان"}</div></div>
-     <button className="outline-button" onClick={()=>setPreviewDraft(null)}>بستن پنجره</button>
+     <button className="outline-button" onClick={()=>void downloadPreviewPdf()}><Download size={14}/> خروجی PDF</button><button className="outline-button" onClick={downloadPreviewWord}><Download size={14}/> خروجی Word</button><button className="outline-button" onClick={()=>setPreviewDraft(null)}>بستن پنجره</button>
     </header>
     <div style={{overflowY:"auto",padding:18,flex:1}}>
      <div style={{background:"#fff",border:"1px solid #dce5e8",padding:"28px 34px",maxWidth:900,minHeight:"100%",margin:"0 auto",boxShadow:"0 2px 12px rgba(20,40,50,.06)"}} dangerouslySetInnerHTML={{__html:previewMarkup}}/>
