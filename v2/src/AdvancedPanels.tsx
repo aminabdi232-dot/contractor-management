@@ -14,9 +14,12 @@ const roleLabel=(v:string)=>roles.find(x=>x.value===v)?.label||v;
 const fmt=(v:number)=>Number(v||0).toLocaleString("fa-IR");
 
 export function TeamPanel({companyId,isOwner=false,notify}:Props){
+ const teamDraftKey="eng-v2-team-work:"+companyId;
+ const restoredTeam=(()=>{try{const raw=localStorage.getItem(teamDraftKey);return raw?JSON.parse(raw):null;}catch{return null;}})();
  const [members,setMembers]=useState<any[]>([]),[invites,setInvites]=useState<any[]>([]);
- const [mode,setMode]=useState("company"),[email,setEmail]=useState(""),[role,setRole]=useState("staff");
+ const [mode,setMode]=useState("company"),[email,setEmail]=useState(()=>typeof restoredTeam?.email==="string"?restoredTeam.email:""),[role,setRole]=useState(()=>typeof restoredTeam?.role==="string"?restoredTeam.role:"staff");
  const [busy,setBusy]=useState(false),[loading,setLoading]=useState(true);
+ useEffect(()=>{try{localStorage.setItem(teamDraftKey,JSON.stringify({email,role,updatedAt:Date.now()}));}catch{/* Draft recovery must never block normal use. */}},[teamDraftKey,email,role]);
  const refresh=useCallback(async()=>{
   setLoading(true);
   const [m,i,c]=await Promise.all([
@@ -80,8 +83,11 @@ export function TeamPanel({companyId,isOwner=false,notify}:Props){
 }
 
 export function ProjectAccessPanel({companyId,notify}:Props){
+ const accessDraftKey="eng-v2-project-access-work:"+companyId;
+ const restoredAccess=(()=>{try{const raw=localStorage.getItem(accessDraftKey);return raw?JSON.parse(raw):null;}catch{return null;}})();
  const [projects,setProjects]=useState<any[]>([]),[members,setMembers]=useState<any[]>([]),[assignments,setAssignments]=useState<any[]>([]);
- const [projectId,setProjectId]=useState(""),[userId,setUserId]=useState(""),[projectRole,setProjectRole]=useState("member"),[busy,setBusy]=useState(false);
+ const [projectId,setProjectId]=useState(()=>typeof restoredAccess?.projectId==="string"?restoredAccess.projectId:""),[userId,setUserId]=useState(()=>typeof restoredAccess?.userId==="string"?restoredAccess.userId:""),[projectRole,setProjectRole]=useState(()=>typeof restoredAccess?.projectRole==="string"?restoredAccess.projectRole:"member"),[busy,setBusy]=useState(false);
+ useEffect(()=>{try{localStorage.setItem(accessDraftKey,JSON.stringify({projectId,userId,projectRole,updatedAt:Date.now()}));}catch{/* Draft recovery must never block normal use. */}},[accessDraftKey,projectId,userId,projectRole]);
  const refresh=useCallback(async()=>{
   const [p,m,a]=await Promise.all([
    supabase.from("projects").select("id,code,name").eq("company_id",companyId).order("name"),
