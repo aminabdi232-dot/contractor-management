@@ -248,10 +248,21 @@ export default function App() {
       setCompaniesLoading(!!nextUser);
       setUser(nextUser);
     }).finally(()=>setLoading(false));
-    const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,session)=>{
+    const {data:{subscription}}=supabase.auth.onAuthStateChange((event,session)=>{
       const nextUser=session?.user??null;
-      setCompaniesLoading(!!nextUser);
-      setUser(nextUser);
+      if(!nextUser||event==="SIGNED_OUT"){
+        setCompaniesLoading(false);
+        setUser(null);
+        return;
+      }
+      if(event==="SIGNED_IN"||event==="INITIAL_SESSION"){
+        setUser(current=>{
+          if(current?.id===nextUser.id)return current;
+          setCompaniesLoading(true);
+          return nextUser;
+        });
+      }
+      // TOKEN_REFRESHED and other same-user events must not restart workspace loading.
     });
     return ()=>subscription.unsubscribe();
   },[]);
@@ -398,15 +409,13 @@ export default function App() {
         setRows((data||[]) as Row[]);
         setRowsLoadedKey(requestKey);
         const needed=new Set((activeModule.fields||[]).map(f=>f.lookup).filter(Boolean) as string[]);if(needed.has("contract_items"))needed.add("contracts");
-        const next:Lookup={};
-        for(const key of needed){
-          const table=key;
+        const lookupResults=await Promise.all([...needed].map(async key=>{
           const cols=key==="entities"?"id,display_name":key==="projects"?"id,name":key==="progress_bills"?"id,bill_no":key==="contract_items"?"id,item_no,description":"id,title";
           const orderBy=key==="entities"?"display_name":key==="projects"?"name":key==="progress_bills"?"bill_no":key==="contract_items"?"item_no":"title";
-          const {data:items}=await supabase.from(table).select(cols).eq("company_id",company.id).order(orderBy);
-          next[key]=(items||[]).map((x:any)=>({id:x.id,label:x.display_name||x.name||x.title||x.bill_no||(x.item_no?x.item_no+" | "+x.description:x.description)}));
-        }
-        if(alive)setLookups(next);
+          const {data:items}=await supabase.from(key).select(cols).eq("company_id",company.id).order(orderBy);
+          return [key,(items||[]).map((x:any)=>({id:x.id,label:x.display_name||x.name||x.title||x.bill_no||(x.item_no?x.item_no+" | "+x.description:x.description)}))] as const;
+        }));
+        if(alive)setLookups(Object.fromEntries(lookupResults) as Lookup);
       }finally{
         if(alive)setRowsLoading(false);
       }
