@@ -87,7 +87,7 @@ export function buildContractDocx(markup: string): Blob {
     if (el.classList.contains("article")) {
       const heading = el.querySelector("h2");
       if (heading) content.push(paragraph(heading.textContent || "", { bold: true, size: 32, align: "right", before: 140, after: 100, keep: true }));
-      el.querySelectorAll(".article-body p, .article-body li").forEach(p => content.push(paragraph(p.textContent || "", { size: 28, after: 90 })));
+      el.querySelectorAll(".article-body p, .article-body li").forEach(p => { const sub = (p as HTMLElement).classList.contains("subheading"); content.push(paragraph(p.textContent || "", { bold: sub, size: sub ? 30 : 28, before: sub ? 100 : 0, after: sub ? 70 : 90, keep: sub })); });
       if (!el.querySelector(".article-body p, .article-body li")) {
         const body = el.querySelector(".article-body");
         if (body?.textContent?.trim()) content.push(paragraph(body.textContent.trim(), { size: 28, after: 90 }));
@@ -114,10 +114,9 @@ export function buildContractDocx(markup: string): Blob {
 
   const headerXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
     '<w:hdr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">' +
-    '<w:p><w:pPr><w:bidi/><w:jc w:val="right"/><w:spacing w:after="40"/><w:pBdr><w:bottom w:val="single" w:sz="8" w:color="526A63" w:space="6"/></w:pPr>' +
-    '<w:r><w:rPr><w:rFonts w:ascii="B Nazanin" w:hAnsi="B Nazanin" w:cs="B Nazanin"/><w:sz w:val="24"/><w:rtl/></w:rPr><w:t>محل درج سربرگ و نام شرکت</w:t></w:r></w:p>' +
-    '<w:p><w:pPr><w:bidi/><w:jc w:val="left"/><w:spacing w:before="30" w:after="40"/></w:pPr>' +
-    '<w:r><w:rPr><w:rFonts w:ascii="B Nazanin" w:hAnsi="B Nazanin" w:cs="B Nazanin"/><w:sz w:val="20"/></w:rPr><w:t>محل درج لوگو / تصویر سربرگ</w:t></w:r></w:p></w:hdr>';
+    '<w:tbl><w:tblPr><w:tblW w:w="5000" w:type="pct"/><w:bidiVisual/><w:tblBorders><w:top w:val="nil"/><w:left w:val="nil"/><w:bottom w:val="single" w:sz="8" w:color="526A63"/><w:right w:val="nil"/><w:insideH w:val="nil"/><w:insideV w:val="nil"/></w:tblBorders></w:tblPr><w:tblGrid><w:gridCol w:w="2300"/><w:gridCol w:w="6800"/></w:tblGrid>' +
+    '<w:tr><w:tc><w:tcPr><w:tcW w:w="2300" w:type="dxa"/><w:vAlign w:val="center"/></w:tcPr><w:p><w:pPr><w:bidi/><w:jc w:val="center"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="B Nazanin" w:hAnsi="B Nazanin" w:cs="B Nazanin"/><w:sz w:val="20"/></w:rPr><w:t>محل درج لوگو</w:t></w:r></w:p></w:tc>' +
+    '<w:tc><w:tcPr><w:tcW w:w="6800" w:type="dxa"/><w:vAlign w:val="center"/></w:tcPr><w:p><w:pPr><w:bidi/><w:jc w:val="right"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="B Nazanin" w:hAnsi="B Nazanin" w:cs="B Nazanin"/><w:sz w:val="26"/><w:rtl/></w:rPr><w:t>محل درج سربرگ و مشخصات شرکت</w:t></w:r></w:p><w:p><w:pPr><w:bidi/><w:jc w:val="right"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="B Nazanin" w:hAnsi="B Nazanin" w:cs="B Nazanin"/><w:sz w:val="20"/><w:rtl/></w:rPr><w:t>نشانی، تلفن، شناسه ملی و سایر اطلاعات تماس</w:t></w:r></w:p></w:tc></w:tr></w:tbl></w:hdr>';
 
   const footerXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
     '<w:ftr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">' +
@@ -125,6 +124,7 @@ export function buildContractDocx(markup: string): Blob {
     '<w:r><w:rPr><w:rFonts w:ascii="B Nazanin" w:hAnsi="B Nazanin" w:cs="B Nazanin"/><w:sz w:val="20"/><w:rtl/></w:rPr><w:t>صفحه </w:t></w:r>' +
     '<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> PAGE </w:instrText></w:r>' +
     '<w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>1</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r>' +
+    '<w:r><w:t xml:space="preserve"> از </w:t></w:r><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> NUMPAGES </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>1</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r>' +
     '</w:p></w:ftr>';
 
   const documentXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
