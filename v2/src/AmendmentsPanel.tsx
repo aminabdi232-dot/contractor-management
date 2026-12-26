@@ -10,8 +10,11 @@ const en=(v:string)=>v.replace(/[۰-۹]/g,d=>String("۰۱۲۳۴۵۶۷۸۹".index
 const fa=(v:any)=>new Intl.NumberFormat("fa-IR").format(Number(v)||0);
 const grouped=(v:string)=>{const n=en(v).replace(/\B(?=(\d{3})+(?!\d))/g,"٬");return n.replace(/[0-9]/g,d=>"۰۱۲۳۴۵۶۷۸۹"[+d]);};
 export function AmendmentsPanel({companyId,canCreate,canUpdate,isAdmin,notify}:Props){
- const [contracts,setContracts]=useState<any[]>([]),[rows,setRows]=useState<any[]>([]),[form,setForm]=useState<Form>(blank),[filter,setFilter]=useState(""),[busy,setBusy]=useState(false),[customKind,setCustomKind]=useState("");
+ const workStateKey="eng-v2-amendments:"+companyId;
+ const restoredWork=(()=>{try{const raw=localStorage.getItem(workStateKey);return raw?JSON.parse(raw):null;}catch{return null;}})();
+ const [contracts,setContracts]=useState<any[]>([]),[rows,setRows]=useState<any[]>([]),[form,setForm]=useState<Form>(()=>restoredWork?.form?{...blank,...restoredWork.form}:blank),[filter,setFilter]=useState(()=>typeof restoredWork?.filter==="string"?restoredWork.filter:""),[busy,setBusy]=useState(false),[customKind,setCustomKind]=useState(()=>typeof restoredWork?.customKind==="string"?restoredWork.customKind:"");
  const [versionsFor,setVersionsFor]=useState<any|null>(null),[versions,setVersions]=useState<any[]>([]),[versionsBusy,setVersionsBusy]=useState(false);
+ useEffect(()=>{try{localStorage.setItem(workStateKey,JSON.stringify({form,filter,customKind,updatedAt:Date.now()}));}catch{/* Draft recovery must never block normal use. */}},[workStateKey,form,filter,customKind]);
  async function load(){const [c,a]=await Promise.all([supabase.from("contracts").select("id,contract_no,title,contract_amount,start_date,end_date").eq("company_id",companyId).order("contract_no"),supabase.from("contract_amendments").select("*").eq("company_id",companyId).order("created_at",{ascending:false})]);if(c.error)notify(c.error.message);if(a.error)notify(a.error.message);setContracts(c.data||[]);setRows(a.data||[]);}
  async function showVersions(row:any){setVersionsFor(row);setVersionsBusy(true);const {data,error}=await supabase.from("contract_amendment_versions").select("id,version_no,snapshot,changed_by,created_at").eq("amendment_id",row.id).order("version_no",{ascending:false});if(error)notify("دریافت سوابق نسخه ناموفق بود: "+error.message);setVersions(data||[]);setVersionsBusy(false);}
 
