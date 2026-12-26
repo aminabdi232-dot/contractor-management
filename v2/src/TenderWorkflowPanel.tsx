@@ -129,21 +129,24 @@ function progressFor(steps: StepDef[], checklist: Record<string, boolean>) {
 
 export function TenderWorkflowPanel({companyId,companyName,mode,archiveOnly=false,canCreate,canUpdate,canDelete,canManageDefaults,notify,onBack}:Props) {
   const steps=mode==="participating"?participatingSteps:issuingSteps;
+  const workStateKey="eng-v2-tender-work:"+companyId+":"+mode+":"+(archiveOnly?"archive":"live");
+  const restoredWork=(()=>{try{const raw=localStorage.getItem(workStateKey);return raw?JSON.parse(raw):null;}catch{return null;}})();
   const [records,setRecords]=useState<TenderRow[]>([]);
   const [loading,setLoading]=useState(true);
-  const [selected,setSelected]=useState<TenderRow|null>(null);
-  const [editorOpen,setEditorOpen]=useState(false);
-  const [form,setForm]=useState<Record<string,string>>(emptyForm);
-  const [checklist,setChecklist]=useState<Record<string,boolean>>({});
-  const [files,setFiles]=useState<any[]>([]);
-  const [expanded,setExpanded]=useState<string>(steps[0].id);
+  const [selected,setSelected]=useState<TenderRow|null>(()=>restoredWork?.selected&&typeof restoredWork.selected==="object"?restoredWork.selected:null);
+  const [editorOpen,setEditorOpen]=useState(()=>!!restoredWork?.editorOpen);
+  const [form,setForm]=useState<Record<string,string>>(()=>restoredWork?.form&&typeof restoredWork.form==="object"?{...emptyForm,...restoredWork.form}:{...emptyForm});
+  const [checklist,setChecklist]=useState<Record<string,boolean>>(()=>restoredWork?.checklist&&typeof restoredWork.checklist==="object"?restoredWork.checklist:{});
+  const [files,setFiles]=useState<any[]>(()=>Array.isArray(restoredWork?.files)?restoredWork.files:[]);
+  const [expanded,setExpanded]=useState<string>(()=>typeof restoredWork?.expanded==="string"?restoredWork.expanded:steps[0].id);
   const [saving,setSaving]=useState(false);
   const [projects,setProjects]=useState<{id:string;name:string}[]>([]);
   const [entities,setEntities]=useState<{id:string;display_name:string}[]>([]);
   const [uploading,setUploading]=useState<string|null>(null);
-  const [search,setSearch]=useState("");
+  const [search,setSearch]=useState(()=>typeof restoredWork?.search==="string"?restoredWork.search:"");
   const [pendingFiles,setPendingFiles]=useState<Record<string,File|null>>({});
-  const [detailTab,setDetailTab]=useState<"workflow"|"summary"|"documents">("summary");
+  const [detailTab,setDetailTab]=useState<"workflow"|"summary"|"documents">(()=>restoredWork?.detailTab==="workflow"||restoredWork?.detailTab==="documents"?restoredWork.detailTab:"summary");
+  useEffect(()=>{try{localStorage.setItem(workStateKey,JSON.stringify({selected,editorOpen,form,checklist,files,expanded,search,detailTab,updatedAt:Date.now()}));}catch{/* Draft recovery must never block normal use. */}},[workStateKey,selected,editorOpen,form,checklist,files,expanded,search,detailTab]);
 
   const refresh=async()=>{
     setLoading(true);
