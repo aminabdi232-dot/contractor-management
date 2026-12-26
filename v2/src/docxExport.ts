@@ -1,0 +1,104 @@
+const encoder = new TextEncoder();
+const xml = (value: string) => value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
+
+type ParagraphOptions = { bold?: boolean; size?: number; align?: "right" | "center" | "left" | "both" };
+function paragraph(value: string, options: ParagraphOptions = {}) {
+  const align = options.align || "both";
+  const text = value.split(/\r?\n/).map((part, index) =>
+    (index ? "<w:r><w:br/></w:r>" : "") +
+    (part ? "<w:r><w:rPr>" + (options.bold ? "<w:b/>" : "") +
+      "<w:rFonts w:ascii=\"B Nazanin\" w:hAnsi=\"B Nazanin\" w:eastAsia=\"B Nazanin\" w:cs=\"B Nazanin\"/>" +
+      "<w:sz w:val=\"" + (options.size || 32) + "\"/><w:szCs w:val=\"" + (options.size || 32) + "\"/><w:rtl/>" +
+      "</w:rPr><w:t xml:space=\"preserve\">" + xml(part) + "</w:t></w:r>" : "")
+  ).join("");
+  return "<w:p><w:pPr><w:bidi/><w:jc w:val=\"" + align + "\"/><w:spacing w:after=\"100\" w:line=\"360\" w:lineRule=\"auto\"/></w:pPr>" + text + "</w:p>";
+}
+function table(rows: string[][], widths: number[], boldFirst = false) {
+  const borders = "<w:tblBorders><w:top w:val=\"single\" w:sz=\"6\" w:color=\"9EAAA7\"/><w:left w:val=\"single\" w:sz=\"6\" w:color=\"9EAAA7\"/><w:bottom w:val=\"single\" w:sz=\"6\" w:color=\"9EAAA7\"/><w:right w:val=\"single\" w:sz=\"6\" w:color=\"9EAAA7\"/><w:insideH w:val=\"single\" w:sz=\"4\" w:color=\"C5CECB\"/><w:insideV w:val=\"single\" w:sz=\"4\" w:color=\"C5CECB\"/></w:tblBorders>";
+  const grid = "<w:tblGrid>" + widths.map(w => "<w:gridCol w:w=\"" + w + "\"/>").join("") + "</w:tblGrid>";
+  const body = rows.map(row => "<w:tr>" + row.map((value, i) =>
+    "<w:tc><w:tcPr><w:tcW w:w=\"" + (widths[i] || 4500) + "\" w:type=\"dxa\"/><w:vAlign w:val=\"center\"/></w:tcPr>" +
+    paragraph(value, { bold: boldFirst && i === 0, size: 28, align: "right" }) + "</w:tc>"
+  ).join("") + "</w:tr>").join("");
+  return "<w:tbl><w:tblPr><w:tblW w:w=\"0\" w:type=\"auto\"/><w:bidiVisual/>" + borders + "</w:tblPr>" + grid + body + "</w:tbl>";
+}
+function crc32(bytes: Uint8Array) {
+  let crc = -1;
+  for (const byte of bytes) {
+    crc ^= byte;
+    for (let k = 0; k < 8; k++) crc = (crc >>> 1) ^ (-(crc & 1) & 0xEDB88320);
+  }
+  return (crc ^ -1) >>> 0;
+}
+function zipStore(files: { name: string; data: string }[]) {
+  const local: Uint8Array[] = [], central: Uint8Array[] = [];
+  let offset = 0;
+  const put16 = (v: DataView, p: number, n: number) => v.setUint16(p, n, true);
+  const put32 = (v: DataView, p: number, n: number) => v.setUint32(p, n >>> 0, true);
+  for (const file of files) {
+    const name = encoder.encode(file.name), data = encoder.encode(file.data), crc = crc32(data);
+    const lh = new Uint8Array(30 + name.length), lv = new DataView(lh.buffer);
+    put32(lv, 0, 0x04034b50); put16(lv, 4, 20); put16(lv, 6, 0x0800); put16(lv, 8, 0);
+    put16(lv, 10, 0); put16(lv, 12, 0x21); put32(lv, 14, crc); put32(lv, 18, data.length); put32(lv, 22, data.length);
+    put16(lv, 26, name.length); put16(lv, 28, 0); lh.set(name, 30);
+    local.push(lh, data);
+    const ch = new Uint8Array(46 + name.length), cv = new DataView(ch.buffer);
+    put32(cv, 0, 0x02014b50); put16(cv, 4, 20); put16(cv, 6, 20); put16(cv, 8, 0x0800); put16(cv, 10, 0);
+    put16(cv, 12, 0); put16(cv, 14, 0x21); put32(cv, 16, crc); put32(cv, 20, data.length); put32(cv, 24, data.length);
+    put16(cv, 28, name.length); put16(cv, 30, 0); put16(cv, 32, 0); put16(cv, 34, 0); put16(cv, 36, 0);
+    put32(cv, 38, 0); put32(cv, 42, offset); ch.set(name, 46); central.push(ch);
+    offset += lh.length + data.length;
+  }
+  const centralSize = central.reduce((n, a) => n + a.length, 0);
+  const end = new Uint8Array(22), ev = new DataView(end.buffer);
+  put32(ev, 0, 0x06054b50); put16(ev, 4, 0); put16(ev, 6, 0); put16(ev, 8, files.length); put16(ev, 10, files.length);
+  put32(ev, 12, centralSize); put32(ev, 16, offset); put16(ev, 20, 0);
+  const size = offset + centralSize + end.length, result = new Uint8Array(size);
+  let cursor = 0;
+  for (const part of [...local, ...central, end]) { result.set(part, cursor); cursor += part.length; }
+  return result;
+}
+
+export function buildContractDocx(markup: string): Blob {
+  const parsed = new DOMParser().parseFromString(markup, "text/html");
+  const root = parsed.querySelector(".contract-document") || parsed.body;
+  const content: string[] = [];
+  const head = root.querySelector(".doc-head");
+  if (head) {
+    const cells = Array.from(head.children).map(el => (el as HTMLElement).innerText || el.textContent || "");
+    if (cells.length >= 2) content.push(table([[cells[0], cells[1]]], [4500, 4500]));
+    else content.push(paragraph(head.textContent || "", { size: 28 }));
+  }
+  const title = root.querySelector(".doc-title");
+  if (title) content.push(paragraph(title.textContent || "", { bold: true, size: 40, align: "center" }));
+  const meta = root.querySelector(".meta");
+  if (meta) {
+    const rows = Array.from(meta.querySelectorAll("tr")).map(tr => Array.from(tr.querySelectorAll("td,th")).map(td => td.textContent?.trim() || ""));
+    if (rows.length) content.push(table(rows, [4500, 4500]));
+  }
+  root.querySelectorAll(":scope > .preamble").forEach(el => content.push(paragraph(el.textContent || "", { size: 30 })));
+  root.querySelectorAll(".article").forEach(article => {
+    const heading = article.querySelector("h2");
+    if (heading) content.push(paragraph(heading.textContent || "", { bold: true, size: 34, align: "center" }));
+    article.querySelectorAll(".article-body p").forEach(p => content.push(paragraph(p.textContent || "", { size: 32 })));
+    if (!article.querySelector(".article-body p")) content.push(paragraph(article.querySelector(".article-body")?.textContent || "", { size: 32 }));
+  });
+  const signatures = root.querySelector(".signatures");
+  if (signatures) {
+    const cells = Array.from(signatures.querySelectorAll(".signature")).map(el => (el as HTMLElement).innerText || el.textContent || "");
+    if (cells.length) content.push(table([cells], cells.map(() => Math.floor(9000 / cells.length))));
+  }
+  const documentXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>' + content.join("") +
+    '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1020" w:bottom="1134" w:left="1020" w:header="567" w:footer="567" w:gutter="0"/><w:bidi/></w:sectPr></w:body></w:document>';
+  const stylesXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="B Nazanin" w:hAnsi="B Nazanin" w:eastAsia="B Nazanin" w:cs="B Nazanin"/><w:lang w:val="fa-IR" w:bidi="fa-IR"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:bidi/><w:jc w:val="both"/></w:pPr></w:pPrDefault></w:docDefaults></w:styles>';
+  const files = [
+    { name: "[Content_Types].xml", data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>' },
+    { name: "_rels/.rels", data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>' },
+    { name: "word/document.xml", data: documentXml },
+    { name: "word/styles.xml", data: stylesXml },
+    { name: "word/_rels/document.xml.rels", data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"/>' }
+  ];
+  return new Blob([zipStore(files)], { type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" });
+}
