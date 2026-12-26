@@ -271,8 +271,27 @@ export default function App() {
         if(error){notify("خطا در دریافت شرکت‌ها: "+error.message);setCompaniesLoading(false);return;}
         const list=(members||[]).map((m:any)=>({id:m.companies?.id||m.company_id,name:m.companies?.name||"شرکت",role:m.role}));
         setCompanies(list);
-        setSelectedCompanyId(current=>current&&list.some(x=>x.id===current)?current:(list[0]?.id||""));
-        setCompany(current=>current&&list.some(x=>x.id===current.id)?current:null);
+        const workspaceKey="eng-v2-workspace:"+user.id;
+        let restored:any=null;
+        try{const raw=localStorage.getItem(workspaceKey);if(raw)restored=JSON.parse(raw);}catch{}
+        const restoredCompany=restored?.companyId?list.find(x=>x.id===restored.companyId):null;
+        if(restoredCompany){
+          setSelectedCompanyId(restoredCompany.id);
+          setCompany(restoredCompany);
+          setModuleId(typeof restored.moduleId==="string"?restored.moduleId:null);
+          setModuleScope(typeof restored.moduleScope==="string"?restored.moduleScope:null);
+          setQuery(typeof restored.query==="string"?restored.query:"");
+          setModal(!!restored.modal);
+          setEditing(restored.editing&&typeof restored.editing==="object"?restored.editing:null);
+          setForm(restored.form&&typeof restored.form==="object"?restored.form:{});
+          setAddingEntityFor(typeof restored.addingEntityFor==="string"?restored.addingEntityFor:null);
+          setNewEntity(restored.newEntity&&typeof restored.newEntity==="object"?restored.newEntity:{entity_type:"organization",display_name:"",phone:"",mobile:"",email:"",national_id:""});
+          setAddingLookupFor(typeof restored.addingLookupFor==="string"?restored.addingLookupFor:null);
+          setNewLookup(restored.newLookup&&typeof restored.newLookup==="object"?restored.newLookup:{table:"",values:{}});
+        }else{
+          setSelectedCompanyId(current=>current&&list.some(x=>x.id===current)?current:(list[0]?.id||""));
+          setCompany(current=>current&&list.some(x=>x.id===current.id)?current:null);
+        }
         setShowCreateCompany(list.length===0);
         setCompaniesLoading(false);
       }catch(error:any){
@@ -281,6 +300,13 @@ export default function App() {
     })();
     return ()=>{alive=false;};
   },[user]);
+
+  useEffect(()=>{
+    if(!user||!company)return;
+    const workspace={companyId:company.id,moduleId,moduleScope,query,modal,editing,form,addingEntityFor,newEntity,addingLookupFor,newLookup};
+    const timer=window.setTimeout(()=>{try{localStorage.setItem("eng-v2-workspace:"+user.id,JSON.stringify(workspace));}catch{}},250);
+    return()=>window.clearTimeout(timer);
+  },[user?.id,company?.id,moduleId,moduleScope,query,modal,editing,form,addingEntityFor,newEntity,addingLookupFor,newLookup]);
 
   useEffect(()=>{
     if(!company){setHomePrefs({visible:modules.map(m=>m.id),order:modules.map(m=>m.id)});return;}
