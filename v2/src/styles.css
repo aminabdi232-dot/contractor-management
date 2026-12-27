@@ -2000,3 +2000,62 @@ tbody tr:hover{background:#f5f8f6!important}
 ):hover{
   border-color:var(--module-accent,#71879a)!important;
 }
+
+
+/* Column identity: modules and every nested panel inherit the current home column palette */
+.app-shell .module-tile-wrap[data-column="0"],
+.app-shell .module-workspace[data-column="0"]{
+  --module-accent:#7294b5;--module-soft:#edf3f8;--module-deep:#4d6e8e;--module-border:#d4e0eb;
+}
+.app-shell .module-tile-wrap[data-column="1"],
+.app-shell .module-workspace[data-column="1"]{
+  --module-accent:#789b88;--module-soft:#edf4ef;--module-deep:#557763;--module-border:#d5e3d9;
+}
+.app-shell .module-tile-wrap[data-column="2"],
+.app-shell .module-workspace[data-column="2"]{
+  --module-accent:#b49369;--module-soft:#f7f1e8;--module-deep:#8b704b;--module-border:#e8ddca;
+}
+.app-shell .module-tile-wrap[data-column="3"],
+.app-shell .module-workspace[data-column="3"]{
+  --module-accent:#9286aa;--module-soft:#f1eef5;--module-deep:#6e6385;--module-border:#dfd9e8;
+}
+.app-shell .home-content .module-grid{
+  grid-template-columns:repeat(4,minmax(0,1fr))!important;
+}
+.app-shell .home-content .module-grid .module-tile-wrap .module-tile{
+  background:linear-gradient(145deg,#fff 0%,var(--module-soft,#edf1f4) 100%)!important;
+  border-color:var(--module-border,#d7e0e7)!important;
+  border-top:4px solid var(--module-accent,#71879a)!important;
+}
+.app-shell .home-content .module-grid .module-tile-wrap .module-tile .tile-icon{
+  color:var(--module-deep,#526b80)!important;
+  background:linear-gradient(145deg,#fff 5%,var(--module-soft,#edf1f4) 95%)!important;
+  border-color:var(--module-border,#d7e0e7)!important;
+}
+.app-shell .home-content .module-grid .module-tile-wrap .module-tile b{color:var(--module-deep,#526b80)!important}
+.app-shell .home-content .module-grid .module-tile-wrap .module-tile .tile-arrow{color:var(--module-accent,#71879a)!important}
+.app-shell .module-workspace[data-column] .section-heading{
+  border-bottom-color:var(--module-accent,#71879a)!important;
+}
+.app-shell .module-workspace[data-column] :is(.scope-choice-card,.advanced-card,.report-card,.record-card,.tender-record-card,.contract-suggestion-card,.amendment-signers-card,.scope-card,.gantt-card,.coming-soon){
+  background:linear-gradient(145deg,#fff 0%,var(--module-soft,#edf1f4) 100%)!important;
+  border-color:var(--module-border,#d7e0e7)!important;
+  border-top:3px solid var(--module-accent,#71879a)!important;
+}
+.app-shell .module-workspace[data-column] :is(.scope-choice-card,.advanced-card,.report-card,.record-card,.tender-record-card,.contract-suggestion-card,.amendment-signers-card,.scope-card,.gantt-card,.coming-soon) :is(h1,h2,h3,b,strong,.card-title){
+  color:var(--module-deep,#526b80)!important;
+}
+.app-shell .module-workspace[data-column] :is(.scope-choice-icon,.record-card-icon,.scope-icon,.tile-icon){
+  color:var(--module-deep,#526b80)!important;
+  background:linear-gradient(145deg,#fff,var(--module-soft,#edf1f4))!important;
+  border-color:var(--module-border,#d7e0e7)!important;
+}
+.app-shell .module-workspace[data-column] :is(.scope-choice-card,.advanced-card,.report-card,.record-card,.tender-record-card,.contract-suggestion-card,.amendment-signers-card,.scope-card,.gantt-card,.coming-soon):hover{
+  border-color:var(--module-accent,#71879a)!important;
+}
+@media(max-width:1100px){
+  .app-shell .home-content .module-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+}
+@media(max-width:680px){
+  .app-shell .home-content .module-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+}
