@@ -708,7 +708,7 @@ export default function App() {
           <button className={"module-tile "+(draggingModule===m.id?"is-dragging":"")} onClick={()=>openModule(m.id)}><span className="tile-icon"><m.icon size={25}/></span><b>{m.title}</b><small>{m.desc}</small><span className="tile-arrow"><ArrowRight size={16}/></span></button>
           {contextModule===m.id&&<div className="module-context-menu"><button onClick={()=>{toggleHomeModule(m.id,false);setContextModule(null);}}><X size={14}/> حذف از صفحه اصلی</button></div>}
         </div>)}</div></section>
-      :<section className="work-content"><div className="section-heading"><div><div className="eyebrow">{workingModules.some(m=>m.id===moduleId)?"مدیریت اطلاعات":"ماژول نرم‌افزار"}</div><h1>{activeModule.title}</h1><p>{activeModule.desc}</p></div><button className="outline-button" onClick={()=>setModuleId(null)}><LayoutGrid size={16}/> صفحه اصلی</button></div>
+      :<section className="work-content module-workspace" data-module-id={activeModule.id}><div className="section-heading"><div><div className="eyebrow">{workingModules.some(m=>m.id===moduleId)?"مدیریت اطلاعات":"ماژول نرم‌افزار"}</div><h1>{activeModule.title}</h1><p>{activeModule.desc}</p></div><button className="outline-button" onClick={()=>setModuleId(null)}><LayoutGrid size={16}/> صفحه اصلی</button></div>
         {activeModule.table&&(activeModule.id==="tenders"||activeModule.id==="contracts")&&!moduleScope?(
           <div className="scope-choice-grid tender-scope-grid">
             {activeModule.id==="tenders"?<>
