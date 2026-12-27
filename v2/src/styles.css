@@ -2484,3 +2484,13 @@ body{background:#e8edf3!important}
 .app-shell .module-workspace .scope-choice-grid .scope-choice-card small{
   color:color-mix(in srgb,var(--module-deep,#315f85) 82%,#263746)!important;
 }
+
+/* Amendment article editor: compact text area and four controls on one line */
+.app-shell .amendment-stage-articles .amendment-article-text textarea{
+  box-sizing:border-box!important;width:100%!important;min-height:150px!important;height:170px!important;max-height:42vh!important;
+  font-family:'B Nazanin',serif!important;font-size:14pt!important;font-weight:400!important;line-height:1.8!important;resize:vertical!important;
+}
+.app-shell .amendment-stage-articles .advanced-title b{font-size:14pt!important;font-weight:700!important}
+.app-shell .amendment-stage-articles .contract-form-actions{display:flex!important;flex-wrap:nowrap!important;align-items:center!important;justify-content:space-between!important;gap:8px!important;overflow-x:auto!important;white-space:nowrap!important}
+.app-shell .amendment-stage-articles .contract-form-actions>div{display:flex!important;flex-wrap:nowrap!important;align-items:center!important;gap:8px!important;white-space:nowrap!important;flex:0 0 auto!important}
+.app-shell .amendment-stage-articles .contract-form-actions>button,.app-shell .amendment-stage-articles .contract-form-actions>div>button{flex:0 0 auto!important;white-space:nowrap!important}
