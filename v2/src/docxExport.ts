@@ -119,7 +119,7 @@ export function buildContractDocx(markup: string): Blob {
   const projectCell = Array.from(root.querySelectorAll(".meta td")).find(td => /پروژه\s*[:：]/.test(td.textContent || ""));
   const projectName = (projectCell?.textContent || "").replace(/^.*?پروژه\s*[:：]\s*/, "").trim() || "نام پروژه";
   const headerText = (value: string, size: number, bold = false) => "<w:r><w:rPr><w:rFonts w:ascii=\"B Nazanin\" w:hAnsi=\"B Nazanin\" w:eastAsia=\"B Nazanin\" w:cs=\"B Nazanin\"/>" + (bold ? "<w:b/><w:bCs/>" : "") + "<w:sz w:val=\"" + size + "\"/><w:szCs w:val=\"" + size + "\"/><w:rtl/></w:rPr><w:t xml:space=\"preserve\">" + xml(value) + "</w:t></w:r>";
-  const headerP = (value: string, align: string, size: number, bold = false) => value.split(/\\r?\\n/).map(line => "<w:p><w:pPr><w:bidi/><w:jc w:val=\"" + align + "\"/><w:spacing w:after=\"20\"/></w:pPr>" + (line ? headerText(line, size, bold) : "") + "</w:p>").join("");
+  const headerP = (value: string, align: string, size: number, bold = false) => value.split(/\r?\n/).map(line => "<w:p><w:pPr><w:bidi/><w:jc w:val=\"" + align + "\"/><w:spacing w:after=\"20\"/></w:pPr>" + (line ? headerText(line, size, bold) : "") + "</w:p>").join("");
   const headerXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
     '<w:hdr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">' +
     '<w:tbl><w:tblPr><w:tblW w:w="9000" w:type="dxa"/><w:tblLayout w:type="fixed"/><w:tblBorders><w:top w:val="nil"/><w:left w:val="nil"/><w:bottom w:val="single" w:sz="12" w:color="526A63"/><w:right w:val="nil"/><w:insideH w:val="nil"/><w:insideV w:val="nil"/></w:tblBorders></w:tblPr><w:tblGrid><w:gridCol w:w="3000"/><w:gridCol w:w="3000"/><w:gridCol w:w="3000"/></w:tblGrid>' +
