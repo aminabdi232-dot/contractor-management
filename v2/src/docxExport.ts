@@ -1,14 +1,14 @@
 const encoder = new TextEncoder();
 const xml = (value: string) => value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
 
-type ParagraphOptions = { bold?: boolean; size?: number; align?: "right" | "center" | "left" | "both"; before?: number; after?: number; keep?: boolean };
+type ParagraphOptions = { bold?: boolean; size?: number; align?: "right" | "center" | "left" | "both"; before?: number; after?: number; keep?: boolean; fill?: string; bottomBorder?: string };
 function paragraph(value: string, options: ParagraphOptions = {}) {
   const align = options.align || "both";
   const text = value.split(/\r?\n/).map((part, index) =>
     (index ? "<w:r><w:br/></w:r>" : "") +
     (part ? "<w:r><w:rPr>" + (options.bold ? "<w:b/>" : "") +
       "<w:rFonts w:ascii=\"B Nazanin\" w:hAnsi=\"B Nazanin\" w:eastAsia=\"B Nazanin\" w:cs=\"B Nazanin\"/>" +
-      "<w:sz w:val=\"" + Math.min(options.size || 28, 32) + "\"/><w:szCs w:val=\"" + Math.min(options.size || 28, 32) + "\"/><w:rtl/>" +
+      "<w:sz w:val=\"" + Math.min(options.size || 28, 40) + "\"/><w:szCs w:val=\"" + Math.min(options.size || 28, 32) + "\"/><w:rtl/>" +
       "</w:rPr><w:t xml:space=\"preserve\">" + xml(part) + "</w:t></w:r>" : "")
   ).join("");
   return "<w:p><w:pPr><w:bidi/><w:jc w:val=\"" + align + "\"/><w:spacing w:before=\""+(options.before||0)+"\" w:after=\""+(options.after??100)+"\" w:line=\"330\" w:lineRule=\"auto\"/>" + (options.keep ? "<w:keepNext/>" : "") + "<w:widowControl/></w:pPr>" + text + "</w:p>";
