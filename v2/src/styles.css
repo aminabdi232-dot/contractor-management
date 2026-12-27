@@ -2465,3 +2465,21 @@ body{background:#e8edf3!important}
     max-height:250px!important;
   }
 }
+
+
+/* Sub-module cards: let each module color travel from the right toward the left */
+.app-shell .module-workspace .scope-choice-grid .scope-choice-card{
+  background:linear-gradient(
+    to left,
+    color-mix(in srgb,var(--module-accent,#527fa8) 30%,var(--module-soft,#dceaf5)) 0%,
+    color-mix(in srgb,var(--module-border,#b9d1e4) 72%,var(--module-soft,#dceaf5)) 48%,
+    color-mix(in srgb,var(--module-soft,#dceaf5) 42%,#edf1f5) 100%
+  )!important;
+  color:var(--module-deep,#315f85)!important;
+}
+.app-shell .module-workspace .scope-choice-grid .scope-choice-card b{
+  color:var(--module-deep,#315f85)!important;
+}
+.app-shell .module-workspace .scope-choice-grid .scope-choice-card small{
+  color:color-mix(in srgb,var(--module-deep,#315f85) 82%,#263746)!important;
+}
