@@ -2167,3 +2167,142 @@ tbody tr:hover{background:#f5f8f6!important}
     max-height:210px!important;
   }
 }
+
+
+/* Engineering workspace surface: replace the flat white canvas with a calm slate-blue technical background */
+:root{background:#e8edf3!important;color:#1b3045}
+body{background:#e8edf3!important}
+.app-shell{
+  background:
+    radial-gradient(ellipse at 82% 4%,rgba(105,139,170,.16),transparent 34%),
+    radial-gradient(ellipse at 8% 88%,rgba(104,145,139,.12),transparent 32%),
+    linear-gradient(135deg,#e9eef4 0%,#e2e9f0 48%,#e8edf2 100%)!important;
+}
+.main-area{
+  background:
+    linear-gradient(rgba(91,119,145,.035) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(91,119,145,.035) 1px,transparent 1px),
+    transparent!important;
+  background-size:28px 28px!important;
+}
+.topbar{
+  background:linear-gradient(110deg,rgba(242,246,250,.97),rgba(226,234,242,.96))!important;
+  border-bottom:1px solid #cbd6e1!important;
+  box-shadow:0 5px 20px rgba(32,55,78,.07)!important;
+}
+.home-content,.work-content{background:transparent!important}
+.welcome-line,.section-heading{
+  padding:18px 22px!important;
+  border:1px solid rgba(180,197,212,.8)!important;
+  border-radius:17px!important;
+  background:linear-gradient(110deg,rgba(244,248,251,.94),rgba(222,232,241,.92))!important;
+  box-shadow:0 8px 24px rgba(35,58,80,.07)!important;
+}
+.welcome-line h1,.section-heading h1{color:#1b3550!important}
+.welcome-line p,.section-heading p{color:#586f84!important}
+
+/* Home module tiles and every module-choice tile share identical geometry */
+.app-shell .home-content .module-grid{
+  grid-template-columns:repeat(5,minmax(0,1fr))!important;
+  gap:16px!important;
+  align-items:stretch!important;
+}
+.app-shell .home-content .module-grid .module-tile-wrap,
+.app-shell .home-content .module-grid .module-tile-wrap .module-tile{
+  width:100%!important;
+  height:100%!important;
+  min-width:0!important;
+}
+.app-shell .home-content .module-grid .module-tile-wrap .module-tile,
+.app-shell .module-workspace .scope-choice-grid .scope-choice-card{
+  box-sizing:border-box!important;
+  height:190px!important;
+  min-height:190px!important;
+  max-height:190px!important;
+  padding:20px!important;
+  border-radius:18px!important;
+  overflow:hidden!important;
+  display:flex!important;
+  flex-direction:column!important;
+  align-items:flex-start!important;
+  justify-content:flex-start!important;
+}
+.app-shell .module-workspace .scope-choice-grid{
+  display:grid!important;
+  grid-template-columns:repeat(5,minmax(0,1fr))!important;
+  grid-auto-rows:190px!important;
+  gap:16px!important;
+  align-items:stretch!important;
+}
+.app-shell .module-workspace .scope-choice-grid .scope-choice-card{
+  width:100%!important;
+  min-width:0!important;
+}
+.app-shell .module-workspace .scope-choice-grid .scope-choice-card .scope-choice-icon{
+  width:56px!important;height:56px!important;min-width:56px!important;min-height:56px!important;
+  flex:0 0 56px!important;border-radius:17px!important;margin:0 0 14px!important;
+  display:grid!important;place-items:center!important;
+}
+.app-shell .module-workspace .scope-choice-grid .scope-choice-card b{
+  font-size:14.3px!important;font-weight:800!important;line-height:1.6!important;
+}
+.app-shell .module-workspace .scope-choice-grid .scope-choice-card small{
+  width:100%!important;min-height:3.2em!important;max-height:3.2em!important;
+  font-size:11.5px!important;line-height:1.6!important;overflow:hidden!important;
+}
+.app-shell .module-workspace .scope-choice-grid .scope-choice-card .scope-choice-arrow{
+  position:absolute!important;left:16px!important;bottom:17px!important;margin:0!important;
+}
+.app-shell .home-content .module-grid .module-tile-wrap .module-tile,
+.app-shell .module-workspace .scope-choice-grid .scope-choice-card{
+  background:linear-gradient(145deg,var(--module-soft,#dceaf5) 0%,color-mix(in srgb,var(--module-border,#b9d1e4) 70%,#e8edf3) 100%)!important;
+  border:1px solid var(--module-border,#b9d1e4)!important;
+  border-top:5px solid var(--module-accent,#527fa8)!important;
+  box-shadow:0 8px 22px rgba(31,53,75,.10),inset 0 1px 0 rgba(255,255,255,.55)!important;
+}
+.app-shell .home-content .module-grid .module-tile-wrap .module-tile:hover,
+.app-shell .module-workspace .scope-choice-grid .scope-choice-card:hover{
+  transform:translateY(-3px)!important;
+  box-shadow:0 14px 28px color-mix(in srgb,var(--module-accent,#527fa8) 22%,transparent)!important;
+}
+.app-shell .home-content .module-grid .module-tile-wrap .module-tile .tile-icon,
+.app-shell .module-workspace .scope-choice-grid .scope-choice-card .scope-choice-icon{
+  background:linear-gradient(145deg,color-mix(in srgb,var(--module-soft,#dceaf5) 70%,white),var(--module-border,#b9d1e4))!important;
+  border:1px solid color-mix(in srgb,var(--module-accent,#527fa8) 28%,white)!important;
+  color:var(--module-deep,#315f85)!important;
+  box-shadow:0 5px 12px color-mix(in srgb,var(--module-accent,#527fa8) 18%,transparent),inset 0 1px 0 rgba(255,255,255,.7)!important;
+}
+.app-shell .home-content .module-grid .module-tile-wrap .module-tile b,
+.app-shell .module-workspace .scope-choice-grid .scope-choice-card b{color:var(--module-deep,#315f85)!important}
+.app-shell .home-content .module-grid .module-tile-wrap .module-tile small,
+.app-shell .module-workspace .scope-choice-grid .scope-choice-card small{color:#405a70!important}
+.app-shell .home-content .module-grid .module-tile-wrap .module-tile .tile-arrow,
+.app-shell .module-workspace .scope-choice-grid .scope-choice-card .scope-choice-arrow{color:var(--module-accent,#527fa8)!important}
+
+/* Internal work panels sit on the same technical canvas instead of white sheets */
+.app-shell .module-workspace .table-card,
+.app-shell .module-workspace .advanced-card,
+.app-shell .module-workspace .report-card,
+.app-shell .module-workspace .coming-soon,
+.app-shell .module-workspace .scope-toolbar,
+.app-shell .module-workspace .toolbar{
+  background:linear-gradient(145deg,rgba(242,247,251,.96),rgba(225,234,242,.94))!important;
+  border-color:#c8d5e1!important;
+  box-shadow:0 7px 22px rgba(34,56,78,.07)!important;
+}
+.app-shell .module-workspace .searchbox,
+.app-shell .module-workspace .outline-button{
+  background:#e9f0f5!important;border-color:#c6d3df!important;
+}
+.app-shell .module-workspace .table-card th{background:#dce6ee!important;color:#314d66!important}
+@media(max-width:1100px){
+  .app-shell .home-content .module-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+  .app-shell .module-workspace .scope-choice-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+}
+@media(max-width:680px){
+  .app-shell .home-content .module-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  .app-shell .module-workspace .scope-choice-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-auto-rows:190px!important}
+  .app-shell .home-content .module-grid .module-tile-wrap .module-tile,
+  .app-shell .module-workspace .scope-choice-grid .scope-choice-card{height:190px!important;min-height:190px!important;max-height:190px!important}
+  .welcome-line,.section-heading{padding:14px!important}
+}
