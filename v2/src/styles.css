@@ -1685,3 +1685,211 @@ tbody tr:hover{background:#f5f8f6!important}
   border-color:var(--module-border,#d7e0e7);
   color:var(--module-deep,#526b80);
 }
+
+
+/* Cohesive module identity: home cards, workspace and subgroup geometry */
+
+.app-shell .module-tile-wrap[data-module-id="projects"],
+.app-shell .module-workspace[data-module-id="projects"]{
+  --module-accent:#527f9f;--module-soft:#e5eff6;--module-deep:#315f7d;--module-border:#c8dce9;
+}
+
+.app-shell .module-tile-wrap[data-module-id="entities"],
+.app-shell .module-workspace[data-module-id="entities"]{
+  --module-accent:#a1845d;--module-soft:#f1eadf;--module-deep:#806443;--module-border:#e2d5c1;
+}
+
+.app-shell .module-tile-wrap[data-module-id="tenders"],
+.app-shell .module-workspace[data-module-id="tenders"]{
+  --module-accent:#bd8750;--module-soft:#f7ecdc;--module-deep:#93632e;--module-border:#ead6b9;
+}
+
+.app-shell .module-tile-wrap[data-module-id="contracts"],
+.app-shell .module-workspace[data-module-id="contracts"]{
+  --module-accent:#8c78a7;--module-soft:#eee9f4;--module-deep:#66537f;--module-border:#d9cde6;
+}
+
+.app-shell .module-tile-wrap[data-module-id="amendments"],
+.app-shell .module-workspace[data-module-id="amendments"]{
+  --module-accent:#ad777d;--module-soft:#f4e9eb;--module-deep:#89575e;--module-border:#e6cfd3;
+}
+
+.app-shell .module-tile-wrap[data-module-id="employees"],
+.app-shell .module-workspace[data-module-id="employees"]{
+  --module-accent:#6f947d;--module-soft:#e8f0ea;--module-deep:#4d745d;--module-border:#cedfd2;
+}
+
+.app-shell .module-tile-wrap[data-module-id="documents"],
+.app-shell .module-workspace[data-module-id="documents"]{
+  --module-accent:#718da3;--module-soft:#e9eff3;--module-deep:#526f86;--module-border:#d1dce4;
+}
+
+.app-shell .module-tile-wrap[data-module-id="technical"],
+.app-shell .module-workspace[data-module-id="technical"]{
+  --module-accent:#638f8d;--module-soft:#e7f0ef;--module-deep:#47716f;--module-border:#c9dcda;
+}
+
+.app-shell .module-tile-wrap[data-module-id="quantities"],
+.app-shell .module-workspace[data-module-id="quantities"]{
+  --module-accent:#a18d60;--module-soft:#f2eee3;--module-deep:#7e6d45;--module-border:#e0d8c2;
+}
+
+.app-shell .module-tile-wrap[data-module-id="planning"],
+.app-shell .module-workspace[data-module-id="planning"]{
+  --module-accent:#788dad;--module-soft:#e9edf5;--module-deep:#586f91;--module-border:#d2dbea;
+}
+
+.app-shell .module-tile-wrap[data-module-id="billing"],
+.app-shell .module-workspace[data-module-id="billing"]{
+  --module-accent:#65958b;--module-soft:#e8f1ef;--module-deep:#47766d;--module-border:#cbded9;
+}
+
+.app-shell .module-tile-wrap[data-module-id="bill_items"],
+.app-shell .module-workspace[data-module-id="bill_items"]{
+  --module-accent:#a18a69;--module-soft:#f2ede5;--module-deep:#7c674b;--module-border:#e1d7c7;
+}
+
+.app-shell .module-tile-wrap[data-module-id="adjustment"],
+.app-shell .module-workspace[data-module-id="adjustment"]{
+  --module-accent:#8c80a7;--module-soft:#efedf4;--module-deep:#695d83;--module-border:#d9d4e5;
+}
+
+.app-shell .module-tile-wrap[data-module-id="correspondence"],
+.app-shell .module-workspace[data-module-id="correspondence"]{
+  --module-accent:#718e9a;--module-soft:#eaf0f2;--module-deep:#536f7a;--module-border:#d1dfe3;
+}
+
+.app-shell .module-tile-wrap[data-module-id="claims"],
+.app-shell .module-workspace[data-module-id="claims"]{
+  --module-accent:#a47c70;--module-soft:#f2eae7;--module-deep:#805e54;--module-border:#e1d2cc;
+}
+
+.app-shell .module-tile-wrap[data-module-id="subcontractors"],
+.app-shell .module-workspace[data-module-id="subcontractors"]{
+  --module-accent:#7c927f;--module-soft:#edf1e9;--module-deep:#5b725e;--module-border:#d6dfd1;
+}
+
+.app-shell .module-tile-wrap[data-module-id="quality"],
+.app-shell .module-workspace[data-module-id="quality"]{
+  --module-accent:#648e8b;--module-soft:#e8f0ef;--module-deep:#456e6b;--module-border:#ccddda;
+}
+
+.app-shell .module-tile-wrap[data-module-id="handover"],
+.app-shell .module-workspace[data-module-id="handover"]{
+  --module-accent:#8c9aab;--module-soft:#edf0f4;--module-deep:#637387;--module-border:#d8dfe7;
+}
+
+.app-shell .module-tile-wrap[data-module-id="finance"],
+.app-shell .module-workspace[data-module-id="finance"]{
+  --module-accent:#a18b68;--module-soft:#f2eee5;--module-deep:#7d6948;--module-border:#e2d8c7;
+}
+
+.app-shell .module-tile-wrap[data-module-id="team"],
+.app-shell .module-workspace[data-module-id="team"]{
+  --module-accent:#887e9c;--module-soft:#eeecf2;--module-deep:#665b7b;--module-border:#d9d5e2;
+}
+
+.app-shell .module-tile-wrap[data-module-id="project_access"],
+.app-shell .module-workspace[data-module-id="project_access"]{
+  --module-accent:#718b9b;--module-soft:#e8edf0;--module-deep:#506a7b;--module-border:#d1dce1;
+}
+
+.app-shell .module-tile-wrap[data-module-id="reports"],
+.app-shell .module-workspace[data-module-id="reports"]{
+  --module-accent:#7789a2;--module-soft:#e9edf2;--module-deep:#53677f;--module-border:#d4dce6;
+}
+
+.app-shell .module-tile-wrap[data-module-id="settings"],
+.app-shell .module-workspace[data-module-id="settings"]{
+  --module-accent:#7e8d7e;--module-soft:#eceeeb;--module-deep:#5e6c5e;--module-border:#d9ded8;
+}
+.app-shell .home-content .module-grid .module-tile-wrap .module-tile{
+  position:relative!important;overflow:hidden!important;
+  background:linear-gradient(145deg,#fff 0%,var(--module-soft,#edf1f4) 100%)!important;
+  border:1px solid var(--module-border,#d7e0e7)!important;
+  border-top:4px solid var(--module-accent,#71879a)!important;
+  box-shadow:0 7px 20px rgba(34,52,66,.07),inset 0 1px 0 #fff!important;
+  transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease!important;
+}
+.app-shell .home-content .module-grid .module-tile-wrap .module-tile:hover{
+  transform:translateY(-3px)!important;
+  border-color:var(--module-accent,#71879a)!important;
+  box-shadow:0 13px 27px color-mix(in srgb,var(--module-accent,#71879a) 18%,transparent)!important;
+}
+.app-shell .home-content .module-grid .module-tile-wrap .module-tile .tile-icon{
+  color:var(--module-deep,#526b80)!important;
+  background:linear-gradient(145deg,#fff 5%,var(--module-soft,#edf1f4) 95%)!important;
+  border:1px solid var(--module-border,#d7e0e7)!important;
+  box-shadow:0 5px 13px color-mix(in srgb,var(--module-accent,#71879a) 17%,transparent),inset 0 1px 0 #fff!important;
+}
+.app-shell .home-content .module-grid .module-tile-wrap .module-tile b{color:var(--module-deep,#526b80)!important}
+.app-shell .home-content .module-grid .module-tile-wrap .module-tile small{color:#667681!important}
+.app-shell .home-content .module-grid .module-tile-wrap .module-tile .tile-arrow{color:var(--module-accent,#71879a)!important}
+
+/* Carry the same module color into the inside page without recoloring status states */
+.app-shell .module-workspace .section-heading{
+  border-bottom:4px solid var(--module-accent,#71879a)!important;
+  box-shadow:0 5px 16px color-mix(in srgb,var(--module-accent,#71879a) 9%,transparent)!important;
+}
+.app-shell .module-workspace .section-heading h1{color:var(--module-deep,#526b80)!important}
+.app-shell .module-workspace .section-heading .eyebrow{color:var(--module-accent,#71879a)!important}
+.app-shell .module-workspace .toolbar,
+.app-shell .module-workspace .scope-toolbar{
+  border-color:var(--module-border,#d7e0e7)!important;
+}
+.app-shell .module-workspace .toolbar .primary,
+.app-shell .module-workspace > .primary{
+  background:linear-gradient(135deg,var(--module-deep,#526b80),var(--module-accent,#71879a))!important;
+  box-shadow:0 4px 12px color-mix(in srgb,var(--module-accent,#71879a) 22%,transparent)!important;
+}
+.app-shell .module-workspace .toolbar .primary:hover{filter:brightness(.96)}
+.app-shell .module-workspace .table-card,
+.app-shell .module-workspace .advanced-card,
+.app-shell .module-workspace .report-card{
+  border-color:var(--module-border,#d7e0e7)!important;
+  box-shadow:inset 0 3px 0 color-mix(in srgb,var(--module-accent,#71879a) 70%,transparent),0 6px 18px rgba(35,52,65,.05)!important;
+}
+.app-shell .module-workspace th{
+  background:var(--module-soft,#edf1f4)!important;
+  color:var(--module-deep,#526b80)!important;
+}
+.app-shell .module-workspace .view-switch button.active{
+  color:var(--module-deep,#526b80)!important;
+  background:var(--module-soft,#edf1f4)!important;
+  border-color:var(--module-border,#d7e0e7)!important;
+}
+.app-shell .module-workspace input:focus,
+.app-shell .module-workspace select:focus,
+.app-shell .module-workspace textarea:focus{
+  border-color:var(--module-accent,#71879a)!important;
+  box-shadow:0 0 0 3px color-mix(in srgb,var(--module-accent,#71879a) 14%,transparent)!important;
+}
+
+/* Subgroup cards always share one measured size, regardless of item count */
+.app-shell .module-workspace > .scope-choice-grid{
+  display:grid!important;
+  grid-template-columns:repeat(2,minmax(0,1fr))!important;
+  grid-auto-rows:228px!important;
+  align-items:stretch!important;
+  gap:18px!important;
+}
+.app-shell .module-workspace > .scope-choice-grid > .scope-choice-card{
+  width:100%!important;height:228px!important;min-height:228px!important;
+  box-sizing:border-box!important;overflow:hidden!important;
+  display:flex!important;flex-direction:column!important;
+  align-items:flex-start!important;justify-content:flex-start!important;
+  padding:22px 24px!important;
+  border:1px solid var(--module-border,#d7e0e7)!important;
+  border-top:4px solid var(--module-accent,#71879a)!important;
+  border-radius:14px!important;
+  background:linear-gradient(145deg,#fff 0%,var(--module-soft,#edf1f4) 100%)!important;
+}
+.app-shell .module-workspace > .scope-choice-grid > .scope-choice-card b{color:var(--module-deep,#526b80)!important}
+.app-shell .module-workspace > .scope-choice-grid > .scope-choice-card small{
+  min-height:4.2em!important;max-height:4.2em!important;overflow:hidden!important;
+}
+.app-shell .module-workspace > .scope-choice-grid > .scope-choice-card .scope-choice-arrow{margin-top:auto!important;color:var(--module-accent,#71879a)!important}
+@media(max-width:680px){
+  .app-shell .module-workspace > .scope-choice-grid{grid-template-columns:1fr!important;grid-auto-rows:210px!important}
+  .app-shell .module-workspace > .scope-choice-grid > .scope-choice-card{height:210px!important;min-height:210px!important}
+}
