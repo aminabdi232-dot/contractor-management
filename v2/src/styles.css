@@ -2441,3 +2441,27 @@ body{background:#e8edf3!important}
   .app-shell .module-workspace .amendment-signer-row{grid-template-columns:minmax(0,1fr)!important}
   .app-shell .module-workspace .amendment-impact-detail .invite-form{grid-template-columns:minmax(0,1fr)!important}
 }
+
+
+/* Taller, uniform proportions for every sub-module card */
+.app-shell .module-workspace .scope-choice-grid{
+  grid-auto-rows:250px!important;
+  align-items:stretch!important;
+}
+.app-shell .module-workspace .scope-choice-grid .scope-choice-card{
+  box-sizing:border-box!important;
+  height:250px!important;
+  min-height:250px!important;
+  max-height:250px!important;
+  width:100%!important;
+}
+@media(max-width:680px){
+  .app-shell .module-workspace .scope-choice-grid{
+    grid-auto-rows:250px!important;
+  }
+  .app-shell .module-workspace .scope-choice-grid .scope-choice-card{
+    height:250px!important;
+    min-height:250px!important;
+    max-height:250px!important;
+  }
+}
