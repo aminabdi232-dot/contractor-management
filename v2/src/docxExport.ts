@@ -14,11 +14,11 @@ function paragraph(value: string, options: ParagraphOptions = {}) {
   return "<w:p><w:pPr><w:bidi/><w:jc w:val=\"" + align + "\"/><w:spacing w:before=\"" + (options.before||0) + "\" w:after=\"" + (options.after??100) + "\" w:line=\"360\" w:lineRule=\"auto\"/>" + (options.fill ? "<w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"" + options.fill + "\"/>" : "") + (options.bottomBorder ? "<w:pBdr><w:bottom w:val=\"single\" w:sz=\"10\" w:space=\"5\" w:color=\"" + options.bottomBorder + "\"/></w:pBdr>" : "") + (options.keep ? "<w:keepNext/><w:keepLines/>" : "") + "<w:widowControl/></w:pPr>" + text + "</w:p>";
 }
 function table(rows: string[][], widths: number[], boldFirst = false) {
-  const borders = "<w:tblBorders><w:top w:val=\"single\" w:sz=\"6\" w:color=\"9EAAA7\"/><w:left w:val=\"single\" w:sz=\"6\" w:color=\"9EAAA7\"/><w:bottom w:val=\"single\" w:sz=\"6\" w:color=\"9EAAA7\"/><w:right w:val=\"single\" w:sz=\"6\" w:color=\"9EAAA7\"/><w:insideH w:val=\"single\" w:sz=\"4\" w:color=\"C5CECB\"/><w:insideV w:val=\"single\" w:sz=\"4\" w:color=\"C5CECB\"/></w:tblBorders>";
+  const borders = "<w:tblBorders><w:top w:val=\"single\" w:sz=\"7\" w:color=\"9EAAA7\"/><w:left w:val=\"single\" w:sz=\"7\" w:color=\"9EAAA7\"/><w:bottom w:val=\"single\" w:sz=\"7\" w:color=\"9EAAA7\"/><w:right w:val=\"single\" w:sz=\"7\" w:color=\"9EAAA7\"/><w:insideH w:val=\"single\" w:sz=\"5\" w:color=\"D2DADD\"/><w:insideV w:val=\"single\" w:sz=\"5\" w:color=\"D2DADD\"/></w:tblBorders>";
   const grid = "<w:tblGrid>" + widths.map(w => "<w:gridCol w:w=\"" + w + "\"/>").join("") + "</w:tblGrid>";
-  const body = rows.map(row => "<w:tr>" + row.map((value, i) =>
-    "<w:tc><w:tcPr><w:tcW w:w=\"" + (widths[i] || 4500) + "\" w:type=\"dxa\"/><w:vAlign w:val=\"center\"/></w:tcPr>" +
-    paragraph(value, { bold: boldFirst && i === 0, size: 28, align: "right" }) + "</w:tc>"
+  const body = rows.map((row, rowIndex) => "<w:tr><w:trPr><w:cantSplit/></w:trPr>" + row.map((value, i) =>
+    "<w:tc><w:tcPr><w:tcW w:w=\"" + (widths[i] || 4500) + "\" w:type=\"dxa\"/><w:vAlign w:val=\"center\"/><w:tcMar><w:top w:w=\"100\" w:type=\"dxa\"/><w:bottom w:w=\"100\" w:type=\"dxa\"/><w:start w:w=\"140\" w:type=\"dxa\"/><w:end w:w=\"140\" w:type=\"dxa\"/></w:tcMar>" + (rowIndex % 2 === 0 ? "<w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"F1F5F7\"/>" : "") + "</w:tcPr>" +
+    paragraph(value, { bold: boldFirst && i === 0, size: 27, align: "right", after: 70 }) + "</w:tc>"
   ).join("") + "</w:tr>").join("");
   return "<w:tbl><w:tblPr><w:tblW w:w=\"0\" w:type=\"auto\"/><w:bidiVisual/>" + borders + "</w:tblPr>" + grid + body + "</w:tbl>";
 }
