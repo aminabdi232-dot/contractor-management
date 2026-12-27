@@ -86,7 +86,7 @@ export function buildContractDocx(markup: string): Blob {
     }
     if (el.classList.contains("article")) {
       const heading = el.querySelector("h2");
-      if (heading) content.push(paragraph(heading.textContent || "", { bold: true, size: 32, align: "right", before: 180, after: 120, keep: true, fill: "EAF1F4", bottomBorder: "6B8C85" }));
+      if (heading) content.push(paragraph(heading.textContent || "", { bold: true, size: 28, align: "right", before: 180, after: 120, keep: true, fill: "EAF1F4", bottomBorder: "6B8C85" }));
       el.querySelectorAll(".article-body p, .article-body li").forEach(p => { const sub = (p as HTMLElement).classList.contains("subheading"); content.push(paragraph(p.textContent || "", { bold: sub, size: sub ? 30 : 28, before: sub ? 100 : 0, after: sub ? 70 : 90, keep: sub })); });
       if (!el.querySelector(".article-body p, .article-body li")) {
         const body = el.querySelector(".article-body");
@@ -140,7 +140,7 @@ export function buildContractDocx(markup: string): Blob {
     '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
     '<w:body>' + content.join("") +
     '<w:sectPr><w:headerReference w:type="default" r:id="rIdHeader"/><w:footerReference w:type="default" r:id="rIdFooter"/>' +
-    '<w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1500" w:right="1050" w:bottom="1250" w:left="1050" w:header="520" w:footer="520" w:gutter="0"/><w:bidi/></w:sectPr>' +
+    '<w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1500" w:right="1050" w:bottom="1250" w:left="1050" w:header="520" w:footer="520" w:gutter="0"/><w:pgNumType w:start="1"/><w:bidi/></w:sectPr>' +
     '</w:body></w:document>';
 
   const stylesXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
