@@ -1403,3 +1403,106 @@ th{background:linear-gradient(90deg,#e8eff0,#f1f4f2);color:#29485a;border-bottom
  .module-tile{min-height:195px!important;padding:19px 16px!important}
  .section-heading{min-height:160px!important;padding:23px 20px!important}
 }
+
+
+/* Calm engineering palette: softer contrast and module-specific icon colors */
+:root{
+  --eng-navy:#34495a;
+  --eng-blue:#60798b;
+  --eng-teal:#6f9992;
+  --eng-steel:#8b9ba4;
+  --eng-line:#dce3e4;
+  --eng-paper:#f5f6f3;
+  --eng-orange:#c5a276;
+}
+body,.app-shell{background:#f2f4f2!important;color:#405361}
+.sidebar{
+  background:linear-gradient(180deg,#263d50 0%,#345365 58%,#416b6b 100%)!important;
+  box-shadow:6px 0 22px rgba(40,58,68,.10)!important;
+}
+.sidebar:before{opacity:.08!important}
+.side-link{color:#d2dcdf!important}
+.side-link:hover{background:#ffffff12!important}
+.side-link.selected{
+  background:rgba(151,190,181,.20)!important;
+  border-right-color:#c5ad87!important;
+  box-shadow:none!important;
+}
+.topbar{background:#f8f9f7!important;border-bottom:1px solid #dfe5e3!important}
+.welcome-line{
+  box-shadow:0 12px 30px rgba(36,58,68,.12)!important;
+}
+.welcome-line:before{
+  background:linear-gradient(90deg,rgba(23,43,57,.83),rgba(31,56,68,.66) 48%,rgba(31,56,68,.18))!important;
+}
+.welcome-line:after{opacity:.22!important}
+.welcome-line .eyebrow,.section-heading .eyebrow{color:#c3d7cf!important}
+.section-heading{
+  box-shadow:0 9px 24px rgba(36,58,68,.10)!important;
+}
+.section-heading:before{
+  background:linear-gradient(90deg,rgba(27,48,62,.84),rgba(36,59,71,.65) 60%,rgba(36,59,71,.28))!important;
+}
+.module-tile{
+  background:linear-gradient(145deg,#fff 0%,#f7f8f6 100%)!important;
+  border:1px solid #dce3e1!important;
+  box-shadow:0 5px 14px rgba(43,61,68,.055),0 4px 0 #e8ece9!important;
+}
+.module-tile:before{opacity:.62!important;background:linear-gradient(90deg,#8caea5 0 62%,#c9b18d 62% 100%)!important}
+.module-tile:hover{
+  border-color:#b9cbc5!important;
+  box-shadow:0 10px 22px rgba(43,61,68,.10),0 3px 0 #e2e9e5!important;
+}
+.module-tile b{color:#405563!important}
+.module-tile small{color:#77858c!important}
+.tile-arrow{color:#91a19f!important}
+
+/* Color is assigned by module identity, not card position.
+   The previous nth-child rules hit the same nested child on every card. */
+.module-tile-wrap[data-module-id="projects"] .tile-icon{background:#e5eeea!important;color:#648d7d!important}
+.module-tile-wrap[data-module-id="entities"] .tile-icon{background:#f0e9df!important;color:#a1825c!important}
+.module-tile-wrap[data-module-id="tenders"] .tile-icon{background:#e8edf2!important;color:#718ba5!important}
+.module-tile-wrap[data-module-id="contracts"] .tile-icon{background:#eee9f1!important;color:#8b7b9d!important}
+.module-tile-wrap[data-module-id="amendments"] .tile-icon{background:#f2e9e8!important;color:#a77e79!important}
+.module-tile-wrap[data-module-id="employees"] .tile-icon{background:#e8efeb!important;color:#718f7e!important}
+.module-tile-wrap[data-module-id="documents"] .tile-icon{background:#e9edf0!important;color:#758b9b!important}
+.module-tile-wrap[data-module-id="technical"] .tile-icon{background:#e8eeee!important;color:#6e9290!important}
+.module-tile-wrap[data-module-id="quantities"] .tile-icon{background:#f0ede4!important;color:#9b8c62!important}
+.module-tile-wrap[data-module-id="planning"] .tile-icon{background:#e9edf3!important;color:#788ba9!important}
+.module-tile-wrap[data-module-id="billing"] .tile-icon{background:#e8efed!important;color:#6e9287!important}
+.module-tile-wrap[data-module-id="bill_items"] .tile-icon{background:#f0ece5!important;color:#9a896c!important}
+.module-tile-wrap[data-module-id="adjustment"] .tile-icon{background:#eeebf2!important;color:#8b7f9f!important}
+.module-tile-wrap[data-module-id="correspondence"] .tile-icon{background:#e8eef0!important;color:#6f8995!important}
+.module-tile-wrap[data-module-id="claims"] .tile-icon{background:#f1e9e7!important;color:#a47e74!important}
+.module-tile-wrap[data-module-id="subcontractors"] .tile-icon{background:#e9efea!important;color:#789078!important}
+.module-tile-wrap[data-module-id="quality"] .tile-icon{background:#e7efed!important;color:#6f9188!important}
+.module-tile-wrap[data-module-id="handover"] .tile-icon{background:#e9edf1!important;color:#74899d!important}
+.module-tile-wrap[data-module-id="finance"] .tile-icon{background:#f1ede5!important;color:#9a8968!important}
+.module-tile-wrap[data-module-id="team"] .tile-icon{background:#eeeaf0!important;color:#8c7d97!important}
+.module-tile-wrap[data-module-id="project_access"] .tile-icon{background:#e8edf0!important;color:#718b9b!important}
+.module-tile-wrap[data-module-id="reports"] .tile-icon{background:#e9edf2!important;color:#7789a2!important}
+.module-tile-wrap[data-module-id="settings"] .tile-icon{background:#eceeeb!important;color:#7e8d7e!important}
+
+.primary{
+  background:#638d83!important;
+  box-shadow:0 3px 9px rgba(73,116,104,.16)!important;
+}
+.primary:hover{background:#557d74!important}
+.outline-button{background:#fafbf9!important;border-color:#d7e0dd!important;color:#5d7079!important}
+.table-card,.advanced-card,.report-card,.coming-soon,.form-modal{
+  border-color:#dfe5e2!important;
+  box-shadow:0 5px 17px rgba(42,59,66,.055)!important;
+}
+th{background:#eef2ef!important;color:#657780!important}
+td{color:#53636b!important}
+tbody tr:hover{background:#f5f8f6!important}
+.auth-screen{
+  background-image:
+    linear-gradient(90deg,rgba(19,38,51,.42),rgba(25,46,58,.28) 48%,rgba(19,38,51,.48)),
+    url("https://images.unsplash.com/photo-1541888946425-d81bb19240f5?auto=format&fit=crop&w=2400&q=82")!important;
+}
+.auth-screen:before{background:rgba(20,39,52,.16)!important}
+.auth-card{box-shadow:0 18px 52px rgba(12,28,40,.25)!important}
+@media(max-width:680px){
+  .sidebar{background:linear-gradient(90deg,#263d50,#416b6b)!important}
+}
