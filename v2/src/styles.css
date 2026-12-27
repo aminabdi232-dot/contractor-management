@@ -2494,3 +2494,64 @@ body{background:#e8edf3!important}
 .app-shell .amendment-stage-articles .contract-form-actions{display:flex!important;flex-wrap:nowrap!important;align-items:center!important;justify-content:space-between!important;gap:8px!important;overflow-x:auto!important;white-space:nowrap!important}
 .app-shell .amendment-stage-articles .contract-form-actions>div{display:flex!important;flex-wrap:nowrap!important;align-items:center!important;gap:8px!important;white-space:nowrap!important;flex:0 0 auto!important}
 .app-shell .amendment-stage-articles .contract-form-actions>button,.app-shell .amendment-stage-articles .contract-form-actions>div>button{flex:0 0 auto!important;white-space:nowrap!important}
+
+/* Card action parity and safe text wrapping */
+.app-shell .record-card-actions,
+.app-shell .amendment-card-actions{
+  display:grid!important;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:7px!important;
+  width:100%;
+  min-width:0;
+}
+.app-shell .record-card-actions button,
+.app-shell .amendment-card-actions button{
+  min-width:0;
+  width:100%;
+  justify-content:center;
+  white-space:normal;
+  overflow-wrap:anywhere;
+  padding:8px 6px;
+  font-size:11.5px;
+  border:1px solid #dce5e9;
+  border-radius:8px;
+  background:#fff;
+  color:#496477;
+}
+.app-shell .record-card-actions button:disabled,
+.app-shell .amendment-card-actions button:disabled{opacity:.42;cursor:not-allowed}
+.app-shell .record-card-actions .danger-text,
+.app-shell .amendment-card-actions .danger-text{color:#b34848}
+.app-shell .amendment-card-actions{margin-top:auto}
+.app-shell .amendment-card-extras{display:flex;gap:12px;flex-wrap:wrap;padding-top:5px}
+.app-shell .amendment-card-extras .text-button{font-size:11px;color:#71818c}
+.app-shell .record-view-only .form-grid{pointer-events:none;opacity:.92}
+.app-shell .record-view-only .form-grid input,
+.app-shell .record-view-only .form-grid textarea,
+.app-shell .record-view-only .form-grid select{background:#f6f8f9!important;color:#52616d!important}
+.app-shell .module-tile-wrap{min-width:0;max-width:100%;overflow:visible}
+.app-shell .module-tile-wrap .module-tile{
+  box-sizing:border-box;
+  width:100%;
+  min-width:0;
+  max-width:100%;
+  overflow:hidden;
+  white-space:normal;
+}
+.app-shell .module-tile-wrap .module-tile b,
+.app-shell .module-tile-wrap .module-tile small{
+  display:block;
+  width:100%;
+  min-width:0;
+  max-width:100%;
+  white-space:normal;
+  overflow-wrap:anywhere;
+  word-break:normal;
+}
+.app-shell .module-tile-wrap .module-tile small{padding-left:12px}
+@media(max-width:680px){
+  .app-shell .record-card-actions,
+  .app-shell .amendment-card-actions{gap:5px!important}
+  .app-shell .record-card-actions button,
+  .app-shell .amendment-card-actions button{font-size:10.5px;padding:8px 3px}
+}
