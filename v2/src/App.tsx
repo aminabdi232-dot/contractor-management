@@ -210,8 +210,8 @@ export default function App() {
   const [newLookup,setNewLookup] = useState<{table:string;values:Record<string,string>}>({table:"",values:{}});
   const [lookupSaving,setLookupSaving] = useState(false);
   const [homePrefs,setHomePrefs] = useState<{visible:string[];order:string[]}>({visible:modules.map(m=>m.id),order:modules.map(m=>m.id)});
-  const [homeColumnCount,setHomeColumnCount] = useState(()=>window.innerWidth<=680?2:window.innerWidth<=1100?3:4);
-  useEffect(()=>{const updateColumns=()=>setHomeColumnCount(window.innerWidth<=680?2:window.innerWidth<=1100?3:4);window.addEventListener("resize",updateColumns);return()=>window.removeEventListener("resize",updateColumns);},[]);
+  const [homeColumnCount,setHomeColumnCount] = useState(()=>window.innerWidth<=680?2:window.innerWidth<=1100?3:5);
+  useEffect(()=>{const updateColumns=()=>setHomeColumnCount(window.innerWidth<=680?2:window.innerWidth<=1100?3:5);window.addEventListener("resize",updateColumns);return()=>window.removeEventListener("resize",updateColumns);},[]);
   const [customizeHome,setCustomizeHome] = useState(false);
   const [contextModule,setContextModule] = useState<string|null>(null);
   const [draggingModule,setDraggingModule] = useState<string|null>(null);
