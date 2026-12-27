@@ -2472,8 +2472,9 @@ body{background:#e8edf3!important}
   background:linear-gradient(
     to right,
     color-mix(in srgb,var(--module-accent,#527fa8) 30%,var(--module-soft,#dceaf5)) 0%,
-    color-mix(in srgb,var(--module-border,#b9d1e4) 72%,var(--module-soft,#dceaf5)) 48%,
-    color-mix(in srgb,var(--module-soft,#dceaf5) 42%,#edf1f5) 100%
+    color-mix(in srgb,var(--module-border,#b9d1e4) 72%,var(--module-soft,#dceaf5)) 22%,
+    color-mix(in srgb,var(--module-soft,#dceaf5) 42%,#edf1f5) 52%,
+    color-mix(in srgb,var(--module-soft,#dceaf5) 18%,#edf1f5) 100%
   )!important;
   color:var(--module-deep,#315f85)!important;
 }
