@@ -1923,3 +1923,80 @@ tbody tr:hover{background:#f5f8f6!important}
   border-color:var(--module-card-accent)!important;
   box-shadow:0 13px 27px color-mix(in srgb,var(--module-card-accent) 18%,transparent)!important;
 }
+
+
+/* Global parent-module palette inheritance for every nested module card */
+.app-shell .module-workspace[data-module-id] :is(
+  .scope-choice-card,
+  .advanced-card,
+  .report-card,
+  .record-card,
+  .tender-record-card,
+  .contract-suggestion-card,
+  .amendment-signers-card,
+  .scope-card,
+  .gantt-card,
+  .coming-soon
+){
+  background:linear-gradient(145deg,#fff 0%,var(--module-soft,#edf1f4) 100%)!important;
+  border-color:var(--module-border,#d7e0e7)!important;
+  box-shadow:0 7px 20px color-mix(in srgb,var(--module-accent,#71879a) 10%,transparent),inset 0 1px 0 #fff!important;
+}
+.app-shell .module-workspace[data-module-id] :is(
+  .scope-choice-card,
+  .advanced-card,
+  .report-card,
+  .record-card,
+  .tender-record-card,
+  .contract-suggestion-card,
+  .amendment-signers-card,
+  .scope-card,
+  .gantt-card,
+  .coming-soon
+){
+  border-top:3px solid var(--module-accent,#71879a)!important;
+}
+.app-shell .module-workspace[data-module-id] :is(
+  .scope-choice-card,
+  .advanced-card,
+  .report-card,
+  .record-card,
+  .tender-record-card,
+  .contract-suggestion-card,
+  .amendment-signers-card,
+  .scope-card,
+  .gantt-card,
+  .coming-soon
+) :is(h1,h2,h3,b,strong,.card-title){
+  color:var(--module-deep,#526b80)!important;
+}
+.app-shell .module-workspace[data-module-id] :is(
+  .scope-choice-card,
+  .advanced-card,
+  .report-card,
+  .record-card,
+  .tender-record-card,
+  .contract-suggestion-card,
+  .amendment-signers-card,
+  .scope-card,
+  .gantt-card,
+  .coming-soon
+) :is(.scope-choice-icon,.record-card-icon,.scope-icon,.tile-icon){
+  color:var(--module-deep,#526b80)!important;
+  background:linear-gradient(145deg,#fff,var(--module-soft,#edf1f4))!important;
+  border-color:var(--module-border,#d7e0e7)!important;
+}
+.app-shell .module-workspace[data-module-id] :is(
+  .scope-choice-card,
+  .advanced-card,
+  .report-card,
+  .record-card,
+  .tender-record-card,
+  .contract-suggestion-card,
+  .amendment-signers-card,
+  .scope-card,
+  .gantt-card,
+  .coming-soon
+):hover{
+  border-color:var(--module-accent,#71879a)!important;
+}
