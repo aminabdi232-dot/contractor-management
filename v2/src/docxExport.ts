@@ -86,7 +86,7 @@ export function buildContractDocx(markup: string): Blob {
     }
     if (el.classList.contains("article")) {
       const heading = el.querySelector("h2");
-      if (heading) content.push(paragraph(heading.textContent || "", { bold: true, size: 32, align: "right", before: 140, after: 100, keep: true }));
+      if (heading) content.push(paragraph(heading.textContent || "", { bold: true, size: 32, align: "right", before: 180, after: 120, keep: true, fill: "EAF1F4", bottomBorder: "6B8C85" }));
       el.querySelectorAll(".article-body p, .article-body li").forEach(p => { const sub = (p as HTMLElement).classList.contains("subheading"); content.push(paragraph(p.textContent || "", { bold: sub, size: sub ? 30 : 28, before: sub ? 100 : 0, after: sub ? 70 : 90, keep: sub })); });
       if (!el.querySelector(".article-body p, .article-body li")) {
         const body = el.querySelector(".article-body");
@@ -102,7 +102,7 @@ export function buildContractDocx(markup: string): Blob {
     if (el.classList.contains("appendix")) {
       content.push("<w:p><w:pPr><w:pageBreakBefore/><w:bidi/></w:pPr></w:p>");
       const heading = el.querySelector("h2");
-      if (heading) content.push(paragraph(heading.textContent || "پیوست", { bold: true, size: 32, align: "center", after: 120, keep: true }));
+      if (heading) content.push(paragraph(heading.textContent || "پیوست", { bold: true, size: 34, align: "center", after: 180, keep: true, fill: "EAF1F4", bottomBorder: "6B8C85" }));
       el.querySelectorAll("p,li").forEach(p => content.push(paragraph(p.textContent || "", { size: 26, after: 70 })));
       return;
     }
@@ -131,9 +131,9 @@ export function buildContractDocx(markup: string): Blob {
     '<w:ftr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">' +
     '<w:p><w:pPr><w:bidi/><w:jc w:val="center"/><w:pBdr><w:top w:val="single" w:sz="6" w:color="B8C3C0" w:space="6"/></w:pBdr></w:pPr>' +
     '<w:r><w:rPr><w:rFonts w:ascii="B Nazanin" w:hAnsi="B Nazanin" w:cs="B Nazanin"/><w:sz w:val="20"/><w:rtl/></w:rPr><w:t>صفحه </w:t></w:r>' +
-    '<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> PAGE </w:instrText></w:r>' +
+    '<w:r><w:fldChar w:fldCharType="begin" w:dirty="true"/></w:r><w:r><w:instrText xml:space="preserve"> PAGE </w:instrText></w:r>' +
     '<w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>1</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r>' +
-    '<w:r><w:t xml:space="preserve"> از </w:t></w:r><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> NUMPAGES </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>1</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r>' +
+    '<w:r><w:t xml:space="preserve"> از </w:t></w:r><w:r><w:fldChar w:fldCharType="begin" w:dirty="true"/></w:r><w:r><w:instrText xml:space="preserve"> NUMPAGES </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>1</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r>' +
     '</w:p></w:ftr>';
 
   const documentXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
@@ -151,13 +151,14 @@ export function buildContractDocx(markup: string): Blob {
     '</w:styles>';
 
   const files = [
-    { name: "[Content_Types].xml", data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/word/header1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/><Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/></Types>' },
+    { name: "[Content_Types].xml", data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/word/settings.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml"/><Override PartName="/word/header1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/><Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/></Types>' },
     { name: "_rels/.rels", data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdOffice" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>' },
     { name: "word/document.xml", data: documentXml },
     { name: "word/header1.xml", data: headerXml },
     { name: "word/footer1.xml", data: footerXml },
     { name: "word/styles.xml", data: stylesXml },
-    { name: "word/_rels/document.xml.rels", data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdHeader" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/header" Target="header1.xml"/><Relationship Id="rIdFooter" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/><Relationship Id="rIdStyles" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>' }
+    { name: "word/settings.xml", data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:settings xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:updateFields w:val="true"/></w:settings>' },
+    { name: "word/_rels/document.xml.rels", data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdHeader" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/header" Target="header1.xml"/><Relationship Id="rIdFooter" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/><Relationship Id="rIdStyles" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/><Relationship Id="rIdSettings" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/settings" Target="settings.xml"/></Relationships>' }
   ];
   return new Blob([zipStore(files)], { type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" });
 }
