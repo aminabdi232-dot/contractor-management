@@ -113,9 +113,9 @@ export function buildContractDocx(markup: string): Blob {
   Array.from(root.children).forEach(addNode);
 
   const headNode = root.querySelector(".doc-head");
-  const headerMeta = headNode?.children?.[1]?.textContent?.trim() || "";
-  const contractNumber = (headerMeta.match(/شماره\s*:\s*([^\n]+)/)?.[1] || "....................").trim();
-  const contractDate = (headerMeta.match(/تاریخ\s*:\s*([^\n]+)/)?.[1] || "....................").trim();
+  const headerMeta = (headNode?.children?.[1] as HTMLElement | undefined)?.innerText?.trim() || headNode?.children?.[1]?.textContent?.trim() || "";
+  const contractNumber = (headerMeta.match(/شماره\s*:\s*([\s\S]*?)\s*تاریخ\s*:/)?.[1] || "....................").trim();
+  const contractDate = (headerMeta.match(/تاریخ\s*:\s*([\s\S]*)/)?.[1] || "....................").trim();
   const projectCell = Array.from(root.querySelectorAll(".meta td")).find(td => /پروژه\s*[:：]/.test(td.textContent || ""));
   const projectName = (projectCell?.textContent || "").replace(/^.*?پروژه\s*[:：]\s*/, "").trim() || "نام پروژه";
   const headerText = (value: string, size: number, bold = false) => "<w:r><w:rPr><w:rFonts w:ascii=\\"B Nazanin\\" w:hAnsi=\\"B Nazanin\\" w:eastAsia=\\"B Nazanin\\" w:cs=\\"B Nazanin\\"/>" + (bold ? "<w:b/><w:bCs/>" : "") + "<w:sz w:val=\\"" + size + "\\"/><w:szCs w:val=\\"" + size + "\\"/><w:rtl/></w:rPr><w:t xml:space=\\"preserve\\">" + xml(value) + "</w:t></w:r>";
