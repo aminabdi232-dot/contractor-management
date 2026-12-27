@@ -3,7 +3,7 @@ import {
   Activity, Archive, ArrowRight, BadgeCheck, BookOpen, Building2, Calculator, CalendarClock,
   CheckCircle2, ChevronDown, ClipboardList, FileCheck2, FileText, FolderKanban, Gauge, Grid2X2, List as ListIcon,
   HardHat, Landmark, LayoutGrid, LogOut, Mail, Menu, Plus, Pencil, Search, Settings, ShieldCheck,
-  Users, Wallet, X, Wrench, BriefcaseBusiness, Handshake, ChartNoAxesCombined, ChevronRight, Eye
+  Users, Wallet, X, Wrench, BriefcaseBusiness, Handshake, ChartNoAxesCombined, ChevronRight, Eye, Trash2
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { supabase } from "./supabase";
