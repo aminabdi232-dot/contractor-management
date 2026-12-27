@@ -1893,3 +1893,33 @@ tbody tr:hover{background:#f5f8f6!important}
   .app-shell .module-workspace > .scope-choice-grid{grid-template-columns:1fr!important;grid-auto-rows:210px!important}
   .app-shell .module-workspace > .scope-choice-grid > .scope-choice-card{height:210px!important;min-height:210px!important}
 }
+
+
+/* Final parity: subgroup cards use the exact same module palette as the home tile */
+.app-shell .module-tile-wrap[data-module-id],
+.app-shell .module-workspace[data-module-id]{
+  --module-card-surface:linear-gradient(145deg,#fff 0%,var(--module-soft,#edf1f4) 100%);
+  --module-card-outline:var(--module-border,#d7e0e7);
+  --module-card-accent:var(--module-accent,#71879a);
+  --module-card-heading:var(--module-deep,#526b80);
+}
+.app-shell .home-content .module-grid .module-tile-wrap .module-tile,
+.app-shell .module-workspace[data-module-id] .scope-choice-grid .scope-choice-card{
+  background:var(--module-card-surface)!important;
+  border:1px solid var(--module-card-outline)!important;
+  border-top:4px solid var(--module-card-accent)!important;
+}
+.app-shell .home-content .module-grid .module-tile-wrap .module-tile b,
+.app-shell .module-workspace[data-module-id] .scope-choice-grid .scope-choice-card b{
+  color:var(--module-card-heading)!important;
+}
+.app-shell .home-content .module-grid .module-tile-wrap .module-tile .tile-icon,
+.app-shell .module-workspace[data-module-id] .scope-choice-grid .scope-choice-card .scope-choice-icon{
+  color:var(--module-card-heading)!important;
+  background:linear-gradient(145deg,#fff 5%,var(--module-soft,#edf1f4) 95%)!important;
+  border:1px solid var(--module-card-outline)!important;
+}
+.app-shell .module-workspace[data-module-id] .scope-choice-grid .scope-choice-card:hover{
+  border-color:var(--module-card-accent)!important;
+  box-shadow:0 13px 27px color-mix(in srgb,var(--module-card-accent) 18%,transparent)!important;
+}
