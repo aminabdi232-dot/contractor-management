@@ -931,3 +931,64 @@ td{color:#243b56}
 .amendment-signer-row label{display:grid;gap:6px;font-size:11.5px;color:#5a6d7f}
 .amendment-signer-row input,.amendment-signer-row select{width:100%;min-width:0;border:1px solid #dce5ed;border-radius:8px;padding:9px 10px;background:#fff;color:#2d4357;font:inherit;font-size:12px}
 @media(max-width:720px){.amendment-search{width:100%;max-width:none;flex-basis:100%}.amendment-signer-row{grid-template-columns:1fr}.amendment-signer-row .outline-button{justify-self:start}}
+
+
+/* Visual zoning: calm, distinct surfaces for contract and amendment workflows */
+.contract-builder-panel .contract-workspace,.amendment-workspace{
+ background:linear-gradient(145deg,#f8fbff 0%,#eff5fa 100%);
+ border:1px solid #cbd9e7;
+ box-shadow:0 8px 22px rgba(38,70,105,.07),inset 0 1px 0 #fff;
+}
+.contract-builder-panel .contract-workspace>.advanced-title,.amendment-workspace>.advanced-title{
+ padding:13px 15px;margin:-4px -4px 16px;border-radius:12px;
+ background:linear-gradient(100deg,#e5eff9 0%,#e8f4f0 100%);
+ border:1px solid #d0dfeb;
+}
+.contract-builder-panel .contract-builder-tabs{
+ padding:8px;border-radius:12px;background:#e8f0f7;border:1px solid #d0deea;
+}
+.contract-builder-panel .contract-builder-tabs button{min-height:38px;border-radius:9px!important}
+.contract-builder-panel .contract-builder-tabs button:not(.primary){
+ background:#dce8f2!important;border-color:#c1d3e2!important;color:#31546c!important;
+}
+.contract-builder-panel .contract-builder-tabs button.primary{
+ background:linear-gradient(135deg,#287d70,#1d685f)!important;box-shadow:0 3px 9px #1d685f30;
+}
+.contract-builder-panel .contract-stage-base>div[style*="grid-template-columns"]{
+ padding:15px;border-radius:13px;background:linear-gradient(145deg,#f1f7fc,#e8f1f8);border:1px solid #d3e1ec;
+}
+.contract-builder-panel .contract-suggestion-card{
+ background:linear-gradient(145deg,#f1faf5,#e3f2e9)!important;border:1px solid #c2ddce!important;
+ border-radius:13px;box-shadow:0 5px 15px #27694912;
+}
+.contract-builder-panel .contract-suggestion-card>b{color:#245d45}
+.contract-builder-panel .contract-stage-articles label.wide{
+ display:block;padding:12px 14px;margin:12px 0;border:1px solid #d8d0e9;border-radius:12px;
+ background:#f6f3fb;color:#51436f;
+}
+.contract-builder-panel .contract-stage-articles label.wide textarea{background:#fff;border-color:#d8d0e9}
+.contract-builder-panel .contract-stage-review>div[style*="background"]{
+ border-color:#cbd9e5!important;box-shadow:0 8px 24px #29435d19!important;
+}
+.amendment-workspace.amendment-stage-base{background:linear-gradient(145deg,#fbfcff,#eff4fa)}
+.amendment-workspace.amendment-stage-articles{background:linear-gradient(145deg,#fcfaff,#f2eff9);border-color:#d8d0e9}
+.amendment-workspace.amendment-stage-review{background:linear-gradient(145deg,#f8fcfa,#edf6f1);border-color:#c9e0d2}
+.amendment-workspace .contract-step-nav{padding:8px;border-radius:12px;background:#e9f0f7;border:1px solid #d4dfeb}
+.amendment-workspace .contract-step-nav .scope-choice-card{
+ background:linear-gradient(145deg,#f8fbff,#dfeaf4)!important;border-color:#c4d6e5!important;color:#31536a;
+}
+.amendment-financial-section .amendment-impact-row:first-child{background:linear-gradient(145deg,#f0f7fc,#e3eff7);border-color:#c6dbe8}
+.amendment-time-section{background:linear-gradient(145deg,#f5f2fb,#ece7f6);border-color:#d7cdea}
+.amendment-time-section .amendment-impact-detail{background:#faf8fd}
+.amendment-financial-section .amendment-impact-detail{background:#f8fbfe}
+.amendment-custom-section{background:linear-gradient(145deg,#fff9f0,#faefdf);border-color:#e8d4b4}
+.amendment-custom-section label{color:#765b31!important}
+.amendment-signers-card{background:linear-gradient(145deg,#f0faf5,#e3f2ea);border-color:#c4dece}
+.amendment-signers-card h3{color:#245e49}
+.amendment-signers-card .amendment-signer-row{
+ padding:12px;margin:8px 0;border:1px solid #cfe3d7;border-radius:11px;background:#ffffffb8;
+}
+@media(max-width:680px){
+ .contract-builder-panel .contract-workspace,.amendment-workspace{padding:12px}
+ .contract-builder-panel .contract-suggestion-card,.amendment-signers-card,.amendment-custom-section{padding:12px}
+}
