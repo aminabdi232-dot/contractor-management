@@ -1506,3 +1506,64 @@ tbody tr:hover{background:#f5f8f6!important}
 @media(max-width:680px){
   .sidebar{background:linear-gradient(90deg,#263d50,#416b6b)!important}
 }
+
+
+/* Final sign-in palette correction: navy + graphite, remove the green cast */
+.auth-screen{
+  background-color:#172b40!important;
+  background-image:
+    linear-gradient(135deg,rgba(13,29,47,.86) 0%,rgba(24,43,62,.76) 48%,rgba(35,52,68,.82) 100%),
+    url("https://images.unsplash.com/photo-1541888946425-d81bb19240f5?auto=format&fit=crop&w=2400&q=82")!important;
+  background-position:center!important;
+  background-size:cover!important;
+}
+.auth-screen:before{
+  border-color:rgba(207,218,225,.12)!important;
+  background:linear-gradient(145deg,rgba(17,35,54,.18),rgba(17,35,54,.30))!important;
+}
+.auth-screen:after{border-color:rgba(207,218,225,.13)!important}
+.auth-card{
+  background:linear-gradient(150deg,#fbfcfd 0%,#edf1f4 100%)!important;
+  border:1px solid #d5dde3!important;
+  box-shadow:0 28px 76px rgba(3,14,27,.48),0 0 0 6px rgba(221,230,236,.08)!important;
+}
+.auth-card:before{
+  background:linear-gradient(90deg,#263f58 0%,#64798b 52%,#a7b2ba 100%)!important;
+}
+.auth-card .brand-symbol{
+  background:linear-gradient(145deg,#dce4e9,#c4d0d9)!important;
+  color:#344f68!important;
+  box-shadow:0 7px 18px rgba(31,53,72,.13),inset 0 1px 0 #fff!important;
+}
+.auth-card .eyebrow{color:#60788b!important}
+.auth-card h1{color:#263d52!important}
+.auth-card p{color:#687985!important}
+.auth-card label{color:#42596b!important}
+.auth-card input{
+  background:#f9fafb!important;
+  border-color:#cbd5dc!important;
+  color:#263d50!important;
+}
+.auth-card input:focus{
+  border-color:#71899a!important;
+  box-shadow:0 0 0 3px rgba(91,119,139,.15)!important;
+  background:#fff!important;
+}
+.auth-card input::placeholder{color:#9aa7b0!important}
+.auth-card .primary.full{
+  background:linear-gradient(110deg,#263f58,#405c73 58%,#687d8e)!important;
+  color:#fff!important;
+  box-shadow:0 7px 17px rgba(36,59,79,.22)!important;
+}
+.auth-card .primary.full:hover{background:linear-gradient(110deg,#20364c,#38536a 58%,#5b7182)!important;filter:none!important}
+.auth-card .text-button{
+  background:#e8edf1!important;
+  border-color:#cbd5dc!important;
+  color:#4b6579!important;
+}
+.auth-card .text-button:hover{background:#dfe6eb!important;border-color:#b9c6cf!important}
+.auth-card>small{border-top-color:#dbe2e7!important;color:#788791!important}
+.auth-card .error,.auth-card .error{background:#f8eeee!important;border-color:#e8cece!important;color:#a05d5d!important}
+@media(max-width:680px){
+  .auth-screen{background-position:55% center!important}
+}
