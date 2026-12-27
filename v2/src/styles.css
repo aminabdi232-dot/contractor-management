@@ -2059,3 +2059,111 @@ tbody tr:hover{background:#f5f8f6!important}
 @media(max-width:680px){
   .app-shell .home-content .module-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
 }
+
+
+/* Five-column home layout with stronger, distinct column identities */
+.app-shell .module-tile-wrap[data-column="0"],
+.app-shell .module-workspace[data-column="0"]{
+  --module-accent:#527fa8!important;
+  --module-soft:#dceaf5!important;
+  --module-deep:#315f85!important;
+  --module-border:#b9d1e4!important;
+}
+.app-shell .module-tile-wrap[data-column="1"],
+.app-shell .module-workspace[data-column="1"]{
+  --module-accent:#568a6b!important;
+  --module-soft:#deeee3!important;
+  --module-deep:#356b4b!important;
+  --module-border:#bcd9c5!important;
+}
+.app-shell .module-tile-wrap[data-column="2"],
+.app-shell .module-workspace[data-column="2"]{
+  --module-accent:#b18245!important;
+  --module-soft:#f3e5d1!important;
+  --module-deep:#865c28!important;
+  --module-border:#e3cba7!important;
+}
+.app-shell .module-tile-wrap[data-column="3"],
+.app-shell .module-workspace[data-column="3"]{
+  --module-accent:#8270a4!important;
+  --module-soft:#e9e1f2!important;
+  --module-deep:#5e4d7f!important;
+  --module-border:#d1c3e3!important;
+}
+.app-shell .module-tile-wrap[data-column="4"],
+.app-shell .module-workspace[data-column="4"]{
+  --module-accent:#4f8d91!important;
+  --module-soft:#dcecee!important;
+  --module-deep:#326b70!important;
+  --module-border:#b9d8da!important;
+}
+.app-shell .home-content .module-grid{
+  grid-template-columns:repeat(5,minmax(0,1fr))!important;
+  align-items:stretch!important;
+}
+.app-shell .home-content .module-grid .module-tile-wrap,
+.app-shell .home-content .module-grid .module-tile-wrap .module-tile{
+  height:100%!important;
+  min-width:0!important;
+}
+.app-shell .home-content .module-grid .module-tile-wrap .module-tile{
+  background:linear-gradient(145deg,#fff 0%,var(--module-soft) 100%)!important;
+  border-color:var(--module-border)!important;
+  border-top:5px solid var(--module-accent)!important;
+}
+.app-shell .home-content .module-grid .module-tile-wrap .module-tile b,
+.app-shell .home-content .module-grid .module-tile-wrap .module-tile .tile-icon{
+  color:var(--module-deep)!important;
+}
+.app-shell .home-content .module-grid .module-tile-wrap .module-tile .tile-icon{
+  background:linear-gradient(145deg,#fff 0%,var(--module-soft) 100%)!important;
+  border-color:var(--module-border)!important;
+}
+.app-shell .home-content .module-grid .module-tile-wrap .module-tile .tile-arrow{
+  color:var(--module-accent)!important;
+}
+
+/* Every subgroup selector card uses the same dimensions in every module */
+.app-shell .module-workspace .scope-choice-grid{
+  display:grid!important;
+  grid-template-columns:repeat(2,minmax(0,1fr))!important;
+  grid-auto-rows:228px!important;
+  align-items:stretch!important;
+  gap:18px!important;
+}
+.app-shell .module-workspace .scope-choice-grid .scope-choice-card{
+  box-sizing:border-box!important;
+  width:100%!important;
+  height:228px!important;
+  min-height:228px!important;
+  max-height:228px!important;
+  min-width:0!important;
+  display:flex!important;
+  flex-direction:column!important;
+  align-items:flex-start!important;
+  justify-content:flex-start!important;
+  overflow:hidden!important;
+}
+.app-shell .module-workspace .scope-choice-grid .scope-choice-card small{
+  min-height:4.2em!important;
+  max-height:4.2em!important;
+  overflow:hidden!important;
+}
+.app-shell .module-workspace .scope-choice-grid .scope-choice-card .scope-choice-arrow{
+  margin-top:auto!important;
+}
+@media(max-width:1100px){
+  .app-shell .home-content .module-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+}
+@media(max-width:680px){
+  .app-shell .home-content .module-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  .app-shell .module-workspace .scope-choice-grid{
+    grid-template-columns:1fr!important;
+    grid-auto-rows:210px!important;
+  }
+  .app-shell .module-workspace .scope-choice-grid .scope-choice-card{
+    height:210px!important;
+    min-height:210px!important;
+    max-height:210px!important;
+  }
+}
