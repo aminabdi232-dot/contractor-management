@@ -2306,3 +2306,138 @@ body{background:#e8edf3!important}
   .app-shell .module-workspace .scope-choice-grid .scope-choice-card{height:190px!important;min-height:190px!important;max-height:190px!important}
   .welcome-line,.section-heading{padding:14px!important}
 }
+
+
+/* Global card geometry and safe text wrapping across every module */
+.app-shell .scope-choice-grid{
+  display:grid!important;
+  grid-auto-rows:190px!important;
+  align-items:stretch!important;
+}
+.app-shell .scope-choice-grid .scope-choice-card,
+.app-shell .module-grid .module-tile-wrap .module-tile{
+  position:relative!important;
+  box-sizing:border-box!important;
+  width:100%!important;
+  height:190px!important;
+  min-height:190px!important;
+  max-height:190px!important;
+  min-width:0!important;
+  padding:18px!important;
+  display:flex!important;
+  flex-direction:column!important;
+  align-items:flex-start!important;
+  justify-content:flex-start!important;
+  overflow:hidden!important;
+}
+.app-shell .scope-choice-grid .scope-choice-card :is(b,strong,small,p,span),
+.app-shell .module-grid .module-tile-wrap .module-tile :is(b,strong,small,p,span){
+  min-width:0!important;
+  max-width:100%!important;
+  white-space:normal!important;
+  overflow-wrap:anywhere!important;
+  word-break:normal!important;
+}
+.app-shell .scope-choice-grid .scope-choice-card b,
+.app-shell .module-grid .module-tile-wrap .module-tile b{
+  display:-webkit-box!important;
+  -webkit-box-orient:vertical!important;
+  -webkit-line-clamp:2!important;
+  overflow:hidden!important;
+  line-height:1.55!important;
+}
+.app-shell .scope-choice-grid .scope-choice-card small,
+.app-shell .module-grid .module-tile-wrap .module-tile small{
+  display:-webkit-box!important;
+  -webkit-box-orient:vertical!important;
+  -webkit-line-clamp:3!important;
+  overflow:hidden!important;
+  width:100%!important;
+  min-height:0!important;
+  max-height:none!important;
+  line-height:1.55!important;
+  margin-top:5px!important;
+}
+.app-shell .scope-choice-grid .scope-choice-card .scope-choice-arrow{
+  position:absolute!important;
+  left:15px!important;
+  bottom:14px!important;
+  margin:0!important;
+}
+.app-shell .scope-choice-grid .scope-choice-card .scope-choice-icon{
+  flex:0 0 52px!important;
+  width:52px!important;
+  height:52px!important;
+  min-width:52px!important;
+  min-height:52px!important;
+  margin:0 0 10px!important;
+}
+@media(max-width:1100px){
+  .app-shell .scope-choice-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+}
+@media(max-width:680px){
+  .app-shell .scope-choice-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-auto-rows:190px!important}
+  .app-shell .scope-choice-grid .scope-choice-card,
+  .app-shell .module-grid .module-tile-wrap .module-tile{height:190px!important;min-height:190px!important;max-height:190px!important;padding:14px!important}
+}
+
+/* Amendment forms: prevent fixed-width fields and long Persian text escaping cards */
+.app-shell .module-workspace .advanced-stack,
+.app-shell .module-workspace .advanced-card,
+.app-shell .module-workspace .amendment-workspace,
+.app-shell .module-workspace .amendment-impact-list,
+.app-shell .module-workspace .amendment-impact-row,
+.app-shell .module-workspace .amendment-impact-detail,
+.app-shell .module-workspace .amendment-custom-details,
+.app-shell .module-workspace .amendment-signers-card{
+  box-sizing:border-box!important;
+  min-width:0!important;
+  max-width:100%!important;
+}
+.app-shell .module-workspace .amendment-signer-row{
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))!important;
+  min-width:0!important;
+  max-width:100%!important;
+}
+.app-shell .module-workspace .amendment-signer-row>*,
+.app-shell .module-workspace .amendment-impact-detail>*,
+.app-shell .module-workspace .amendment-custom-details>*{
+  min-width:0!important;
+  max-width:100%!important;
+}
+.app-shell .module-workspace .amendment-signer-row label,
+.app-shell .module-workspace .amendment-custom-details label{
+  min-width:0!important;
+  overflow-wrap:anywhere!important;
+}
+.app-shell .module-workspace .amendment-signer-row input,
+.app-shell .module-workspace .amendment-signer-row select,
+.app-shell .module-workspace .amendment-custom-details textarea,
+.app-shell .module-workspace .amendment-impact-detail input,
+.app-shell .module-workspace .amendment-impact-detail select,
+.app-shell .module-workspace .amendment-impact-detail textarea{
+  box-sizing:border-box!important;
+  width:100%!important;
+  min-width:0!important;
+  max-width:100%!important;
+}
+.app-shell .module-workspace .amendment-impact-row>button{
+  min-width:0!important;
+  max-width:100%!important;
+  flex-wrap:wrap!important;
+}
+.app-shell .module-workspace .amendment-impact-row>button span{
+  min-width:0!important;
+  max-width:100%!important;
+  overflow-wrap:anywhere!important;
+}
+.app-shell .module-workspace .amendment-help,
+.app-shell .module-workspace .amendment-impact-row small,
+.app-shell .module-workspace .amendment-custom-details,
+.app-shell .module-workspace .amendment-signers-card{
+  overflow-wrap:anywhere!important;
+}
+@media(max-width:720px){
+  .app-shell .module-workspace .amendment-signer-row{grid-template-columns:minmax(0,1fr)!important}
+  .app-shell .module-workspace .amendment-impact-detail .invite-form{grid-template-columns:minmax(0,1fr)!important}
+}
