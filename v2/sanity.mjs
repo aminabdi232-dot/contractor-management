@@ -21,3 +21,25 @@ const app=readFileSync("src/App.tsx","utf8");
 assert(!app.includes("delete_company_as_owner"));
 assert(!app.includes("storage.remove(filePaths"));
 console.log("PASS public config, secret rejection, contract rules, no client-side bulk purge");
+
+const {searchText,asPhone,arrange,collectPages}=await tested("workspaceData");
+assert.equal(searchText("راه دسترسي كوهستان ۱۲۳"),searchText("راه دسترسی کوهستان١٢٣"));
+assert.equal(asPhone("۰۹۱۲ ۳۴۵ ۶۷۸۹"),"+989123456789");
+assert.equal(asPhone("00989123456789"),"+989123456789");
+assert.deepEqual(arrange(["a","b","c"],"b","c"),["a","c","b"]);
+const records=Array.from({length:1042},(_,i)=>i);
+for(const cap of [100,250,500,1000]){
+  const loaded=await collectPages(async (start,end)=>({data:records.slice(start,Math.min(end+1,start+cap)),error:null,count:start?null:records.length}));
+  assert.deepEqual(loaded,records);
+}
+await assert.rejects(collectPages(async start=>({data:start?[]:[0],error:null,count:start?null:3})));
+const {summarize,displayAmount}=await tested("financialReport");
+const totals=summarize([["income","10000000000000000001.03"],["cost","10000000000000000001.01"],["receipt","102.11"],["payment","107.52"],["commitment","1.05"],["receipt","100","draft"],["cost","1","cancelled"]].map(([entry_type,amount,status="registered"])=>({entry_type,amount,status})));
+assert.equal(totals.net,2n);
+assert.equal(totals.cash,-541n);
+assert.equal(displayAmount(totals.cash),"−۵٫۴۱");
+assert.equal(totals.commitment,105n);
+console.log("PASS Persian lookup, phone, ordering, pagination across server caps and exact financial reporting");
+await import("./forms.test.mjs");
+await import("./src/ledgers/ledger.test.mjs");
+await import("./invite.test.mjs");
