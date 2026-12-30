@@ -2,7 +2,9 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Activity, BadgeCheck, Building2, CalendarDays, CheckCircle2, ClipboardList, Clock3, FileText, Plus, RefreshCw, ShieldCheck, Trash2, Wallet } from "lucide-react";
 import { supabase } from "./supabase";
 import { openPdfPrintWindow, escapePdfHtml } from "./pdfExport";
-import { formatJalaliDate } from "./PersianDatePicker";
+import {formatJalaliDate,isoDate,todayInTehran} from "./jalali";
+import {summarize,displayAmount,type Movement} from "./financialReport";
+import {collectPages} from "./workspaceData";
 
 type Props={companyId:string; isOwner?:boolean; notify:(message:string)=>void};
 const roles=[
@@ -145,33 +147,52 @@ export function ReportsPanel({companyId}:{companyId:string}){
  const [data,setData]=useState<any>(null),[error,setError]=useState(""),[loading,setLoading]=useState(true);
  const refresh=useCallback(async()=>{
   setLoading(true);setError("");
-  const tables=["projects","contracts","tenders","progress_bills","claims","project_cost_entries"];
-  const results=await Promise.all(tables.map(table=>supabase.from(table).select("*",{count:"exact",head:true}).eq("company_id",companyId)));
-  const failed=results.find(r=>r.error);
-  if(failed?.error){setError(failed.error.message);setLoading(false);return;}
-  const [projects,contracts,tenders,bills,claims,finance]=results;
-  const {data:money,error:moneyError}=await supabase.from("project_cost_entries").select("entry_type,amount,status").eq("company_id",companyId);
-  if(moneyError){setError(moneyError.message);setLoading(false);return;}
-  const totals=(money||[]).filter(r=>r.status!=="cancelled"&&r.status!=="draft").reduce((a:any,r:any)=>{if(r.entry_type==="income"||r.entry_type==="receipt")a.income+=Number(r.amount)||0;else if(r.entry_type==="cost"||r.entry_type==="payment")a.cost+=Number(r.amount)||0;else a.commitment+=Number(r.amount)||0;return a;},{income:0,cost:0,commitment:0});
-  setData({projects:projects.count||0,contracts:contracts.count||0,tenders:tenders.count||0,bills:bills.count||0,claims:claims.count||0,finance:finance.count||0,...totals});setLoading(false);
+  try{
+    const tables=["projects","contracts","tenders","progress_bills","claims"];
+    const [results,money]=await Promise.all([
+      Promise.all(tables.map(table=>supabase.from(table).select("id",{count:"exact",head:true}).eq("company_id",companyId))),
+      collectPages<Movement>((start,end)=>supabase.from("project_cost_entries")
+        .select("id,entry_type,amount::text,status",start===0?{count:"exact"}:{})
+        .eq("company_id",companyId).order("id").range(start,end))
+    ]);
+    if(results.some(r=>r.error||r.count==null))throw new Error();
+    const [projects,contracts,tenders,bills,claims]=results.map(r=>r.count);
+    setData({projects,contracts,tenders,bills,claims,finance:money.length,...summarize(money)});
+  }catch{setError("گزارش کامل دریافت نشد. اتصال و مجوز مشاهده را بررسی کنید.")}
+  finally{setLoading(false)}
  },[companyId]);
  useEffect(()=>{void refresh()},[refresh]);
  if(loading)return <div className="panel-loading">در حال تهیه گزارش‌های مدیریتی...</div>;
- if(error)return <div className="error">گزارش‌گیری کامل نشد: {error}. مجوز مشاهده ماژول‌های مرتبط را بررسی کن.</div>;
+ if(error)return <div className="section-error" role="alert">{error}<button className="outline-button" onClick={()=>void refresh()}>تلاش دوباره</button></div>;
+ const figures=[
+   ["درآمد",data.income],["هزینه",data.cost],["درآمد منهای هزینه",data.net],
+   ["دریافت",data.receipt],["پرداخت",data.payment],["خالص جریان نقدی",data.cash],["تعهدات",data.commitment]
+ ] as const;
+ const combined=[
+   ["درآمد و دریافت",data.income+data.receipt],["هزینه و پرداخت",data.cost+data.payment],["اختلاف جمع‌های ترکیبی",data.net+data.cash]
+ ] as const;
+ const explanation="مبالغ بر مبنای واحد ثبت‌شده و بدون تبدیل ارز نمایش داده می‌شوند. ردیف‌های پیش‌نویس و لغوشده در جمع نیستند.";
+ const warning="ممکن است یک معامله هم به شکل درآمد یا هزینه و هم به شکل دریافت یا پرداخت ثبت شده باشد. جمع ترکیبی برای مقایسه با گزارش‌های قبلی است.";
  const cards=[
   ["پروژه‌ها",data.projects,Building2],["قراردادها",data.contracts,FileText],["مناقصات",data.tenders,ClipboardList],["صورت‌وضعیت‌ها",data.bills,Wallet],["ادعاها",data.claims,Clock3],["گردش‌های مالی",data.finance,Activity]
  ];
  const exportPdf=async()=>{
   const rows=cards.map(([label,value]:any)=>"<tr><td>"+escapePdfHtml(label)+"</td><td>"+escapePdfHtml(fmt(Number(value)||0))+"</td></tr>").join("");
-  const today=new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Tehran"});
-  const body="<article class='page'><h1>گزارش عملکرد شرکت</h1><p class='meta'>تاریخ تهیه گزارش: "+escapePdfHtml(formatJalaliDate(today))+"</p><table><thead><tr><th>شاخص</th><th>مقدار</th></tr></thead><tbody>"+rows+"</tbody></table><h2>خلاصه مالی ثبت‌شده</h2><p>مبالغ پیش‌نویس و لغوشده در جمع منظور نشده‌اند.</p><table><tbody><tr><th>درآمد / دریافت</th><td>"+escapePdfHtml(fmt(data.income))+"</td></tr><tr><th>هزینه / پرداخت</th><td>"+escapePdfHtml(fmt(data.cost))+"</td></tr><tr><th>تعهدات و سایر گردش‌ها</th><td>"+escapePdfHtml(fmt(data.commitment))+"</td></tr><tr><th>مانده ساده درآمد منهای هزینه</th><td>"+escapePdfHtml(fmt(data.income-data.cost))+"</td></tr></tbody></table><p class='note'>مبالغ پیش‌نویس و لغوشده در جمع منظور نشده‌اند. تبدیل ارز انجام نمی‌شود.</p></article>";
+  const today=isoDate(todayInTehran());
+  const moneyRows=(list:ReadonlyArray<readonly [string,bigint]>)=>list.map(([name,amount])=>
+    "<tr><th>"+escapePdfHtml(name)+"</th><td>"+escapePdfHtml(displayAmount(amount))+"</td></tr>").join("");
+  const body="<article class='page'><h1>گزارش عملکرد شرکت</h1><p class='meta'>تاریخ تهیه گزارش "+escapePdfHtml(formatJalaliDate(today))+"</p><table><thead><tr><th>شاخص</th><th>مقدار</th></tr></thead><tbody>"+rows+"</tbody></table><h2>خلاصه مالی ثبت‌شده</h2><p>"+explanation+"</p><table><tbody>"+moneyRows(figures)+"</tbody></table><h2>مقایسه با گزارش قبلی</h2><p>"+warning+"</p><table><tbody>"+moneyRows(combined)+"</tbody></table></article>";
   try{const opened=await openPdfPrintWindow("گزارش عملکرد شرکت",body);if(!opened)window.alert("مرورگر پنجره خروجی PDF را مسدود کرد. اجازه بازشدن پنجره جدید را فعال کن.");}
   catch(error:any){window.alert("ساخت گزارش PDF ناموفق بود: "+(error.message||"خطای نامشخص"));}
  };
  return <div className="advanced-stack"><div className="advanced-title"><div><span className="eyebrow">نمای کلی</span><h2>گزارش عملکرد شرکت</h2><p>اطلاعات تجمیعی بر اساس دسترسی کاربر فعلی</p></div><div style={{display:"flex",gap:8,flexWrap:"wrap"}}><button className="outline-button" onClick={()=>void exportPdf()}><FileText size={15}/> خروجی PDF</button><button className="outline-button" onClick={()=>void refresh()}><RefreshCw size={15}/> بروزرسانی</button></div></div>
   <div className="report-grid">{cards.map(([label,value,Icon]:any)=><div className="report-card" key={label}><span><Icon size={20}/></span><small>{label}</small><b>{fmt(value)}</b></div>)}</div>
-  <section className="advanced-card"><div className="advanced-title"><div><h2>خلاصه مالی ثبت‌شده</h2><p>مبالغ پیش‌نویس و لغوشده در جمع منظور نشده‌اند. تبدیل ارز انجام نمی‌شود.</p></div></div>
-   <div className="money-grid"><div><small>درآمد / دریافت</small><b>{fmt(data.income)}</b></div><div><small>هزینه / پرداخت</small><b>{fmt(data.cost)}</b></div><div><small>تعهدات و سایر گردش‌ها</small><b>{fmt(data.commitment)}</b></div><div><small>مانده ساده درآمد منهای هزینه</small><b>{fmt(data.income-data.cost)}</b></div></div>
+  <section className="advanced-card">
+    <div className="advanced-title"><div><h2>خلاصه مالی ثبت‌شده</h2><p>{explanation}</p></div></div>
+    <div className="money-grid">{figures.map(([name,value])=><div key={name}><small>{name}</small><b dir="ltr">{displayAmount(value)}</b></div>)}</div>
+    <details className="report-comparison"><summary>مقایسه با گزارش قبلی</summary><p>{warning}</p>
+      <div className="money-grid">{combined.map(([name,value])=><div key={name}><small>{name}</small><b dir="ltr">{displayAmount(value)}</b></div>)}</div>
+    </details>
   </section>
  </div>;
 }

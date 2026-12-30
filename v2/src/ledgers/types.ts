@@ -16,7 +16,7 @@ export type BillEntry = {
 };
 export type ParseResult<T>={rows:T[];warnings:string[]};
 export type LedgerProps<T>={
- rows:T[];onChange:(rows:T[])=>void;onEditing?:(value:boolean)=>void;
+ rows:T[];onChange:(rows:T[])=>void|boolean;onEditing?:(value:boolean)=>void;
  canCreate:boolean;canUpdate:boolean;canDelete:boolean;
  notify:(message:string)=>void;
 };

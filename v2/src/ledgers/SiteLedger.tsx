@@ -1,3 +1,4 @@
+import {collectPages} from "../workspaceData";
 import { useMemo } from "react";
 import { supabase } from "../supabase";
 import { LedgerWorkspace } from "./LedgerWorkspace";
@@ -11,28 +12,20 @@ export default function SiteLedger(props:Props){
       const keys:Section[]=section==="contracts"?["contracts"]:["billing","adjustment"];
       const enabled=keys.filter(k=>rights[k]?.can_view);
       if(!enabled.includes(section))throw new Error("دسترسی به این دفتر فعال نیست.");
-      const records:Saved[]=[];
-      for(let offset=0;;){
-        const {data,error}=await supabase.from("company_indicators").select("ledger,entry_key,payload,revision,project_id")
-          .eq("company_id",companyId).in("ledger",enabled).order("ledger").order("entry_key").range(offset,offset+499);
-        if(error||!data)throw new Error("دریافت دفتر امکان‌پذیر نیست. نصب جدول اندیکاتورها و دسترسی شرکت را بررسی کنید.");
-        if(!data.length)break;
-        records.push(...data);offset+=data.length;
-        if(data.length<500)break;
-      }
-      const {data:projects,error}=await supabase.from("projects").select("id,name").eq("company_id",companyId).order("name");
-      if(error)throw new Error("فهرست پروژه‌های مجاز دریافت نشد.");
-      let official:OfficialContract[]|null=[];
-      if(section==="contracts"){
-        for(let offset=0;;offset+=500){
-          const {data,error}=await supabase.from("contracts").select("id,contract_no,title,project_id")
-            .eq("company_id",companyId).order("id").range(offset,offset+499);
-          if(error||!data){official=null;break}
-          official.push(...data);
-          if(data.length<500)break;
-        }
-      }
-      return {records,projects:projects||[],official};
+      const [records,projects,official]=await Promise.all([
+        collectPages<Saved>((from,to)=>supabase.from("company_indicators")
+          .select("ledger,entry_key,payload,revision,project_id",from===0?{count:"exact"}:{})
+          .eq("company_id",companyId).in("ledger",enabled).order("ledger").order("entry_key").range(from,to))
+          .catch(()=>{throw new Error("دریافت دفتر انجام نشد. اتصال و دسترسی شرکت را بررسی کنید.")}),
+        collectPages<{id:string;name:string}>((from,to)=>supabase.from("projects")
+          .select("id,name",from===0?{count:"exact"}:{}).eq("company_id",companyId)
+          .order("name").order("id").range(from,to))
+          .catch(()=>{throw new Error("فهرست پروژه‌های مجاز دریافت نشد.")}),
+        section==="contracts"?collectPages<OfficialContract>((from,to)=>supabase.from("contracts")
+          .select("id,contract_no,title,project_id",from===0?{count:"exact"}:{})
+          .eq("company_id",companyId).order("id").range(from,to)).catch(()=>null):[]
+      ]);
+      return {records,projects,official};
     },
     async save(changes){
       const {data,error}=await supabase.rpc("save_indicator_changes",{p_company_id:companyId,p_changes:changes});

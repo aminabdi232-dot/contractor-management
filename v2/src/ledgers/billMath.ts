@@ -17,11 +17,15 @@ export function billDate(s:string) {
   return [String(y).padStart(4,"0"),String(m).padStart(2,"0"),String(d).padStart(2,"0")].join("/");
 }
 
-const difference=(a:number|null,b:number|null) => a==null||b==null?null:a-b;
+// Do not display rounded rial amounts when aggregating individually valid entries.
+export function safeAmount(n:number){
+  return Number.isFinite(n)&&Math.abs(n)<=Number.MAX_SAFE_INTEGER?n:null;
+}
+const difference=(a:number|null,b:number|null) => a==null||b==null?null:safeAmount(a-b);
 export function isConfirmed(row:BillEntry) {
   const status=billText(row.status);
   return row.approved!=null && !row.formulaApproval && !row.warnings?.some(s=>s.startsWith("وضعیت از فرمول")) && !!billDate(row.notified) &&
-    /^(تایید|تصویب)/.test(status) && !/(نشده|ردشده|درانتظار|لغو)/.test(status);
+    /^(تایید|تصویب)/.test(status) && !/(نشد|نکرد|نگرفت|نرسید|نیست|ردشد|درانتظار|لغو|نامعتبر|باطل|مردود|نشود)/.test(status);
 }
 export type BillResult = {
   row:BillEntry; issues:string[]; claimedPeriod:number|null; approvedPeriod:number|null;
@@ -41,7 +45,7 @@ export function calculateBills(input:BillEntry[]):BillResult[] {
   const output:BillResult[]=[];
   for (const group of series.values()) {
     let previous:BillResult|undefined;
-    let paidTotal:number|null=null;
+    let paidTotal:number|null=null,overflow=false;
     for (const row of group.sort((a,b)=>a.no-b.no)) {
       const issues=[...(row.warnings||[])];
       const unique=counts.get(billIndex(row))===1;
@@ -54,7 +58,11 @@ export function calculateBills(input:BillEntry[]):BillResult[] {
       const approvedPeriod=difference(row.approved,first?0:prev?.row.approved??null);
       const withoutTotal=row.kind==="work"?difference(row.approved,row.materials):null;
       const withoutPeriod=difference(withoutTotal,first?0:prev?.withoutTotal??null);
-      if (row.paid!=null) paidTotal=(paidTotal??0)+row.paid;
+      if (row.paid!=null&&!overflow) {
+        paidTotal=safeAmount((paidTotal??0)+row.paid);
+        overflow=paidTotal===null;
+      }
+      if(overflow)issues.push("جمع پرداخت‌ها از محدودهٔ محاسبهٔ دقیق خارج است.");
       const confirmed=isConfirmed(row);
       const periodConfirmed=confirmed && (first || !!prev?.confirmed);
       if (row.claimed==null) issues.push("مبلغ ادعایی وارد نشده است.");

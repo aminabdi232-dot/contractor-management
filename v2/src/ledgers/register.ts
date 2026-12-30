@@ -13,7 +13,7 @@ export type RegisterAPI = {
 };
 export const isContract=(r:Entry):r is ContractEntry=>"internalNo" in r;
 export const ledger=(r:Entry):Section=>isContract(r)?"contracts":r.kind==="work"?"billing":"adjustment";
-const contractKey=(s:string)=>billText(s.normalize("NFKC")).replace(/[–—−]/g,"-").replace(/[\u200e\u202a-\u202eـ]/g,"");
+export const contractKey=(s:string)=>billText(s.normalize("NFKC")).replace(/[–—−]/g,"-").replace(/[\u200e\u202a-\u202eـ]/g,"");
 const identity=(r:Entry)=>isContract(r)?"c:"+contractKey(r.internalNo):"b:"+billIndex(r);
 // Number matches are review hints only. Never modify official or signed contracts.
 export function matchOfficial(rows:Entry[],official:OfficialContract[]){
@@ -52,9 +52,9 @@ function valid(r:any,contracts:boolean) {
   if(Object.keys(r).some(x=>!keys.has(x))||text.split(" ").some(k=>!str(r[k]))||
       numbers.split(" ").some(k=>r[k]!==null&&!finite(r[k]))||
       (r.projectName!==undefined&&(!str(r.projectName)||!r.projectName.trim()))||(r.source!==undefined&&!str(r.source))||(r.warnings!==undefined&&(!Array.isArray(r.warnings)||!r.warnings.every(str))))return false;
-  if(contracts)return r.internalNo.trim()&&(r.parentId===null||str(r.parentId)&&r.parentId.trim())&&
+  if(contracts)return contractKey(r.internalNo)&&(r.parentId===null||str(r.parentId)&&r.parentId.trim())&&
     typeof r.reserved==="boolean"&&["IRR","USD","IRT","EUR"].includes(r.currency);
-  return r.block.trim()&&["work","adjustment"].includes(r.kind)&&Number.isSafeInteger(r.no)&&r.no>0&&r.no<1e9&&
+  return billText(r.block)&&["work","adjustment"].includes(r.kind)&&Number.isSafeInteger(r.no)&&r.no>0&&r.no<1e9&&
     typeof r.formulaApproval==="boolean"&&(r.cached===undefined||r.cached&&typeof r.cached==="object"&&!Array.isArray(r.cached)&&
     Object.entries(r.cached).every(([k,v])=>["claimedPeriod","approvedPeriod","paidTotal","withoutTotal","withoutPeriod"].includes(k)&&finite(v)));
 }
@@ -76,14 +76,25 @@ export function restore(json:string,contracts:boolean,companyName?:string):Entry
   checkEntries(b.rows,contracts);
   return b.rows;
 }
-// Only propose an exact, unique name match. Never guess a company or project identifier.
+// Normalize a standalone project title only. Never infer a project from a
+// subject line or a block. Conflicting group labels require manual selection.
+function projectKey(name:string){
+  return billText(name.normalize("NFKC").trim().replace(/^پروژه[\s‌]+مسکونی[\s‌]+(?=\S)/u,""));
+}
 export function bindByName(rows:Entry[],projects:{id:string;name:string}[],current:Map<string,string|null>){
-  const next=new Map(current);
-  for(const entry of rows){
-    if(!entry.projectName||next.has(group(entry)))continue;
-    const matches=projects.filter(p=>billText(p.name)===billText(entry.projectName!));
-    if(matches.length===1)next.set(group(entry),matches[0].id);
+  const next=new Map(current),byName=new Map<string,string|null>(),proposals=new Map<string,string|null>();
+  for(const p of projects){
+    const key=projectKey(p.name);
+    byName.set(key,byName.has(key)?null:p.id);
   }
+  for(const entry of rows){
+    if(!entry.projectName)continue;
+    const g=group(entry),key=projectKey(entry.projectName);
+    if(current.has(g))continue;
+    const candidate=(key&&byName.get(key))||null;
+    proposals.set(g,proposals.has(g)&&proposals.get(g)!==candidate?null:candidate);
+  }
+  for(const [g,id] of proposals)if(id)next.set(g,id);
   return next;
 }
 // Match by business number even if a manually entered record already has a UUID.
@@ -91,22 +102,31 @@ export function additions(old:Entry[],incoming:Entry[],rights:Rights){
   const existing=new Map(old.map(r=>[identity(r),r])),ids=new Map(old.map(r=>[r.id,r]));
   const parents=new Map<string,string>(),rows:Entry[]=[];
   let skipped=0,blocked=0;
+  const conflicts:string[]=[];
   for(let r of [...incoming].sort((a,b)=>Number(isContract(a)&&!!a.parentId)-Number(isContract(b)&&!!b.parentId))){
     const p=rights[ledger(r)];
     if(!p?.can_view||!p.can_create){blocked++;continue}
     const match=existing.get(identity(r));
     if(match){
-      if(isContract(r)&&!r.parentId){
-        if(!isContract(match)||match.parentId)throw new Error("شماره قرارداد مادر قبلاً برای قرارداد جزء ثبت شده است.");
-        parents.set(r.id,match.id);
+      // A repeated number can refer to a revised amount or a different
+      // contract. Show the difference without overwriting existing records.
+      if(isContract(r)&&isContract(match)){
+        const parent=r.parentId?(parents.get(r.parentId)||r.parentId):null;
+        if(parent!==match.parentId)throw new Error("قرارداد اصلی ردیف «"+r.internalNo+"» با دفتر هم‌خوان نیست. ارتباط قراردادها را بررسی کنید.");
+        if(!r.parentId)parents.set(r.id,match.id);
       }
+      const fields=new Set([...Object.keys(r),...Object.keys(match)]);
+      for(const field of ["source","warnings","cached","id","parentId"])fields.delete(field);
+      if([...fields].some(k=>Reflect.get(r,k)!==Reflect.get(match,k)))conflicts.push(
+        isContract(r)?r.internalNo:"بلوک "+r.block+" · "+(r.kind==="work"?"کارکرد ":"تعدیل ")+fa(r.no));
+
       skipped++;continue;
     }
     if(ids.has(r.id))throw new Error("شناسه موجود با شماره دیگری ثبت شده است. شماره‌ها را تطبیق دهید.");
     if(isContract(r)&&r.parentId)r={...r,parentId:parents.get(r.parentId)||r.parentId};
     rows.push(r);
   }
-  return {rows,skipped,blocked};
+  return {rows,skipped,blocked,conflicts};
 }
 export function diff(base:Saved[],rows:Entry[],bindings:Map<string,string|null>):Change[]{
   const before=new Map(base.map(r=>[r.entry_key,r]));
@@ -118,7 +138,7 @@ export function diff(base:Saved[],rows:Entry[],bindings:Map<string,string|null>)
     if(!old||old.ledger!==target)changes.push({...next,revision:0,op:"insert"});
     else {
       before.delete(key);
-      if(project_id!==old.project_id||JSON.stringify(payload)!==JSON.stringify(old.payload))
+      if(project_id!==old.project_id||(payload!==old.payload&&JSON.stringify(payload)!==JSON.stringify(old.payload)))
         changes.push({...next,revision:old.revision,op:"update"});
     }
   }

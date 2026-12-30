@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { ArrowRight, BookOpen, ChevronLeft, FileText, FolderOpen, Pencil, Plus, Printer, Search, Trash2 } from "lucide-react";
 import type { ContractEntry as Entry, LedgerProps } from "./types";
-import { billDate } from "./billMath";
+import { billDate,digits as latin } from "./billMath";
+import { contractKey as norm } from "./register";
 import "./contracts.css";
 
 const categories: Record<string,string> = {
@@ -11,9 +12,7 @@ const categories: Record<string,string> = {
 };
 const describeType=(v:string)=>Object.hasOwn(categories,v)?v+" — "+categories[v]:v;
 const units = { IRR:"ریال", IRT:"تومان", USD:"دلار", EUR:"یورو" };
-const latin=(s:string)=>s.replace(/[۰-۹]/g,c=>String("۰۱۲۳۴۵۶۷۸۹".indexOf(c))).replace(/[٠-٩]/g,c=>String("٠١٢٣٤٥٦٧٨٩".indexOf(c)));
 const persian=(s:string)=>s.replace(/[0-9]/g,c=>"۰۱۲۳۴۵۶۷۸۹"[+c]);
-const norm=(s:string)=>latin(s).normalize("NFKC").replace(/[‌-‏\s]/g,"").replace(/[–—−]/g,"-").replace(/ي/g,"ی").replace(/ك/g,"ک").toLowerCase();
 const numberFa=new Intl.NumberFormat("fa-IR",{maximumFractionDigits:8});
 const fmt=(n:number)=>numberFa.format(n);
 const money=(n:number,u:Entry["currency"])=>fmt(n)+" "+units[u];
@@ -92,7 +91,7 @@ function Editor({initial,rows,onApply,onCancel}:EditorProps){
     const others=rows.filter(x=>x.id!==r.id);
     if(!norm(code))return setError("شماره ثبت داخلی را وارد کنید.");
     if(others.some(x=>norm(x.internalNo)===norm(code)))return setError("این شماره ثبت داخلی قبلاً استفاده شده است.");
-    if(original&&others.some(x=>norm(x.originalNo)===norm(original)))return setError("شماره اصلی قرارداد تکراری است.");
+    if(norm(original)&&norm(initial.originalNo)!==norm(original)&&others.some(x=>norm(x.originalNo)===norm(original)))return setError("شماره اصلی قرارداد تکراری است.");
     const parent=parents.find(x=>x.id===r.parentId);
     if(r.parentId&&!parent)return setError("قرارداد اصلی قابل دسترسی نیست.");
     if(!parent&&!r.project.trim())return setError("نام پروژه را وارد کنید.");
@@ -176,10 +175,18 @@ export function ContractLedger({rows,onChange,canCreate,canUpdate,canDelete,noti
       });
       return {id,matches};
     }).filter(g=>g.matches.length);
-  },[rows,projectId,query,kind]);
+  },[rows,lookup,projectId,query,kind]);
   const count=grouped.reduce((n,g)=>n+g.matches.length,0);
   const focus=lookup.get(focusId),parent=focus?.parentId?lookup.get(focus.parentId):focus;
-  const childrenOf=(id:string)=>rows.filter(x=>x.parentId===id);
+  const descendants=useMemo(()=>{
+    const map=new Map<string,Entry[]>();
+    for(const row of rows)if(row.parentId){
+      if(!map.has(row.parentId))map.set(row.parentId,[]);
+      map.get(row.parentId)!.push(row);
+    }
+    return map;
+  },[rows]);
+  const childrenOf=(id:string)=>descendants.get(id)??[];
   const children=parent?childrenOf(parent.id):[];
   const sums=useMemo(()=>{
     const totals=new Map<string,number>();
@@ -201,19 +208,21 @@ export function ContractLedger({rows,onChange,canCreate,canUpdate,canDelete,noti
     if(lookup.get(next.id)!==editor.previous){notify("فهرست تغییر کرده است. فرم را دوباره باز کنید.");return;}
     const updated=editor.previous?rows.map(r=>r.id===next.id?next:
       r.parentId===next.id&&next.project!==editor.previous?.project?{...r,project:next.project}:r):[...rows,next];
-    onChange(updated);setEditor(null);setKind("");setQuery("");setProject(next.parentId||next.id);card(next.id);
+    if(onChange(updated)===false)return;
+    setEditor(null);setKind("");setQuery("");setProject(next.parentId||next.id);card(next.id);
     notify("تغییر به فهرست دفتر اضافه شد.");
   }
   function remove(r:Entry){
     if(!canDelete)return;
     if(rows.some(x=>x.parentId===r.id)){notify("قرارداد اصلی دارای قرارداد جزء است. ابتدا تکلیف قراردادهای جزء را مشخص کنید.");return;}
     if(!window.confirm("ردیف «"+label(r)+"» از دفتر شماره قراردادها حذف شود؟"))return;
-    onChange(rows.filter(x=>x.id!==r.id));if(focusId===r.id)card("");if(project===r.id)setProject("");
+    if(onChange(rows.filter(x=>x.id!==r.id))===false)return;
+    if(focusId===r.id)card("");if(project===r.id)setProject("");
     notify("ردیف از فهرست دفتر حذف شد.");
   }
   function actions(r:Entry,cover=false){
     return <div className="clg-actions">
-      {!cover&&<button type="button" className="clg-btn clg-review" onClick={()=>card(r.id)} title="مشاهده روکش"><FileText size={15}/>روکش</button>}
+      {!cover&&<button type="button" className="clg-btn clg-review" onClick={()=>card(r.id)} aria-label={"مشاهده روکش "+r.internalNo} title="مشاهده روکش"><FileText size={15}/>روکش</button>}
       {canUpdate&&<button type="button" className="clg-btn" title="ویرایش" aria-label={"ویرایش "+r.internalNo} onClick={()=>showEditor(r,r)}><Pencil size={15}/>{cover?"ویرایش":null}</button>}
       {canDelete&&<button type="button" className="clg-btn clg-delete" title="حذف" aria-label={"حذف "+r.internalNo} onClick={()=>remove(r)}><Trash2 size={15}/>{cover?"حذف":null}</button>}
     </div>;
@@ -256,7 +265,7 @@ export function ContractLedger({rows,onChange,canCreate,canUpdate,canDelete,noti
         {([["parent","قرارداد اصلی با کارفرما",rows.filter(r=>!r.parentId&&!r.reserved).length],
           ["child","قرارداد با پیمانکار جزء",rows.filter(r=>r.parentId&&!r.reserved).length],
           ["reserve","شماره رزرو",rows.filter(r=>r.reserved).length]] as const).map(([v,t,n])=>
-          <button type="button" key={v} aria-pressed={kind===v} onClick={()=>{setKind(kind===v?"":v);setProject("");setQuery("")}}>{t}<b>{fmt(n)}</b></button>)}
+          <button type="button" key={v} aria-pressed={kind===v} onClick={()=>setKind(kind===v?"":v)}>{t}<b>{fmt(n)}</b></button>)}
       </div>}
       {!!rows.length&&<div className="clg-count" role="status"><span>{fmt(count)} ردیف از {fmt(rows.length)} ردیف</span>
         {(projectId||kind||query)&&<button type="button" onClick={()=>{setKind("");setProject("");setQuery("");}}>پاک کردن فیلترها</button>}</div>}

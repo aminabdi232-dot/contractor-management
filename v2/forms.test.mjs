@@ -1,0 +1,24 @@
+import {buildSync} from "esbuild";
+import assert from "node:assert/strict";
+const {outputFiles}=buildSync({stdin:{contents:'export * from "./src/jalali"; export * from "./src/contractPresentation";', resolveDir:process.cwd()},bundle:true,format:"esm",write:false});
+const {todayInTehran,parseCivil,shiftMonth,formatJalaliDate,isoDate,calculateContractDuration,currencyLabel,updateDraftClauses}=
+ await import("data:text/javascript;base64,"+Buffer.from(outputFiles[0].text).toString("base64"));
+assert.equal(isoDate(todayInTehran(new Date("2026-03-20T20:29:59Z"))),"2026-03-20");
+assert.equal(isoDate(todayInTehran(new Date("2026-03-20T20:30:00Z"))),"2026-03-21");
+assert.equal(formatJalaliDate("2026-03-21"),"۱۴۰۵/۰۱/۰۱");
+assert.equal(parseCivil("2026-02-29"),null);
+assert.equal(formatJalaliDate(isoDate(shiftMonth(parseCivil("2026-03-21"),-1))),"۱۴۰۴/۱۲/۰۱");
+assert.equal(formatJalaliDate(isoDate(shiftMonth(parseCivil("2026-09-22"),1))),"۱۴۰۵/۰۷/۳۰");
+assert.equal(calculateContractDuration("2026-03-21","2026-03-20"),"");
+assert.equal(calculateContractDuration("2026-03-21","2026-03-21"),"۱ روز");
+assert.equal(calculateContractDuration("2026-03-21","2026-05-22"),"۲ ماه");
+assert.equal(currencyLabel("usd"),"دلار");
+assert.equal(currencyLabel("IRT"),"تومان");
+assert.equal(currencyLabel(null),"ریال");
+const saved=[{id:"a",text:"old",defaultText:"old"},{id:"b",text:"manual",defaultText:"old",enabled:false}];
+const refreshed=updateDraftClauses(saved,saved.map(x=>({...x,text:"new",defaultText:"new"})));
+assert.equal(refreshed[0].text,"new");
+assert.equal(refreshed[1].text,"manual");
+assert.equal(refreshed[1].enabled,false);
+assert.equal(saved[0].text,"old");
+console.log("PASS Tehran midnight, Jalali dates and duration, currencies and draft clause preservation");
