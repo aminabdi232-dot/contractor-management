@@ -19,6 +19,7 @@ type ContractCardProps = {
   canEdit?: boolean;
   canDelete?: boolean;
   readOnly?: boolean;
+  statusControl?: React.ReactNode;
   onView: () => void;
   onEdit: () => void;
   onDelete: () => void;
@@ -27,7 +28,7 @@ type ContractCardProps = {
 
 export function WideContract({
   row, status, amount, party, project, parent, subcontract,
-  canEdit, canDelete, readOnly, onView, onEdit, onDelete, onCopy
+  canEdit, canDelete, readOnly, statusControl, onView, onEdit, onDelete, onCopy
 }: ContractCardProps) {
   const source = row.contract_data?.sourceExcel;
   const number = row.contract_no || source?.originalNo;
@@ -53,7 +54,7 @@ export function WideContract({
       </div>
       <div className="wc-side">
         <div className="wc-price"><span>مبلغ قرارداد</span><bdi>{amount}</bdi></div>
-        <div className="wc-actions">
+        <div className="wc-actions">{statusControl}
           <button type="button" className="wc-view" onClick={onView}><Eye size={16}/>مشاهده</button>
           {!readOnly && <>
             <button type="button" title="ویرایش" aria-label="ویرایش" disabled={!canEdit} onClick={onEdit}><Pencil size={16}/></button>

@@ -1,15 +1,16 @@
+import {contractReference} from "./contractPresentation";
 import {type SourcePdf,sourceFacts,displayInteger} from "./sourceFacts";
 import {ArrowUpLeft, ListFilter} from "lucide-react";
 import {persianCount} from "./workspaceData";
 import "./native-records.css";
 
 type Item = Record<string,any>;
-type Option={id:string;label:string;contractId?:string;role?:string;projectId?:string;number?:string};
-const labelOf=(x:Item)=>[x.contract_no||x.internal_no,x.title].filter(Boolean).join(" · ")||"بدون شماره";
+type Option={id:string;label:string;contractId?:string;role?:string;projectId?:string;number?:string;currency?:string};
+const labelOf=contractReference;
 export function relationOptions(tables:Record<string,readonly Item[]>):Record<string,Option[]>{
   const contracts=new Map((tables.contracts||[]).map(x=>[x.id,labelOf(x)]));
   return Object.fromEntries(Object.entries(tables).map(([table,rows])=>[table,rows.map(x=>{
-    if(table==="contracts")return {id:x.id,label:labelOf(x),number:x.contract_no||x.internal_no,role:x.contract_role,projectId:x.project_id};
+    if(table==="contracts")return {id:x.id,label:labelOf(x),number:x.contract_no||x.internal_no,role:x.contract_role,projectId:x.project_id,currency:x.currency};
     if(table==="progress_bills")return {
       id:x.id,contractId:x.contract_id,
       label:[x.bill_no||"بدون شماره",contracts.get(x.contract_id)].filter(Boolean).join(" · ")

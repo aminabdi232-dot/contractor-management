@@ -7,9 +7,9 @@ const scalar = async (sql,args=[]) => (await db.query(sql,args)).rows[0].v;
 const sql=freshSQL();
 try {
   await db.exec(sql);
-  assert.equal(await scalar("select count(*)::int v from pg_tables where schemaname='public' and rowsecurity"),33);
+  assert.equal(await scalar("select count(*)::int v from pg_tables where schemaname='public' and rowsecurity"),34);
   assert.equal(await scalar("select count(*)::int v from storage.buckets where not public"),3);
-  console.log("PASS clean install, 33 RLS tables, 3 private buckets");
+  console.log("PASS clean install, 34 RLS tables, 3 private buckets");
   const uid = n => "00000000-0000-4000-8000-"+String(n).padStart(12,"0");
   const [owner,viewer,external] = [1,2,3].map(uid);
   const asUser = async id => {
@@ -38,6 +38,12 @@ try {
   const project = name => scalar("insert into public.projects(company_id,name) values($1,$2) returning id v",[company,name]);
   const [one,two] = [await project("One"),await project("Two")];
   const parent = await scalar("insert into public.contracts(company_id,project_id,contract_no,title) values($1,$2,'GHP-405-018','Sample') returning id v",[company,two]);
+  await db.query("update public.contracts set status='active' where id=$1",[parent]);
+  await db.query("update public.contracts set status='active' where id=$1",[parent]);
+  await db.query("update public.contracts set status='temporary_handover' where id=$1",[parent]);
+  assert.equal(await count("public.contract_status_history"),2);
+  assert.equal(await scalar("select previous_status v from public.contract_status_history order by id desc limit 1"),"active");
+  await denied(db.query("delete from public.contract_status_history"));
   const number = () => scalar("select public.next_subcontract_no($1,$2,'405') v",[company,parent]);
   assert.equal(await number(),"GHP-405-018-001");
   assert.equal(await number(),"GHP-405-018-002");
@@ -106,7 +112,7 @@ try {
   assert.equal(await count("storage.objects"),1);
   assert.equal(await scalar("select name v from storage.objects"),company+"/"+one+"/a/ok.pdf");
   await denied(db.query("insert into public.company_journal(company_id,module,title) values ($1,'projects','test')",[company]));
-  for (const table of ["company_history","company_journal","company_retirement_requests","activity_log","contracts","contract_amendments","contract_amendment_versions","subcontract_contract_sequences","progress_bills","progress_bill_items","company_indicators"]) {
+  for (const table of ["company_history","company_journal","company_retirement_requests","activity_log","contract_status_history","contracts","contract_amendments","contract_amendment_versions","subcontract_contract_sequences","progress_bills","progress_bill_items","company_indicators"]) {
     assert.equal(await count("public."+table),0,table);
   }
   await denied(db.query("insert into public.projects(company_id,name) values($1,'forbidden')",[company]));

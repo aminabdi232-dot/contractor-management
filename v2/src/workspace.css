@@ -457,3 +457,22 @@ th[aria-sort]:not([aria-sort=none]) .sort-cell{color:var(--accent)}
 .report-comparison summary{cursor:pointer;font-size:13px;font-weight:600}
 .report-comparison p{font-size:13px}
 .money-grid b{overflow-wrap:anywhere;display:block;text-align:right}
+
+/* Muted dimensional surfaces retain the column accent through every route. */
+.app-shell .module-tile,.app-shell .route-card{
+ background:linear-gradient(145deg,color-mix(in srgb,var(--tint) 48%,#fdfdfd),color-mix(in srgb,var(--tint) 73%,#f0f1f3));
+ border-color:color-mix(in srgb,var(--accent) 12%,#e0e3e6);
+ box-shadow:0 3px 0 color-mix(in srgb,var(--accent) 13%,#dce0e4),0 6px 12px #20344610,inset 0 1px 0 #fff;
+}
+.app-shell .module-tile .tile-icon{background:linear-gradient(145deg,#fff,color-mix(in srgb,var(--tint) 40%,#f6f7f8));box-shadow:0 2px 5px #20344616,inset 0 1px 0 #fff}
+.app-shell .module-tile:active,.app-shell .route-card:active{transform:translateY(2px);filter:none;box-shadow:inset 0 2px 5px #20344615}
+.status-history-panel{display:grid;gap:7px;max-width:330px;background:#fff;padding:12px;border:1px solid #d5dce2;border-radius:10px;text-align:right}
+.status-history-panel ul{margin:0;padding-inline-start:18px;font-size:12px;max-height:180px;overflow:auto}
+.status-history-panel small{display:block;overflow-wrap:anywhere}
+.report-controls{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.report-options{flex-basis:100%;display:grid;gap:12px;padding:14px;border:1px solid #d5dce2;border-radius:12px;background:#fff}
+.report-checks,.report-config{display:flex;flex-wrap:wrap;gap:10px 18px}
+.report-checks label{display:flex;align-items:center;gap:6px;min-width:120px}
+.report-checks input{width:auto!important}
+.report-rows{max-height:230px;overflow:auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr))}
+.report-config label{display:grid;gap:4px;flex:1;min-width:140px}
