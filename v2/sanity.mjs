@@ -119,3 +119,27 @@ assert.equal(displayMoney("1234.00","IRR"),"۱٬۲۳۴");assert.equal(displayMon
 assert.equal(wholeRial("999999999999999999.50"),"1000000000000000000");
 assert.equal(reportCell(money,sample[0]),"۱٬۲۳۴");
 console.log("PASS styled RTL workbook, safe data, totals, integer rial and raw variant");
+
+const {contractTypes,legalProfile,newLegalTerms,generateLegalArticles,isLegalArticle,legalReviewMissing}=await tested("contractLegalTemplates");
+assert.equal(contractTypes.length,11);
+const templateBodies=new Set();
+for(const type of contractTypes){
+ const f={contract_type:type,title:"عنوان آزمایشی",scope:"شرح آزمایشی",location:"کارگاه نمونه",amount:"1234",currency:"IRR",sign_date:"2026-01-01",start_date:"2026-01-02",end_date:"2026-01-03",duration:"۲ روز",vat_mode:"طبق شمول قانونی",description:"",employer_name:"شرکت نمونه",contractor_name:"طرف نمونه",...newLegalTerms(type)};
+ const fmt={amount:"۱٬۲۳۴",currency:"ریال",sign:"۱۴۰۴/۱۰/۱۱",start:"۱۴۰۴/۱۰/۱۲",end:"۱۴۰۴/۱۰/۱۳"};
+ const articles=generateLegalArticles(f,{projectName:"پروژه نمونه",employer:{national_id:"12345678901"},counterparty:{national_id:"0123456789"}},fmt);
+ assert.equal(articles.length,26,type);
+ assert.equal(new Set(articles.map(a=>a.id)).size,articles.length);
+ assert(articles.every(a=>a.enabled&&isLegalArticle(a)&&a.defaultText===a.text&&a.text.length>50));
+ const text=articles.map(a=>a.title+"\n"+a.text).join("\n");
+ templateBodies.add(text);
+ assert(text.includes("شرکت نمونه")&&text.includes("12345678901")&&text.includes("پروژه نمونه")&&text.includes("۱٬۲۳۴"));
+ assert(text.includes("ماده ۳۸")&&text.includes("در صورت شمول")&&text.includes("وجه التزام")&&text.includes("تضمین")&&text.includes("پیوست 3"));
+ assert(!newLegalTerms(type).advance_percent&&!newLegalTerms(type).retention_percent&&!newLegalTerms(type).insurance_percent);
+ assert(legalReviewMissing(f).includes("وجه التزام (یا عدم توافق)"));
+ if(type==="خرید کالا"){assert.equal(legalProfile(type).seller,"فروشنده");assert.equal(legalProfile(type).buyer,"خریدار");assert(text.includes("ثمن")&&text.includes("مرجوعی")&&!text.includes("تجهیز و جمع‌آوری کارگاه"));}
+ if(type==="اجاره ماشین‌آلات")assert(text.includes("موجر")&&text.includes("ساعت‌شمار")&&text.includes("مدت معین"));
+ if(type==="مدیریت پیمان")assert(text.includes("وجوه امانی")&&text.includes("ماتریس اختیار"));
+ if(type==="EPC")assert(text.includes("آزمون عملکرد")&&text.includes("مسئولیت طراحی"));
+}
+assert.equal(templateBodies.size,11);assert(!isLegalArticle({id:"article_1"}));assert(!isLegalArticle(null));
+console.log("PASS 11 distinct original contract templates, role labels, 23 articles + 3 annexes, draft safety");
