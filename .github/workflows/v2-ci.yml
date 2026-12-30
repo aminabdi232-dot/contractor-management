@@ -31,5 +31,17 @@ jobs:
         run: npm ci
       - name: Audit high and critical dependency advisories
         run: npm audit --audit-level=high
+      - name: Verify contracts, backup, desktop policy, fresh schema and transfer
+        run: |
+          node sanity.mjs
+          python3 -B ops/test_recovery.py
+          node --test desktop/test.cjs
+          npm ci --prefix supabase/fresh --ignore-scripts
+          npm test --prefix supabase/fresh
+          NODE_PATH="$PWD/supabase/fresh/node_modules" node supabase/transfer/test.mjs
       - name: Build production bundle
-        run: npm run build
+        run: |
+          set -a
+          . deploy/pages.env
+          set +a
+          npm run build
