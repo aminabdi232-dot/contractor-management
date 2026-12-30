@@ -134,7 +134,13 @@ function makeLegacyArticles(f:FormData,projectName=""):Article[]{
  return articleTitles.map((title,i)=>{const source=i===6?"الف) تعهدات عمومی پیمانکار\n"+generalObligations.map((c,n)=>(n+1)+"- "+c.label+": "+c.text).join("\n")+"\n\nب) تعهدات اختصاصی قرارداد\n"+[...typeObligations,...subjectObligations].map((c,n)=>(n+1)+"- "+c.label+": "+c.text).join("\n"):texts[i];const clauses=source.split(/\n+/).map(line=>line.replace(/^\s*[۰-۹0-9]+\s*[-.)ـ]\s*/,"").replace(/\s{2,}/g," ").trim()).filter(Boolean);const normalized=clauses.join("\n");return {id:"article_"+(i+1),title,text:normalized,defaultText:normalized,enabled:true,suggestions:options[i]||[]};});
 }
 function makeArticles(f:FormData,projectName="",ctx:LegalContext={}):Article[]{
- return generateLegalArticles(f,{...ctx,projectName},{amount:grouped(f.amount),currency:currencyLabel(f.currency),sign:jalaliContractDate(f.sign_date),start:jalaliContractDate(f.start_date),end:jalaliContractDate(f.end_date)});
+ const generated=generateLegalArticles(f,{...ctx,projectName},{amount:grouped(f.amount),currency:currencyLabel(f.currency),sign:jalaliContractDate(f.sign_date),start:jalaliContractDate(f.start_date),end:jalaliContractDate(f.end_date)});
+ // Preserve the established subject-aware technical obligations only for execution scopes.
+ // Do not import generic construction terms or old fixed commercial rates into purchase/rental forms.
+ if(!["اجرایی","دستمزدی","تهیه و اجرا","EPC"].includes(f.contract_type))return generated;
+ const specific=(makeLegacyArticles(f,projectName).find(a=>a.id==="article_7")?.suggestions||[]).filter(c=>/^الزامات (اختصاصی دیوارچینی|بتن‌ریزی|نصب و آزمون|نصب تأسیسات|آب‌بندی|نازک‌کاری|عملیات خاکی)/.test(c.label));
+ if(!specific.length)return generated;
+ return generated.map(a=>{if(a.id!=="legal_v1_seller")return a;const text=a.text+"\n"+specific.map(c=>c.label+": "+c.text).join("\n");return {...a,text,defaultText:text,suggestions:[{label:"متن پیشنهادی کامل",text},...specific]};});
 }
 function legalContractMarkup(form:FormData,articles:Article[],parentLabel:string,projectName:string,contractorName:string){
  const p=legalProfile(form.contract_type),esc=escapePdfHtml;
