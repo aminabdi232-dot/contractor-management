@@ -83,3 +83,10 @@ assert.equal(sourceFacts({terms:["الف","ب"]})[0][1],"الف\nب");
 assert.equal(displayInteger(1234),"۱٬۲۳۴");
 assert.equal(displayInteger(null),"—");
 assert(app.includes("delete sourceData.sourcePdf"));
+const linkedFacts=sourceFacts({
+  participants:[{name:"نمونه",role:"مشاور",representatives:[{name:"نماینده",title:"مدیر"}]}],
+  pricing:{lineCount:3,subtotal:5000,coefficient:1.2,contractTotal:6000},
+  breakdown:[{title:"تجهیز",percent:2.5}]
+}).map(([,value])=>value).join("\n");
+for(const v of ["نمونه","نماینده","۵٬۰۰۰","۶٬۰۰۰","۱٫۲","۲٫۵٪"])assert(linkedFacts.includes(v));
+assert.deepEqual(sourceFacts({participants:[null],breakdown:[{}],pricing:{}}),[]);

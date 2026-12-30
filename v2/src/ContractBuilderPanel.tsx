@@ -11,7 +11,7 @@ import { PersianDatePicker, formatJalaliDate } from "./PersianDatePicker";
 import { openPdfPrintWindow, escapePdfHtml } from "./pdfExport";
 import { buildContractDocx, saveDocx } from "./docxExport";
 
-type Props={companyId:string;canCreate:boolean;canUpdate:boolean;canDelete:boolean;canCreateEntity:boolean;notify:(message:string)=>void;onBack:()=>void};
+type Props={onQuantities?:(id:string)=>void;companyId:string;canCreate:boolean;canUpdate:boolean;canDelete:boolean;canCreateEntity:boolean;notify:(message:string)=>void;onBack:()=>void};
 type ClauseSuggestion={label:string;text:string};
 type Article={id:string;title:string;text:string;enabled:boolean;suggestions?:ClauseSuggestion[];defaultText?:string};
 type FormData={contract_no:string;title:string;contract_type:string;counterparty_entity_id:string;parent_contract_id:string;project_id:string;amount:string;currency:string;sign_date:string;start_date:string;end_date:string;duration:string;pricing_method:string;material_supply:string;payment_method:string;payment_days:string;advance_percent:string;retention_percent:string;insurance_percent:string;guarantee_months:string;location:string;scope:string;employer_name:string;employer_entity_id:string;contractor_name:string;description:string;vat_mode:string};
@@ -203,7 +203,7 @@ function recordedMarkup(row:any,details:ReturnType<typeof detailsOf>){
 }
 const statusLabel:Record<string,string>={draft:"پیش‌نویس",active:"فعال",signed:"امضاشده",suspended:"معلق",completed:"تکمیل‌شده",terminated:"خاتمه‌یافته",closed:"بسته‌شده"};
 
-export function ContractBuilderPanel({companyId,canCreate,canUpdate,canDelete,canCreateEntity,notify,onBack}:Props){
+export function ContractBuilderPanel({onQuantities,companyId,canCreate,canUpdate,canDelete,canCreateEntity,notify,onBack}:Props){
  const workStateKey="eng-v2-contract-builder:"+companyId+":working";
  const [form,setForm]=useState<FormData>(empty),[entities,setEntities]=useState<any[]>([]),[projects,setProjects]=useState<any[]>([]),[parents,setParents]=useState<any[]>([]),[drafts,setDrafts]=useState<any[]>([]),[currentCompany,setCurrentCompany]=useState<any|null>(null);
  const [articles,setArticles]=useState<Article[]>([]),[stage,setStage]=useState<"home"|"base"|"articles"|"review">("home"),[articleIndex,setArticleIndex]=useState(0),[savedId,setSavedId]=useState(""),[saving,setSaving]=useState(false),[showSuggestions,setShowSuggestions]=useState(true),[numberMode,setNumberMode]=useState<"auto"|"manual">("auto");
@@ -345,6 +345,7 @@ export function ContractBuilderPanel({companyId,canCreate,canUpdate,canDelete,ca
    <section style={{background:"#f3f5f6",width:"min(1100px,100%)",height:"min(92vh,100%)",borderRadius:14,display:"flex",flexDirection:"column",overflow:"hidden",boxShadow:"0 18px 60px rgba(0,0,0,.25)"}}>
     <header style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,flexWrap:"wrap",padding:"12px",background:"#fff",borderBottom:"1px solid #dce5e8"}}>
      <div style={{flex:"1 1 210px",minWidth:0,overflowWrap:"anywhere"}}><b>{importedOnly(previewDraft)?"خلاصه پیمان جزء":"مشاهده قرارداد"}</b><div style={{fontSize:12,color:"#52687d",marginTop:4}}><bdi>{numbersOf(previewDraft)||"پیش‌نویس بدون شماره"}</bdi></div></div>
+     {onQuantities&&<button type="button" className="outline-button" onClick={()=>onQuantities(previewDraft.id)}>متره و برآورد</button>}
      <button className="outline-button" onClick={()=>void downloadPreviewPdf()}><Download size={14}/> خروجی PDF</button><button className="outline-button" onClick={downloadPreviewWord}><Download size={14}/> خروجی Word</button><button className="outline-button" onClick={()=>setPreviewDraft(null)}>بستن پنجره</button>
     </header>
     <div style={{overflowY:"auto",padding:"clamp(4px,1.8vw,18px)",flex:1}}>

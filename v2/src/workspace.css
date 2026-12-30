@@ -158,7 +158,7 @@ body:has(dialog[open],.drawer-open){overflow:hidden}
 .palette-sample{display:flex;gap:3px}
 .palette-sample i{width:clamp(14px,4vw,20px);height:34px;border-radius:6px;border-bottom:4px solid currentColor}
 .module-grid{display:grid;grid-template-columns:repeat(var(--home-columns),minmax(0,1fr));gap:15px}
-.module-tile-wrap{min-width:0;position:relative;display:flex;flex-direction:column}
+.module-tile-wrap{container-type:inline-size;min-width:0;position:relative;display:flex;flex-direction:column}
 .module-tile,.route-card{
   padding:18px;text-align:right;display:grid;flex:1;grid-template-columns:auto minmax(0,1fr) auto;
   align-content:start;align-items:center;gap:13px 10px;min-width:0;border-radius:17px;
@@ -178,6 +178,17 @@ body:has(dialog[open],.drawer-open){overflow:hidden}
   background:#fffd;box-shadow:0 2px 6px #19324408;color:var(--accent)
 }
 .tile-icon svg{stroke-width:1.75}
+@container(max-width:205px){
+  .module-tile{padding:13px 10px;gap:4px}
+  .module-tile .tile-icon{width:46px;height:46px;margin-bottom:4px;border-radius:14px}
+  .module-tile .tile-icon svg{width:24px;height:24px}
+  .app-shell .module-tile b{font-size:14.5px}
+  .app-shell .module-tile small{font-size:12px;line-height:1.65}
+}
+@container(max-width:175px){
+  .app-shell .module-tile small{display:none}
+  .module-tile{gap:9px}
+}
 
 .top-date svg,.topbar .company-switch svg:first-child,.topbar .find-open>svg{color:var(--action)}
 .topbar .company-switch:hover,.topbar .find-open:hover{color:var(--action)}
