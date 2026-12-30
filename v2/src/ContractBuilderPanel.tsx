@@ -2,7 +2,8 @@ import {calculateContractDuration} from "./jalali";
 import {currencyLabel,updateDraftClauses} from "./contractPresentation";
 import {searchText,persianCount} from "./workspaceData";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Plus, Save, ChevronRight, ChevronLeft, FileText, RotateCcw, Download, Eye, Trash2, Pencil } from "lucide-react";
+import {WideContract} from "./WideContract";
+import { Plus, Save, ChevronRight, ChevronLeft, FileText, RotateCcw, Download, Eye } from "lucide-react";
 import {digits,rawAmount,amountOk,parentMismatch} from "./contractRules";
 import {fetchBuilder,persistContract,deleteDraftRecord,nextSubcontract,addCounterparty} from "./contractRepository";
 import { PersianDatePicker, formatJalaliDate } from "./PersianDatePicker";
@@ -285,24 +286,17 @@ export function ContractBuilderPanel({companyId,canCreate,canUpdate,canDelete,ca
     </select>
     <small aria-live="polite">{persianCount(results.length)} مورد</small>
    </div>
-   <div style={{display:"grid",gap:14,gridTemplateColumns:"repeat(auto-fill,minmax(min(100%,290px),1fr))"}}>
-    {results.map(({row,details})=><article key={row.id} style={{display:"flex",flexDirection:"column",minWidth:0,gap:12,padding:16,borderRadius:14,background:"#fff",border:"1px solid #d5e1ef",borderTop:"3px solid "+(row.status==="draft"?"#d58923":"#16789f"),overflowWrap:"anywhere"}}>
-     <button onClick={()=>setPreviewDraft(row)} style={{display:"grid",gap:7,padding:0,border:0,color:"#102f50",background:"transparent",textAlign:"right",font:"inherit",cursor:"pointer",lineHeight:1.75}}>
-      <small style={{color:"#145778",fontWeight:700}}><bdi>{numbersOf(row)||"بدون شماره"}</bdi> · {statusLabel[row.status]||row.status}</small>
-      <b style={{fontSize:15}}>{row.title||"بدون عنوان"}</b>
-      {details.contractor&&<span>{details.contractor}</span>}
-      {details.project&&<small>{details.project}</small>}
-      {details.parentNumber&&<small>قرارداد مادر · <bdi>{details.parentNumber}</bdi></small>}
-      <strong style={{color:"#00756a"}}>{amountOf(row)}</strong>
-     </button>
-     <div style={{display:"flex",gap:7,flexWrap:"wrap",marginTop:"auto"}}>
-      <button className="outline-button" onClick={()=>setPreviewDraft(row)}><Eye size={14}/> مشاهده</button>
-      {!importedOnly(row)&&<>
-       <button className="outline-button" disabled={!canUpdate||row.status==="signed"||!!row.contract_data?.signed_file_path} onClick={()=>loadDraft(row)}><Pencil size={14}/> ویرایش</button>
-       <button className="outline-button" disabled={!canDelete||row.status!=="draft"||!!row.contract_data?.signed_file_path} onClick={()=>void deleteDraft(row)} style={{color:"#a33"}}><Trash2 size={14}/> حذف</button>
-      </>}
-     </div>
-    </article>)}
+   <div className="wide-contracts">
+    {results.map(({row,details})=>(
+      <WideContract key={row.id} row={row} amount={amountOf(row)} subcontract
+        status={statusLabel[row.status]||row.status}
+        party={details.contractor} project={details.project} parent={details.parentNumber}
+        readOnly={importedOnly(row)}
+        canEdit={canUpdate&&row.status!=="signed"&&!row.contract_data?.signed_file_path}
+        canDelete={canDelete&&row.status==="draft"&&!row.contract_data?.signed_file_path}
+        onView={()=>setPreviewDraft(row)} onEdit={()=>loadDraft(row)} onDelete={()=>void deleteDraft(row)}
+      />
+    ))}
    </div>
    {!results.length&&<div className="empty-state"><FileText size={30}/><b>{term||filterParent?"پیمانی با این مشخصات پیدا نشد.":"هنوز پیش‌نویس یا قرارداد جزء ثبت نشده است."}</b></div>}
    <div style={{display:"flex",justifyContent:"flex-end",marginTop:16}}><button className="outline-button" onClick={()=>{clearEditor();onBack();}}><ChevronRight size={16}/> بازگشت</button></div>

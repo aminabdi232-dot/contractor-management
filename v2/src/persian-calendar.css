@@ -17,13 +17,20 @@ dialog.persian-calendar.calendar-popup {
 dialog.calendar-popup::backdrop {background: rgb(12 30 55 / 38%)}
 .calendar-popup .calendar-day {font-size:14px; height:36px; padding:0}
 .calendar-popup .calendar-day.outside {color:#697a8d}
-.calendar-popup .calendar-day[aria-current="date"] {box-shadow:inset 0 0 0 1.5px #087568}
-.calendar-popup .calendar-day.chosen, .calendar-popup .calendar-head button[aria-pressed=true] {background:#086f66;color:#fff}
+.calendar-popup .calendar-day[aria-current="date"] {box-shadow:inset 0 0 0 1.5px var(--accent)}
+.calendar-popup .calendar-day.chosen, .calendar-popup .calendar-head button[aria-pressed=true] {background:var(--accent);color:#fff}
 .calendar-popup .calendar-head button, .calendar-popup .calendar-foot button {min-height:36px;min-width:36px;font-size:14px}
-.calendar-popup .calendar-foot button:first-child {background:#086f66;color:white;min-width:84px}
+.calendar-popup .calendar-foot button:first-child {background:var(--accent);color:white;min-width:84px}
 .calendar-popup .calendar-weekday {color:#53677d;font-weight:700}
 .calendar-popup .calendar-choice-grid button {font-size:14px}
-.calendar-popup button:focus-visible, .persian-date-input button:focus-visible {outline:3px solid #2e679f;outline-offset:1px}
+.calendar-popup button:focus-visible, .persian-date-input button:focus-visible {outline:3px solid var(--accent);outline-offset:1px}
 .persian-date-wrap .persian-date-input > button {height:32px;width:32px;border-radius:8px;left:4px}
-.persian-date-wrap .persian-date-input > button:hover {background:#edf5f7}
+.persian-date-wrap .persian-date-input > button:hover {background:var(--accent-pale)}
 .persian-date-wrap .persian-date-input > button.date-clear {left:36px;color:#516477}
+
+.calendar-popup :is(.calendar-head button,.calendar-foot button:not(:first-child),.calendar-day:not(.chosen):hover){
+  background:var(--accent-pale);color:var(--accent-ink)
+}
+.calendar-popup .calendar-choice-grid button:hover{border-color:var(--accent)}
+.calendar-popup .calendar-choice-grid button.chosen{background:var(--accent);border-color:var(--accent);color:white}
+.calendar-popup .calendar-day.chosen{box-shadow:none}

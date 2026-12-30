@@ -1,5 +1,6 @@
 import {useEffect,useRef,useState,useMemo,Component,type ReactNode} from "react";
 import {ArrowUpLeft, Landmark, Calculator, ChevronLeft, FileCheck2, BriefcaseBusiness, Search, X, WifiOff, RotateCw, type LucideIcon} from "lucide-react";
+import {moduleTheme} from "./moduleTheme";
 import {supabase} from "./supabase";
 import {persianCount, searchText} from "./workspaceData";
 
@@ -40,7 +41,7 @@ export function Overview({companyId,allowed,go}:Links&{companyId:string}){
   if(!items.length)return null;
   return <section className="totals" aria-label="خلاصه قراردادها و صورت‌وضعیت‌ها">
     {items.map(({id,title,icon:Icon,upstream,desc})=>
-      <button key={id} className={"summary-link tone-"+(id==="subcontractors"?"projects":id)} onClick={()=>go(id,upstream)} title={desc}>
+      <button key={id} className="summary-link" style={moduleTheme(id)} onClick={()=>go(id,upstream)} title={desc}>
         <span className="summary-icon"><Icon size={22} strokeWidth={1.8}/></span>
         <span className="summary-title">{title}</span>
         <strong>{values[id]===undefined?"…":values[id]===null?"—":persianCount(values[id]!)}</strong>
@@ -88,7 +89,7 @@ export function QuickFind({allowed,go}:Links){
         <button aria-label="بستن" onClick={()=>dialog.current?.close()}><X size={20}/></button>
       </div>
       <div className="destinations" id="destinations" role="listbox" aria-label="نتیجهٔ جست‌وجو">
-        {options.map((x,i)=><button role="option" key={x.id+(x.upstream?"-upstream":"")} id={"dest-"+i} tabIndex={-1}
+        {options.map((x,i)=><button role="option" style={moduleTheme(x.id)} key={x.id+(x.upstream?"-upstream":"")} id={"dest-"+i} tabIndex={-1}
           aria-selected={index===i} onClick={()=>choose(x)}><x.icon size={18}/>{x.title}<ChevronLeft size={16}/></button>)}
         {!options.length&&<p>بخشی با این نام پیدا نشد.</p>}
       </div>
