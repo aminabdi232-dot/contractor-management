@@ -1,5 +1,5 @@
 import {displayMoney,isMoneyField,reportCell} from "./reportWorkbook";
-import {ReportControls,useReportColumns,orderedColumns,type ReportColumn} from "./ReportControls";
+import {ReportControls,useReportColumns,orderedColumns,columnWidth,type ReportColumn} from "./ReportControls";
 import {contractReference} from "./contractPresentation";
 import {contractStatuses} from "./contractStatus";
 import {ContractStatusControl,StatusFilter} from "./ContractStatusControl";
@@ -1045,7 +1045,7 @@ export default function App() {
           {lookupsMissing&&!rowsLoading&&<div className="section-error" role="alert">برخی نام‌های مرتبط دریافت نشدند.<button className="outline-button" onClick={()=>refetch(n=>n+1)}>تلاش دوباره</button></div>}
           {!rowProblem&&!rowsLoading&&rowsLoadedKey===[company.id,activeModule.id,moduleScope||""].join(":")&&<ReportControls key={[company.id,moduleId,moduleScope].join(":")} title={activeModule.title} companyName={company.name} columns={reportColumns} {...columnPrefs} all={rows} filtered={filteredRows} disabled={lookupsMissing}/>}
           {!rowProblem&&!rowsLoading&&activeModule.id==="planning"&&<GanttPanel rows={filteredRows}/>}
-          {(rowsLoading||rowsLoadedKey!==[company?.id,activeModule.id,moduleScope||""].join(":"))?<div className="table-card"><div className="empty-state"><div className="spinner"/><b>در حال دریافت اطلاعات...</b></div></div>:rowProblem?<div role="alert" className="section-error"><AlertCircle size={20}/>دریافت فهرست انجام نشد.<button className="outline-button" onClick={()=>refetch(n=>n+1)}>تلاش دوباره</button></div>:<div className="records-content" data-records={activeModule.id}>{filteredRows.length?(recordView==="table"?<div className="table-card"><div className="table-scroll"><table><thead><tr>{displayColumns.map(c=><th key={c} scope="col" style={columnPrefs.widths[c]?{minWidth:columnPrefs.widths[c],width:columnPrefs.widths[c]}:undefined} aria-sort={sort?.field===c?(sort.dir===1?"ascending":"descending"):"none"}>
+          {(rowsLoading||rowsLoadedKey!==[company?.id,activeModule.id,moduleScope||""].join(":"))?<div className="table-card"><div className="empty-state"><div className="spinner"/><b>در حال دریافت اطلاعات...</b></div></div>:rowProblem?<div role="alert" className="section-error"><AlertCircle size={20}/>دریافت فهرست انجام نشد.<button className="outline-button" onClick={()=>refetch(n=>n+1)}>تلاش دوباره</button></div>:<div className="records-content" data-records={activeModule.id}>{filteredRows.length?(recordView==="table"?<div className="table-card"><div className="table-scroll"><table><thead><tr>{displayColumns.map(c=><th key={c} scope="col" style={columnWidth(c,columnPrefs.widths)} aria-sort={sort?.field===c?(sort.dir===1?"ascending":"descending"):"none"}>
       <button className="sort-cell" onClick={()=>{setSort({field:c,dir:sort?.field===c?-sort.dir:1});setPage(1)}}>
         {activeModule.fields?.find(f=>f.name===c)?fieldLabel(activeModule.fields.find(f=>f.name===c)!):c}
         {sort?.field===c?(sort.dir===1?<ArrowUp size={14}/>:<ArrowDown size={14}/>):<ChevronDown size={13}/>}

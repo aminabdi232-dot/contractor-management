@@ -486,3 +486,6 @@ th[aria-sort]:not([aria-sort=none]) .sort-cell{color:var(--accent)}
 .report-toolbar{flex-wrap:wrap;align-items:center}.report-toolbar .report-controls{margin:0;flex:1;min-width:0}.report-toolbar .report-options{flex-basis:100%}
 .report-card-fields{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:flex-start}.report-card-fields>div{display:grid;gap:4px;min-width:105px;max-width:100%;overflow-wrap:anywhere}.report-card-fields small{color:var(--muted,#667784)}.report-card-fields b{font-weight:600;white-space:normal}
 @media(max-width:550px){.column-picker-row{flex-wrap:wrap}.report-toolbar .report-controls{flex-basis:100%}}
+.records-content .table-scroll th,.records-content .table-scroll td{overflow-wrap:anywhere}
+.records-content .row-actions{flex-wrap:wrap;min-width:150px;max-width:225px;gap:6px;align-items:center}
+.records-content .row-actions button{white-space:nowrap}

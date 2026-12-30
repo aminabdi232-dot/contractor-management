@@ -27,6 +27,8 @@ const shortSubjects:Record<string,string>={
 export function contractReference(row:Record<string,any>){
  const official=String(row.contract_no||row.contract_data?.sourceExcel?.originalNo||"").trim();
  const internal=String(row.internal_no||row.contract_data?.sourceExcel?.internalNo||"").trim();
- const subject=shortSubjects[internal]||shortSubjects[official]||row.title||"";
+ const full=String(row.title||"");
+ const excerpt=full.length>66?full.slice(0,63).trimEnd()+"…":full;
+ const subject=shortSubjects[internal]||shortSubjects[official]||excerpt;
  return [...new Set([official,internal].filter(Boolean)),subject].filter(Boolean).join(" · ")||"بدون شماره";
 }
