@@ -1,0 +1,29 @@
+dialog.persian-calendar.calendar-popup {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(348px, calc(100vw - 24px));
+  max-width: none;
+  max-height: calc(100dvh - 24px);
+  overscroll-behavior: contain;
+  box-sizing: border-box;
+  padding: clamp(10px, 3vw, 18px);
+  color: #172f49;
+  border: 1px solid #d6e3ec;
+  border-radius: 20px;
+  box-shadow: 0 16px 70px #0f244438;
+  background: white;
+}
+dialog.calendar-popup::backdrop {background: rgb(12 30 55 / 38%)}
+.calendar-popup .calendar-day {font-size:14px; height:36px; padding:0}
+.calendar-popup .calendar-day.outside {color:#697a8d}
+.calendar-popup .calendar-day[aria-current="date"] {box-shadow:inset 0 0 0 1.5px #087568}
+.calendar-popup .calendar-day.chosen, .calendar-popup .calendar-head button[aria-pressed=true] {background:#086f66;color:#fff}
+.calendar-popup .calendar-head button, .calendar-popup .calendar-foot button {min-height:36px;min-width:36px;font-size:14px}
+.calendar-popup .calendar-foot button:first-child {background:#086f66;color:white;min-width:84px}
+.calendar-popup .calendar-weekday {color:#53677d;font-weight:700}
+.calendar-popup .calendar-choice-grid button {font-size:14px}
+.calendar-popup button:focus-visible, .persian-date-input button:focus-visible {outline:3px solid #2e679f;outline-offset:1px}
+.persian-date-wrap .persian-date-input > button {height:32px;width:32px;border-radius:8px;left:4px}
+.persian-date-wrap .persian-date-input > button:hover {background:#edf5f7}
+.persian-date-wrap .persian-date-input > button.date-clear {left:36px;color:#516477}
