@@ -10,6 +10,7 @@ type ContractCardProps = {
     internal_no?: string | null;
     contract_data?: {sourceExcel?: {internalNo?: string; subject?: string; originalNo?: string}};
   };
+  fields?: {key:string;label:string;value:React.ReactNode}[];
   status: string;
   amount: string;
   party?: string;
@@ -27,7 +28,7 @@ type ContractCardProps = {
 };
 
 export function WideContract({
-  row, status, amount, party, project, parent, subcontract,
+  row, fields, status, amount, party, project, parent, subcontract,
   canEdit, canDelete, readOnly, statusControl, onView, onEdit, onDelete, onCopy
 }: ContractCardProps) {
   const source = row.contract_data?.sourceExcel;
@@ -35,7 +36,7 @@ export function WideContract({
   const internal = row.internal_no || source?.internalNo;
   return (
     <article className="record-card wide-contract">
-      <div className="wc-body">
+      <div className="wc-body">{fields?<div className="report-card-fields">{fields.map(f=><div key={f.key}><small>{f.label}</small>{f.key==="title"?<button type="button" className="wc-title" onClick={onView}>{f.value}</button>:<b className={f.key==="status"?"status-pill":undefined} data-state={f.key==="status"?row.status:undefined}>{f.value}</b>}</div>)}</div>:<>
         <div className="wc-ref">
           <span className="wc-no"><FileText size={17}/><bdi>{number || internal || "بدون شماره"}</bdi></span>
           {number && internal && internal !== number && (
@@ -51,9 +52,9 @@ export function WideContract({
             {parent && <span><Link2 size={15}/><span>قرارداد مادر · <bdi>{parent}</bdi></span></span>}
           </div>
         )}
-      </div>
+      </>}</div>
       <div className="wc-side">
-        <div className="wc-price"><span>مبلغ قرارداد</span><bdi>{amount}</bdi></div>
+        {!fields&&<div className="wc-price"><span>مبلغ قرارداد</span><bdi>{amount}</bdi></div>}
         <div className="wc-actions">{statusControl}
           <button type="button" className="wc-view" onClick={onView}><Eye size={16}/>مشاهده</button>
           {!readOnly && <>
