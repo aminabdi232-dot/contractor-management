@@ -90,3 +90,14 @@ const linkedFacts=sourceFacts({
 }).map(([,value])=>value).join("\n");
 for(const v of ["نمونه","نماینده","۵٬۰۰۰","۶٬۰۰۰","۱٫۲","۲٫۵٪"])assert(linkedFacts.includes(v));
 assert.deepEqual(sourceFacts({participants:[null],breakdown:[{}],pricing:{}}),[]);
+const {contractReference}=await tested("contractPresentation");
+assert.equal(contractReference({contract_no:"163",internal_no:"GHK-404-163",title:"موضوع کامل"}),"163 · GHK-404-163 · اسکلت و سفتکاری B1");
+assert.equal(contractReference({contract_no:"123",internal_no:"123",title:"نمونه"}),"123 · نمونه");
+const {workbook,reportTotals}=await tested("reportWorkbook");
+const {unzipSync,strFromU8}=await import("fflate");
+const xlsx=unzipSync(workbook([["فرین گستر فهام"],["=1+1","<&",42]]));
+const sheet=strFromU8(xlsx["xl/worksheets/sheet1.xml"]);
+assert(sheet.includes("rightToLeft")&&sheet.includes('t="inlineStr"')&&sheet.includes("=1+1")&&sheet.includes("&lt;&amp;")&&sheet.includes("<v>42</v>"));
+assert(!sheet.includes("<f>"));
+assert.deepEqual(reportTotals([{amount:"10000000000000000001.03",currency:"IRR"},{amount:"-1.03",currency:"IRR"},{amount:"10",currency:"USD"}],[{key:"amount",label:"مبلغ",amount:true,raw:r=>r.amount,value:r=>r.amount}]),[["مبلغ (IRR)","10000000000000000000.00"],["مبلغ (USD)","10.00"]]);
+console.log("PASS short contract references, formula-safe RTL XLSX and exact per-currency totals");

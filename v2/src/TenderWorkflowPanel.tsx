@@ -1,3 +1,4 @@
+import {ReportList,simpleColumn} from "./ReportControls";
 import { useEffect, useMemo, useState, type ChangeEvent } from "react";
 import { ArrowRight, CheckCircle2, ChevronDown, ChevronUp, Download, FileText, FolderOpen, Pencil, Plus, Save, Trash2, Upload } from "lucide-react";
 import { supabase } from "./supabase";
@@ -400,6 +401,9 @@ export function TenderWorkflowPanel({userId,companyId,companyName,mode,archiveOn
       <div className="tender-head-actions"><button className="outline-button" onClick={onBack}><ArrowRight size={16}/> بازگشت به مناقصات</button>{canCreate&&<button className="primary" onClick={()=>openEditor(null)}><Plus size={16}/> {archiveOnly?"افزودن دستی مناقصه":"شروع پرونده جدید"}</button>}</div>
     </div>
     <div className="tender-list-toolbar"><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="جستجو در شماره، عنوان و اطلاعات پرونده..."/><span>{filtered.length.toLocaleString("fa-IR")} پرونده</span></div>
+    {!loading&&!listError&&<ReportList reportKey={userId+":"+companyId+":tenders:"+mode} title="فهرست مناقصات" companyName={companyName} all={records} filtered={filtered} defaults={["tender_no","title","status","submission_deadline","estimated_amount"]} columns={[
+    simpleColumn("tender_no","شماره مناقصه"),simpleColumn("title","موضوع"),simpleColumn("status","وضعیت",v=>({draft:"پیش‌نویس",preparing:"در حال تهیه",submitted:"ارسال‌شده",won:"برنده",lost:"بازنده",cancelled:"لغوشده",converted:"متصل به قرارداد",awarded:"واگذار شده"} as Record<string,string>)[v]||v),simpleColumn("submission_deadline","مهلت",v=>formatJalaliDate(v)),simpleColumn("estimated_amount","مبلغ برآورد",undefined,true),simpleColumn("project_id","پروژه",v=>projects.find(p=>p.id===v)?.name||"—"),simpleColumn("employer_entity_id","کارفرما",v=>entities.find(p=>p.id===v)?.display_name||"—"),simpleColumn("notes","توضیحات")
+    ]}/>}
     {filtered.length?<div className="tender-record-grid">{filtered.map(row=>{
       const check=row.workflow_checklist||{};const pr=progressFor(steps,check);
       return <article className="tender-record-card" key={row.id}>

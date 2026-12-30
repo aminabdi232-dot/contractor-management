@@ -1,3 +1,4 @@
+import {ReportList,simpleColumn} from "./ReportControls";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Activity, BadgeCheck, Building2, CalendarDays, CheckCircle2, ClipboardList, Clock3, FileText, Plus, RefreshCw, ShieldCheck, Trash2, Wallet } from "lucide-react";
 import { supabase } from "./supabase";
@@ -6,7 +7,7 @@ import {formatJalaliDate,isoDate,todayInTehran} from "./jalali";
 import {summarize,displayAmount,type Movement} from "./financialReport";
 import {collectPages} from "./workspaceData";
 
-type Props={companyId:string; isOwner?:boolean; notify:(message:string)=>void};
+type Props={companyId:string;accountId:string;companyName:string; isOwner?:boolean; notify:(message:string)=>void};
 const roles=[
  {value:"company_admin",label:"مدیر شرکت"},{value:"project_manager",label:"مدیر پروژه"},
  {value:"technical_manager",label:"مدیر فنی"},{value:"finance_manager",label:"مدیر مالی"},
@@ -15,7 +16,7 @@ const roles=[
 const roleLabel=(v:string)=>roles.find(x=>x.value===v)?.label||v;
 const fmt=(v:number)=>Number(v||0).toLocaleString("fa-IR");
 
-export function TeamPanel({companyId,isOwner=false,notify}:Props){
+export function TeamPanel({companyId,accountId,companyName,isOwner=false,notify}:Props){
  const teamDraftKey="eng-v2-team-work:"+companyId;
  const restoredTeam=(()=>{try{const raw=localStorage.getItem(teamDraftKey);return raw?JSON.parse(raw):null;}catch{return null;}})();
  const [members,setMembers]=useState<any[]>([]),[invites,setInvites]=useState<any[]>([]);
@@ -65,6 +66,7 @@ export function TeamPanel({companyId,isOwner=false,notify}:Props){
   </section>
   <section className="advanced-card">
    <div className="advanced-title"><div><h2>اعضای فعلی</h2><p>{fmt(members.length)} عضو ثبت‌شده</p></div></div>
+   {!loading&&<ReportList reportKey={accountId+":"+companyId+":team"} title="اعضای شرکت" companyName={companyName} all={members} filtered={members} defaults={["email","role","is_active"]} columns={[simpleColumn("email","ایمیل"),simpleColumn("user_id","شناسه کاربر"),simpleColumn("role","نقش",v=>roleLabel(v)),simpleColumn("is_active","وضعیت",v=>v?"فعال":"غیرفعال"),simpleColumn("joined_at","تاریخ عضویت",v=>formatJalaliDate(v))]}/>}
    {loading?<div className="panel-loading">در حال دریافت اطلاعات...</div>:<div className="advanced-table-wrap"><table className="advanced-table"><thead><tr><th>ایمیل / شناسه کاربر</th><th>نقش</th><th>وضعیت</th><th>عملیات</th></tr></thead><tbody>
     {members.map(m=><tr key={m.id}><td><b>{m.email||m.user_id}</b><small>{m.user_id}</small></td><td>{m.role==="owner"?"مالک":<select value={m.role} disabled={m.role==="company_admin"&&!isOwner} onChange={e=>void updateMember(m.id,{role:e.target.value})}>{roles.filter(r=>r.value!=="company_admin"||isOwner).map(r=><option key={r.value} value={r.value}>{r.label}</option>)}</select>}</td><td><span className={m.is_active?"status-active":"status-muted"}>{m.is_active?"فعال":"غیرفعال"}</span></td><td>{m.role!=="owner"&&<button className="outline-button small-button" disabled={m.role==="company_admin"&&!isOwner} onClick={()=>void updateMember(m.id,{is_active:!m.is_active})}>{m.is_active?"غیرفعال‌سازی":"فعال‌سازی"}</button>}</td></tr>)}
     {!members.length&&<tr><td colSpan={4}>هنوز عضوی ثبت نشده است.</td></tr>}
@@ -72,7 +74,7 @@ export function TeamPanel({companyId,isOwner=false,notify}:Props){
   </section>
   <section className="advanced-card">
    <div className="advanced-title"><div><h2>دعوت‌نامه‌های در انتظار</h2><p>دعوت‌نامه‌های منقضی یا لغوشده در این فهرست نمایش داده نمی‌شوند.</p></div></div>
-   <div className="advanced-table-wrap"><table className="advanced-table"><thead><tr><th>ایمیل</th><th>نقش</th><th>مهلت اعتبار</th><th>عملیات</th></tr></thead><tbody>
+   <ReportList reportKey={accountId+":"+companyId+":invites"} title="دعوت‌نامه‌های در انتظار" companyName={companyName} all={invites} filtered={invites} defaults={["email","role","expires_at"]} columns={[simpleColumn("email","ایمیل"),simpleColumn("role","نقش",v=>roleLabel(v)),simpleColumn("expires_at","مهلت اعتبار",v=>formatJalaliDate(v)),simpleColumn("created_at","تاریخ دعوت",v=>formatJalaliDate(v))]}/><div className="advanced-table-wrap"><table className="advanced-table"><thead><tr><th>ایمیل</th><th>نقش</th><th>مهلت اعتبار</th><th>عملیات</th></tr></thead><tbody>
     {invites.map(i=><tr key={i.id}><td>{i.email}</td><td>{roleLabel(i.role)}</td><td>{new Intl.DateTimeFormat("fa-IR-u-ca-persian",{year:"numeric",month:"long",day:"numeric"}).format(new Date(i.expires_at))}</td><td><button className="danger-outline" onClick={()=>void revoke(i.id)}><Trash2 size={14}/> لغو دعوت</button></td></tr>)}
     {!invites.length&&<tr><td colSpan={4}>دعوت‌نامه فعالی وجود ندارد.</td></tr>}
    </tbody></table></div>
@@ -84,7 +86,7 @@ export function TeamPanel({companyId,isOwner=false,notify}:Props){
  </div>;
 }
 
-export function ProjectAccessPanel({companyId,notify}:Props){
+export function ProjectAccessPanel({companyId,accountId,companyName,notify}:Props){
  const accessDraftKey="eng-v2-project-access-work:"+companyId;
  const restoredAccess=(()=>{try{const raw=localStorage.getItem(accessDraftKey);return raw?JSON.parse(raw):null;}catch{return null;}})();
  const [projects,setProjects]=useState<any[]>([]),[members,setMembers]=useState<any[]>([]),[assignments,setAssignments]=useState<any[]>([]);
@@ -125,7 +127,7 @@ export function ProjectAccessPanel({companyId,notify}:Props){
   </section>
   <section className="advanced-card">
    <div className="advanced-title"><div><h2>تخصیص‌های ثبت‌شده</h2><p>{fmt(assignments.length)} تخصیص</p></div></div>
-   <div className="advanced-table-wrap"><table className="advanced-table"><thead><tr><th>پروژه</th><th>عضو</th><th>نقش پروژه‌ای</th><th>وضعیت</th><th></th></tr></thead><tbody>
+   <ReportList reportKey={accountId+":"+companyId+":project-access"} title="تخصیص دسترسی پروژه" companyName={companyName} all={assignments} filtered={assignments} defaults={["project_id","user_id","project_role","is_active"]} columns={[simpleColumn("project_id","پروژه",v=>projectMap[v]?.name||v),simpleColumn("user_id","عضو",v=>memberMap[v]?.email||v),simpleColumn("project_role","نقش"),simpleColumn("is_active","وضعیت",v=>v?"فعال":"غیرفعال")]}/><div className="advanced-table-wrap"><table className="advanced-table"><thead><tr><th>پروژه</th><th>عضو</th><th>نقش پروژه‌ای</th><th>وضعیت</th><th></th></tr></thead><tbody>
     {assignments.map(a=><tr key={a.id}><td>{projectMap[a.project_id]?.name||a.project_id}</td><td>{memberMap[a.user_id]?.email||a.user_id}</td><td>{a.project_role}</td><td>{a.is_active?"فعال":"غیرفعال"}</td><td><button className="danger-outline" onClick={()=>void remove(a.id)}><Trash2 size={14}/> حذف</button></td></tr>)}
     {!assignments.length&&<tr><td colSpan={5}>هنوز عضوی به پروژه‌ای تخصیص داده نشده است.</td></tr>}
    </tbody></table></div>
@@ -143,7 +145,7 @@ export function GanttPanel({rows}:{rows:any[]}){
  </section>;
 }
 
-export function ReportsPanel({companyId}:{companyId:string}){
+export function ReportsPanel({companyId,accountId,companyName}:{companyId:string;accountId:string;companyName:string}){
  const [data,setData]=useState<any>(null),[error,setError]=useState(""),[loading,setLoading]=useState(true);
  const refresh=useCallback(async()=>{
   setLoading(true);setError("");
@@ -186,6 +188,7 @@ export function ReportsPanel({companyId}:{companyId:string}){
   catch(error:any){window.alert("ساخت گزارش PDF ناموفق بود: "+(error.message||"خطای نامشخص"));}
  };
  return <div className="advanced-stack"><div className="advanced-title"><div><span className="eyebrow">نمای کلی</span><h2>گزارش عملکرد شرکت</h2><p>اطلاعات تجمیعی بر اساس دسترسی کاربر فعلی</p></div><div style={{display:"flex",gap:8,flexWrap:"wrap"}}><button className="outline-button" onClick={()=>void exportPdf()}><FileText size={15}/> خروجی PDF</button><button className="outline-button" onClick={()=>void refresh()}><RefreshCw size={15}/> بروزرسانی</button></div></div>
+  <ReportList reportKey={accountId+":"+companyId+":reports"} title="گزارش عملکرد شرکت" companyName={companyName} all={[...cards.map(([label,value])=>({id:String(label),title:String(label),value:String(value)})),...figures.map(([title,value])=>({id:title,title,value:displayAmount(value)}))]} filtered={[...cards.map(([label,value])=>({id:String(label),title:String(label),value:String(value)})),...figures.map(([title,value])=>({id:title,title,value:displayAmount(value)}))]} defaults={["title","value"]} columns={[simpleColumn("title","شاخص"),simpleColumn("value","مقدار")]}/>
   <div className="report-grid">{cards.map(([label,value,Icon]:any)=><div className="report-card" key={label}><span><Icon size={20}/></span><small>{label}</small><b>{fmt(value)}</b></div>)}</div>
   <section className="advanced-card">
     <div className="advanced-title"><div><h2>خلاصه مالی ثبت‌شده</h2><p>{explanation}</p></div></div>

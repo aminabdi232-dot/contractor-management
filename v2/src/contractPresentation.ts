@@ -18,3 +18,15 @@ export function updateDraftClauses<T extends Clause>(saved:T[],defaults:T[]):T[]
     };
   });
 }
+
+const shortSubjects:Record<string,string>={
+ "GHK-404-1021":"محمدیه قزوین","GHK-405-001":"نیروگاه حوض سلطان",
+ "GHK-404-163":"اسکلت و سفتکاری B1","GHK-405-175":"اسکلت و سفتکاری A1",
+ "GHK-405-207":"تاسیسات و نازک کاری الغدیر"
+};
+export function contractReference(row:Record<string,any>){
+ const official=String(row.contract_no||row.contract_data?.sourceExcel?.originalNo||"").trim();
+ const internal=String(row.internal_no||row.contract_data?.sourceExcel?.internalNo||"").trim();
+ const subject=shortSubjects[internal]||shortSubjects[official]||row.title||"";
+ return [...new Set([official,internal].filter(Boolean)),subject].filter(Boolean).join(" · ")||"بدون شماره";
+}

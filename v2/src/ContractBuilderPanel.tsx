@@ -1,3 +1,7 @@
+import {ReportList,simpleColumn} from "./ReportControls";
+import {contractReference} from "./contractPresentation";
+import {contractStatusLabel} from "./contractStatus";
+import {ContractStatusControl,StatusFilter} from "./ContractStatusControl";
 import {sourceFacts} from "./sourceFacts";
 import {calculateContractDuration} from "./jalali";
 import {currencyLabel,updateDraftClauses} from "./contractPresentation";
@@ -11,7 +15,7 @@ import { PersianDatePicker, formatJalaliDate } from "./PersianDatePicker";
 import { openPdfPrintWindow, escapePdfHtml } from "./pdfExport";
 import { buildContractDocx, saveDocx } from "./docxExport";
 
-type Props={onQuantities?:(id:string)=>void;companyId:string;canCreate:boolean;canUpdate:boolean;canDelete:boolean;canCreateEntity:boolean;notify:(message:string)=>void;onBack:()=>void};
+type Props={userId:string;onQuantities?:(id:string)=>void;companyId:string;canCreate:boolean;canUpdate:boolean;canDelete:boolean;canCreateEntity:boolean;notify:(message:string)=>void;onBack:()=>void};
 type ClauseSuggestion={label:string;text:string};
 type Article={id:string;title:string;text:string;enabled:boolean;suggestions?:ClauseSuggestion[];defaultText?:string};
 type FormData={contract_no:string;title:string;contract_type:string;counterparty_entity_id:string;parent_contract_id:string;project_id:string;amount:string;currency:string;sign_date:string;start_date:string;end_date:string;duration:string;pricing_method:string;material_supply:string;payment_method:string;payment_days:string;advance_percent:string;retention_percent:string;insurance_percent:string;guarantee_months:string;location:string;scope:string;employer_name:string;employer_entity_id:string;contractor_name:string;description:string;vat_mode:string};
@@ -172,7 +176,7 @@ function detailsOf(row:any,parents:any[],projects:any[],entities:any[]){
  const parent=parents.find(x=>x.id===row.parent_contract_id);
  return {
    parentNumber:parent?numbersOf(parent):"",
-   parentLabel:parent?[numbersOf(parent),parent.title].filter(Boolean).join(" — "):source?.project,
+   parentLabel:parent?contractReference(parent):source?.project,
    project:projects.find(x=>x.id===row.project_id)?.name||source?.projectName,
    contractor:entities.find(x=>x.id===row.counterparty_entity_id)?.display_name||source?.contractor||row.contract_data?.form?.contractor_name
  };
@@ -203,20 +207,21 @@ function recordedMarkup(row:any,details:ReturnType<typeof detailsOf>){
 }
 const statusLabel:Record<string,string>={draft:"پیش‌نویس",active:"فعال",signed:"امضاشده",suspended:"معلق",completed:"تکمیل‌شده",terminated:"خاتمه‌یافته",closed:"بسته‌شده"};
 
-export function ContractBuilderPanel({onQuantities,companyId,canCreate,canUpdate,canDelete,canCreateEntity,notify,onBack}:Props){
+export function ContractBuilderPanel({userId,onQuantities,companyId,canCreate,canUpdate,canDelete,canCreateEntity,notify,onBack}:Props){
  const workStateKey="eng-v2-contract-builder:"+companyId+":working";
  const [form,setForm]=useState<FormData>(empty),[entities,setEntities]=useState<any[]>([]),[projects,setProjects]=useState<any[]>([]),[parents,setParents]=useState<any[]>([]),[drafts,setDrafts]=useState<any[]>([]),[currentCompany,setCurrentCompany]=useState<any|null>(null);
  const [articles,setArticles]=useState<Article[]>([]),[stage,setStage]=useState<"home"|"base"|"articles"|"review">("home"),[articleIndex,setArticleIndex]=useState(0),[savedId,setSavedId]=useState(""),[saving,setSaving]=useState(false),[showSuggestions,setShowSuggestions]=useState(true),[numberMode,setNumberMode]=useState<"auto"|"manual">("auto");
  const [previewDraft,setPreviewDraft]=useState<any|null>(null);
+ const [statusFilter,setStatusFilter]=useState("");
  const [term,setTerm]=useState(""),[filterParent,setFilterParent]=useState("");
  const previewDialog=useRef<HTMLDialogElement>(null);
  useEffect(()=>{if(previewDraft)previewDialog.current?.showModal()},[previewDraft]);
  const results=useMemo(()=>{
   const query=searchText(term);
-  return drafts.filter(row=>!filterParent||row.parent_contract_id===filterParent)
+  return drafts.filter(row=>(!filterParent||row.parent_contract_id===filterParent)&&(!statusFilter||row.status===statusFilter))
     .map(row=>({row,details:detailsOf(row,parents,projects,entities)}))
     .filter(({row,details})=>!query||searchText([numbersOf(row),row.title,details.contractor,details.project,details.parentLabel].join(" ")).includes(query));
- },[term,filterParent,drafts,parents,projects,entities]);
+ },[term,filterParent,statusFilter,drafts,parents,projects,entities]);
  const [addingEntity,setAddingEntity]=useState(false),[newEntity,setNewEntity]=useState({entity_type:"organization",display_name:"",mobile:"",national_id:""}),[entitySaving,setEntitySaving]=useState(false);
  useEffect(()=>{try{localStorage.removeItem(workStateKey);}catch{}},[workStateKey]);
  useEffect(()=>{let live=true;(async()=>{const [co,e,p,c,d]=await fetchBuilder(companyId);if(!live)return;setCurrentCompany(co.data||null);setEntities(e.data||[]);setProjects(p.data||[]);setParents(c.data||[]);setDrafts(d.data||[]);if(co.error||e.error||p.error||c.error||d.error)notify("در دریافت بخشی از اطلاعات قراردادساز خطا رخ داد.");})();return()=>{live=false};},[companyId]);
@@ -225,8 +230,8 @@ export function ContractBuilderPanel({onQuantities,companyId,canCreate,canUpdate
  const draftArticles=useMemo(()=>stage==="base"&&articles.length
    ? updateDraftClauses(articles,makeArticles(form,project?.name||""))
    : articles,[stage,articles,form,project]);
- const text=useMemo(()=>["قرارداد پیمانکار جزء","شماره قرارداد: "+(form.contract_no||"...................."),"تاریخ انعقاد: "+jalaliContractDate(form.sign_date),"موضوع: "+(form.title||"...................."),"نوع قرارداد: "+form.contract_type,"شرکت واگذارنده کار: "+(form.employer_name||currentCompany?.legal_name||currentCompany?.name||"...................."),"پیمانکار جزء: "+(contractor?.display_name||form.contractor_name||"...................."),"قرارداد مادر: "+(parent?((parent.contract_no||"بدون شماره")+" - "+parent.title):"...................."),"پروژه: "+(project?.name||"...................."),"مبلغ: "+(grouped(form.amount)||"....................")+" "+(form.currency==="IRR"?"ریال":form.currency==="IRT"?"تومان":form.currency),"مدت: "+(form.duration||"....................")+" | شروع: "+jalaliContractDate(form.start_date)+" | پایان: "+jalaliContractDate(form.end_date),...draftArticles.filter(a=>a.enabled).flatMap(a=>[a.title,a.text])].join("\n\n"),[form,contractor,parent,project,draftArticles,currentCompany]);
- const documentMarkup=useMemo(()=>buildContractMarkup({...form,employer_name:form.employer_name||currentCompany?.legal_name||currentCompany?.name||""},articles,parent?((parent.contract_no||"بدون شماره")+" - "+parent.title):"",project?.name||"",contractor?.display_name||""),[form,articles,parent,project,contractor,currentCompany]);
+ const text=useMemo(()=>["قرارداد پیمانکار جزء","شماره قرارداد: "+(form.contract_no||"...................."),"تاریخ انعقاد: "+jalaliContractDate(form.sign_date),"موضوع: "+(form.title||"...................."),"نوع قرارداد: "+form.contract_type,"شرکت واگذارنده کار: "+(form.employer_name||currentCompany?.legal_name||currentCompany?.name||"...................."),"پیمانکار جزء: "+(contractor?.display_name||form.contractor_name||"...................."),"قرارداد مادر: "+(parent?contractReference(parent):"...................."),"پروژه: "+(project?.name||"...................."),"مبلغ: "+(grouped(form.amount)||"....................")+" "+(form.currency==="IRR"?"ریال":form.currency==="IRT"?"تومان":form.currency),"مدت: "+(form.duration||"....................")+" | شروع: "+jalaliContractDate(form.start_date)+" | پایان: "+jalaliContractDate(form.end_date),...draftArticles.filter(a=>a.enabled).flatMap(a=>[a.title,a.text])].join("\n\n"),[form,contractor,parent,project,draftArticles,currentCompany]);
+ const documentMarkup=useMemo(()=>buildContractMarkup({...form,employer_name:form.employer_name||currentCompany?.legal_name||currentCompany?.name||""},articles,parent?contractReference(parent):"",project?.name||"",contractor?.display_name||""),[form,articles,parent,project,contractor,currentCompany]);
  const previewMarkup=useMemo(()=>{
   if(!previewDraft)return "";
   if(importedOnly(previewDraft))return recordedMarkup(previewDraft,detailsOf(previewDraft,parents,projects,entities));
@@ -235,7 +240,7 @@ export function ContractBuilderPanel({onQuantities,companyId,canCreate,canUpdate
   pf.duration=calculateContractDuration(pf.start_date,pf.end_date)||pf.duration;
   const pp=parents.find(x=>x.id===pf.parent_contract_id),pj=projects.find(x=>x.id===pf.project_id),pe=entities.find(x=>x.id===pf.counterparty_entity_id);
   const pa=Array.isArray(data.articles)&&data.articles.length?data.articles:makeArticles(pf,pj?.name||"");
-  return buildContractMarkup(pf,pa,pp?((pp.contract_no||"بدون شماره")+" - "+pp.title):"",pj?.name||"",pe?.display_name||pf.contractor_name||"");
+  return buildContractMarkup(pf,pa,pp?contractReference(pp):"",pj?.name||"",pe?.display_name||pf.contractor_name||"");
  },[previewDraft,parents,projects,entities,currentCompany]);
  function resetNew(){setForm({...empty,advance_percent:"۱۰",retention_percent:"۲۵",employer_name:currentCompany?.legal_name||currentCompany?.name||"",employer_entity_id:"__current_company__"});setArticles([]);setSavedId("");setArticleIndex(0);setNumberMode("auto");setStage("base");}
  function clearEditor(){setForm({...empty,employer_name:currentCompany?.legal_name||currentCompany?.name||"",employer_entity_id:"__current_company__"});setArticles([]);setSavedId("");setArticleIndex(0);setNumberMode("auto");setShowSuggestions(true);setPreviewDraft(null);setAddingEntity(false);setNewEntity({entity_type:"organization",display_name:"",mobile:"",national_id:""});setStage("home");}
@@ -283,18 +288,22 @@ export function ContractBuilderPanel({onQuantities,companyId,canCreate,canUpdate
     <input type="search" aria-label="جست‌وجوی پیمان جزء" placeholder="شماره، موضوع، پیمانکار یا پروژه" style={{...inputStyle,flex:"1 1 220px"}} value={term} onChange={e=>setTerm(e.target.value)}/>
     <select aria-label="فیلتر قرارداد مادر" style={{...inputStyle,flex:"1 1 240px"}} value={filterParent} onChange={e=>setFilterParent(e.target.value)}>
      <option value="">همه قراردادهای مادر</option>
-     {parents.map(x=><option key={x.id} value={x.id}>{numbersOf(x)||"بدون شماره"} | {x.title}</option>)}
+     {parents.map(x=><option key={x.id} value={x.id}>{contractReference(x)}</option>)}
     </select>
-    <small aria-live="polite">{persianCount(results.length)} مورد</small>
+    <StatusFilter value={statusFilter} onChange={setStatusFilter}/><small aria-live="polite">{persianCount(results.length)} مورد</small>
    </div>
+   <ReportList reportKey={userId+":"+companyId+":contract-builder"} title="قراردادهای پیمانکاران جزء" companyName={currentCompany?.legal_name||currentCompany?.name||""} all={drafts} filtered={results.map(x=>x.row)} defaults={["contract_no","title","parent_contract_id","counterparty_entity_id","contract_amount","status"]} columns={[
+    simpleColumn("contract_no","شماره و ثبت داخلی",(_,r)=>numbersOf(r)),simpleColumn("title","موضوع"),simpleColumn("parent_contract_id","قرارداد مادر",(_,r)=>detailsOf(r,parents,projects,entities).parentLabel||"—"),simpleColumn("counterparty_entity_id","پیمانکار",(_,r)=>detailsOf(r,parents,projects,entities).contractor||"—"),simpleColumn("project_id","پروژه",(_,r)=>detailsOf(r,parents,projects,entities).project||"—"),simpleColumn("contract_amount","مبلغ",(_,r)=>amountOf(r),true),simpleColumn("currency","واحد پول"),simpleColumn("status","وضعیت",v=>contractStatusLabel(v)),...["sign_date","start_date","end_date"].map((k,i)=>simpleColumn(k,["تاریخ قرارداد","شروع","پایان"][i],v=>formatJalaliDate(v))),simpleColumn("description","توضیحات")
+   ]}/>
    <div className="wide-contracts">
     {results.map(({row,details})=>(
       <WideContract key={row.id} row={row} amount={amountOf(row)} subcontract
-        status={statusLabel[row.status]||row.status}
-        party={details.contractor} project={details.project} parent={details.parentNumber}
+        status={contractStatusLabel(row.status)}
+        party={details.contractor} project={details.project} parent={details.parentLabel}
         readOnly={importedOnly(row)}
         canEdit={canUpdate&&row.status!=="signed"&&!row.contract_data?.signed_file_path}
         canDelete={canDelete&&row.status==="draft"&&!row.contract_data?.signed_file_path}
+        statusControl={<ContractStatusControl row={row} companyId={companyId} canUpdate={canUpdate} onChanged={updated=>setDrafts(old=>old.map(r=>r.id===updated.id?{...r,...updated}:r))}/>}
         onView={()=>setPreviewDraft(row)} onEdit={()=>loadDraft(row)} onDelete={()=>void deleteDraft(row)}
       />
     ))}
@@ -306,7 +315,7 @@ export function ContractBuilderPanel({onQuantities,companyId,canCreate,canUpdate
   {stage==="base"&&<><div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(min(100%,220px),1fr))",gap:14}}>
    <Field label="نوع قرارداد جزء"><select style={inputStyle} value={form.contract_type} onChange={e=>setForm(v=>({...v,contract_type:e.target.value,insurance_percent:e.target.value==="دستمزدی"?"۱۵":v.contract_type==="دستمزدی"&&v.insurance_percent==="۱۵"?"۵":v.insurance_percent}))}>{typeOptions.map(x=><option key={x}>{x}</option>)}</select></Field>
    <Field label="موضوع قرارداد *"><input style={inputStyle} {...baseInput("title")} placeholder="مثلاً اجرای دیوارچینی طبقات"/></Field>
-   <Field label="قرارداد مادر از قراردادهای دریافتی از کارفرما *"><select style={inputStyle} value={form.parent_contract_id} onChange={e=>{const p=parents.find(x=>x.id===e.target.value);setForm(v=>({...v,parent_contract_id:e.target.value,project_id:v.project_id||p?.project_id||"",contract_no:numberMode==="auto"?"":v.contract_no}));}}><option value="">انتخاب قرارداد مادر</option>{parents.map(x=><option key={x.id} value={x.id}>{numbersOf(x)||"بدون شماره"} | {x.title}</option>)}</select></Field>
+   <Field label="قرارداد مادر از قراردادهای دریافتی از کارفرما *"><select style={inputStyle} value={form.parent_contract_id} onChange={e=>{const p=parents.find(x=>x.id===e.target.value);setForm(v=>({...v,parent_contract_id:e.target.value,project_id:v.project_id||p?.project_id||"",contract_no:numberMode==="auto"?"":v.contract_no}));}}><option value="">انتخاب قرارداد مادر</option>{parents.map(x=><option key={x.id} value={x.id}>{contractReference(x)}</option>)}</select></Field>
    <Field label="پیمانکار جزء *"><select style={inputStyle} value={form.counterparty_entity_id} onChange={e=>{if(e.target.value==="__new"){setAddingEntity(true);return;}setForm(v=>({...v,counterparty_entity_id:e.target.value,contractor_name:entities.find(x=>x.id===e.target.value)?.display_name||""}));}}><option value="">انتخاب از بانک اشخاص</option>{entities.map(x=><option key={x.id} value={x.id}>{x.display_name}</option>)}{canCreateEntity&&<option value="__new">＋ افزودن پیمانکار جدید</option>}</select></Field>
    <Field label="روش شماره‌گذاری قرارداد"><select style={inputStyle} value={numberMode} onChange={e=>{const mode=e.target.value==="manual"?"manual":"auto";setNumberMode(mode);if(mode==="auto")setForm(v=>({...v,contract_no:""}));}}><option value="auto">شماره‌گذاری خودکار سامانه</option><option value="manual">ورود شماره به‌صورت دستی</option></select></Field>{numberMode==="manual"?<Field label="شماره قرارداد *"><input style={inputStyle} {...baseInput("contract_no")} placeholder="شماره قرارداد را وارد کن"/></Field>:<Field label="شماره قرارداد سامانه"><input style={{...inputStyle,background:"#f4f7f8"}} value={form.contract_no||"پس از ذخیره پیش‌نویس به‌صورت خودکار صادر می‌شود"} readOnly/></Field>}
    <Field label="پروژه مرتبط"><select style={inputStyle} {...baseInput("project_id")}><option value="">انتخاب پروژه</option>{projects.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></Field>

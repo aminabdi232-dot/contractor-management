@@ -731,6 +731,35 @@ export type Database = {
           {"foreignKeyName":"contract_items_contract_id_company_id_fkey","columns":["contract_id","company_id"],"isOneToOne":false,"referencedRelation":"contracts","referencedColumns":["id","company_id"]},
         ]
       }
+      contract_status_history: {
+        Row: {
+          id: number
+          contract_id: string
+          previous_status: string
+          new_status: string
+          actor_id: string | null
+          changed_at: string
+        }
+        Insert: {
+          id?: never
+          contract_id: string
+          previous_status: string
+          new_status: string
+          actor_id?: string | null
+          changed_at?: string
+        }
+        Update: {
+          id?: never
+          contract_id?: string
+          previous_status?: string
+          new_status?: string
+          actor_id?: string | null
+          changed_at?: string
+        }
+        Relationships: [
+          {"foreignKeyName":"contract_status_history_contract_id_fkey","columns":["contract_id"],"isOneToOne":false,"referencedRelation":"contracts","referencedColumns":["id"]},
+        ]
+      }
       contracts: {
         Row: {
           id: string
