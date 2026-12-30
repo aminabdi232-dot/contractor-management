@@ -1,0 +1,1 @@
+alter table public.contract_amendments add column if not exists employer_entity_id uuid null references public.entities(id) on delete set null; alter table public.contract_amendments add column if not exists employer_name_snapshot text null;

@@ -10,6 +10,10 @@ Deno.serve(async(req:Request)=>{
   const caller=createClient(url,anonKey,{global:{headers:{Authorization:authHeader}}});
   const {data:{user},error:userError}=await caller.auth.getUser();if(userError||!user)return json({error:"نشست کاربر معتبر نیست."},401);
   const admin=createClient(url,serviceKey,{auth:{autoRefreshToken:false,persistSession:false}});
+  const redirectTo=Deno.env.get("APP_INVITATION_REDIRECT_URL");
+  if(!redirectTo)return json({error:"نشانی بازگشت دعوت‌نامه تنظیم نشده است."},503);
+  const redirectUrl=new URL(redirectTo);
+  if(redirectUrl.username||redirectUrl.password||redirectUrl.hash||redirectUrl.search||(redirectUrl.protocol!=="https:" && !(redirectUrl.protocol==="http:" && ["localhost","127.0.0.1"].includes(redirectUrl.hostname))))return json({error:"نشانی بازگشت نامعتبر است."},503);
   const body=await req.json(),companyId=String(body.company_id||""),email=String(body.email||"").trim().toLowerCase(),role=String(body.role||"staff");
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return json({error:"نشانی ایمیل معتبر نیست."},400);
   const allowed=["project_manager","technical_manager","finance_manager","contract_manager","staff","viewer","company_admin"];
@@ -18,9 +22,13 @@ Deno.serve(async(req:Request)=>{
   if(membershipError||!membership||!["owner","company_admin"].includes(membership.role))return json({error:"فقط مالک یا مدیر شرکت می‌تواند عضو اضافه کند."},403);
   if(role==="company_admin"&&membership.role!=="owner")return json({error:"ایجاد مدیر شرکت فقط توسط مالک امکان‌پذیر است."},403);
   // Existing authenticated accounts can be attached directly; new accounts receive a Supabase Auth invitation.
-  const {data:userPage,error:listError}=await admin.auth.admin.listUsers({page:1,perPage:1000});
-  if(listError)throw listError;
-  const existingUser=userPage.users.find((u:any)=>(u.email||"").toLowerCase()===email);
+  let existingUser:any;
+  for(let page=1;;page++){
+   const {data:userPage,error:listError}=await admin.auth.admin.listUsers({page,perPage:1000});
+   if(listError)throw listError;
+   existingUser=userPage.users.find((u:any)=>(u.email||"").toLowerCase()===email);
+   if(existingUser||userPage.users.length<1000)break;
+  }
   if(existingUser){
    const {data:existingMembership,error:existingMembershipError}=await admin.from("company_memberships").select("id,is_active").eq("company_id",companyId).eq("user_id",existingUser.id).maybeSingle();
    if(existingMembershipError)throw existingMembershipError;
@@ -38,7 +46,6 @@ Deno.serve(async(req:Request)=>{
   if(pendingError)throw pendingError;if(pending)return json({error:"برای این ایمیل دعوت‌نامه فعال وجود دارد."},409);
   const {data:invitation,error:insertError}=await admin.from("company_invitations").insert({company_id:companyId,email,role,invited_by:user.id}).select("id").single();
   if(insertError)throw insertError;
-  const redirectTo="https://aminabdi232-dot.github.io/contractor-management/v2/";
   const {error:inviteError}=await admin.auth.admin.inviteUserByEmail(email,{redirectTo});
   if(inviteError){await admin.from("company_invitations").update({status:"failed"}).eq("id",invitation.id);throw inviteError;}
   return json({ok:true,invitation_id:invitation.id,message:"دعوت‌نامه ارسال شد؛ کاربر باید با همین ایمیل وارد سامانه شود."});

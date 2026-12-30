@@ -1,13 +1,15 @@
 <!doctype html>
-<html lang="fa" dir="rtl">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="refresh" content="0;url=welcome.html">
-<title>خوش آمدید | سامانه امین عبدی</title>
-<script>location.replace("welcome.html");</script>
-</head>
-<body>
-<p>در حال انتقال به <a href="welcome.html">صفحه خوش‌آمدگویی</a>...</p>
-</body>
-</html>
+<html lang="fa" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>سامانهٔ فنی و مهندسی</title>
+<meta name="referrer" content="no-referrer">
+<script>
+const destination=new URL("./v2/", location.href);
+const query=new URLSearchParams(location.search);
+for(const key of ["code","error","error_code","error_description","type","token_hash"]){
+  if(query.has(key))destination.searchParams.set(key,query.get(key));
+}
+if(location.pathname.endsWith("/recovery.html"))destination.searchParams.set("recover","1");
+destination.hash=location.hash;
+location.replace(destination.href);
+</script>
+<a href="./v2/">ورود به سامانهٔ فنی و مهندسی</a></html>

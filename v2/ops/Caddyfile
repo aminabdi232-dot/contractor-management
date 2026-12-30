@@ -1,0 +1,17 @@
+# Mount only v2/dist as /srv/front. Keep server secrets, private backups and SQL outside the web root.
+{$V2_APP_HOST} {
+    root * /srv/front
+    encode gzip zstd
+    header {
+        X-Content-Type-Options nosniff
+        Referrer-Policy no-referrer
+    }
+    @config path /runtime-config.json /index.html /
+    header @config Cache-Control no-store
+    file_server
+}
+
+# Connect over a private Docker network to the Supabase API gateway.
+{$V2_API_HOST} {
+    reverse_proxy {$V2_API_UPSTREAM}
+}

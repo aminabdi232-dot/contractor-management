@@ -1,4 +1,4 @@
-name: Deploy static site and V2 to GitHub Pages
+name: Deploy V2 to GitHub Pages
 
 on:
   push:
@@ -31,12 +31,20 @@ jobs:
         working-directory: v2
         run: |
           npm ci
+          npm audit --audit-level=high
+          node sanity.mjs
+          set -a
+          . deploy/pages.env
+          set +a
           npm run build
       - name: Assemble Pages artifact
         run: |
-          mkdir -p site
-          rsync -a --exclude='.git/' --exclude='.github/' --exclude='v2/' --exclude='node_modules/' --exclude='site/' ./ site/
           mkdir -p site/v2
+          for redirect in after-login.html documents.html finance.html index.html intro.html login.html panel.html payroll.html projects.html recovery.html reset-password.html services.html submodule.html technical-project.html technical.html transactions.html welcome.html; do
+            cmp index.html "$redirect"
+            cp index.html "site/$redirect"
+          done
+          test -f v2/dist/runtime-config.json
           cp -a v2/dist/. site/v2/
       - name: Configure Pages
         uses: actions/configure-pages@v5

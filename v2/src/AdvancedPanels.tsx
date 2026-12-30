@@ -150,9 +150,9 @@ export function ReportsPanel({companyId}:{companyId:string}){
   const failed=results.find(r=>r.error);
   if(failed?.error){setError(failed.error.message);setLoading(false);return;}
   const [projects,contracts,tenders,bills,claims,finance]=results;
-  const {data:money,error:moneyError}=await supabase.from("project_cost_entries").select("entry_type,amount").eq("company_id",companyId);
+  const {data:money,error:moneyError}=await supabase.from("project_cost_entries").select("entry_type,amount,status").eq("company_id",companyId);
   if(moneyError){setError(moneyError.message);setLoading(false);return;}
-  const totals=(money||[]).reduce((a:any,r:any)=>{if(r.entry_type==="income"||r.entry_type==="receipt")a.income+=Number(r.amount)||0;else if(r.entry_type==="cost"||r.entry_type==="payment")a.cost+=Number(r.amount)||0;else a.commitment+=Number(r.amount)||0;return a;},{income:0,cost:0,commitment:0});
+  const totals=(money||[]).filter(r=>r.status!=="cancelled"&&r.status!=="draft").reduce((a:any,r:any)=>{if(r.entry_type==="income"||r.entry_type==="receipt")a.income+=Number(r.amount)||0;else if(r.entry_type==="cost"||r.entry_type==="payment")a.cost+=Number(r.amount)||0;else a.commitment+=Number(r.amount)||0;return a;},{income:0,cost:0,commitment:0});
   setData({projects:projects.count||0,contracts:contracts.count||0,tenders:tenders.count||0,bills:bills.count||0,claims:claims.count||0,finance:finance.count||0,...totals});setLoading(false);
  },[companyId]);
  useEffect(()=>{void refresh()},[refresh]);
@@ -164,13 +164,13 @@ export function ReportsPanel({companyId}:{companyId:string}){
  const exportPdf=async()=>{
   const rows=cards.map(([label,value]:any)=>"<tr><td>"+escapePdfHtml(label)+"</td><td>"+escapePdfHtml(fmt(Number(value)||0))+"</td></tr>").join("");
   const today=new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Tehran"});
-  const body="<article class='page'><h1>گزارش عملکرد شرکت</h1><p class='meta'>تاریخ تهیه گزارش: "+escapePdfHtml(formatJalaliDate(today))+"</p><table><thead><tr><th>شاخص</th><th>مقدار</th></tr></thead><tbody>"+rows+"</tbody></table><h2>خلاصه مالی ثبت‌شده</h2><table><tbody><tr><th>درآمد / دریافت</th><td>"+escapePdfHtml(fmt(data.income))+"</td></tr><tr><th>هزینه / پرداخت</th><td>"+escapePdfHtml(fmt(data.cost))+"</td></tr><tr><th>تعهدات و سایر گردش‌ها</th><td>"+escapePdfHtml(fmt(data.commitment))+"</td></tr><tr><th>مانده ساده درآمد منهای هزینه</th><td>"+escapePdfHtml(fmt(data.income-data.cost))+"</td></tr></tbody></table><p class='note'>مبالغ به واحد پول ثبت‌شده در گردش‌های مالی هستند؛ تبدیل ارز انجام نمی‌شود.</p></article>";
+  const body="<article class='page'><h1>گزارش عملکرد شرکت</h1><p class='meta'>تاریخ تهیه گزارش: "+escapePdfHtml(formatJalaliDate(today))+"</p><table><thead><tr><th>شاخص</th><th>مقدار</th></tr></thead><tbody>"+rows+"</tbody></table><h2>خلاصه مالی ثبت‌شده</h2><p>مبالغ پیش‌نویس و لغوشده در جمع منظور نشده‌اند.</p><table><tbody><tr><th>درآمد / دریافت</th><td>"+escapePdfHtml(fmt(data.income))+"</td></tr><tr><th>هزینه / پرداخت</th><td>"+escapePdfHtml(fmt(data.cost))+"</td></tr><tr><th>تعهدات و سایر گردش‌ها</th><td>"+escapePdfHtml(fmt(data.commitment))+"</td></tr><tr><th>مانده ساده درآمد منهای هزینه</th><td>"+escapePdfHtml(fmt(data.income-data.cost))+"</td></tr></tbody></table><p class='note'>مبالغ پیش‌نویس و لغوشده در جمع منظور نشده‌اند. تبدیل ارز انجام نمی‌شود.</p></article>";
   try{const opened=await openPdfPrintWindow("گزارش عملکرد شرکت",body);if(!opened)window.alert("مرورگر پنجره خروجی PDF را مسدود کرد. اجازه بازشدن پنجره جدید را فعال کن.");}
   catch(error:any){window.alert("ساخت گزارش PDF ناموفق بود: "+(error.message||"خطای نامشخص"));}
  };
  return <div className="advanced-stack"><div className="advanced-title"><div><span className="eyebrow">نمای کلی</span><h2>گزارش عملکرد شرکت</h2><p>اطلاعات تجمیعی بر اساس دسترسی کاربر فعلی</p></div><div style={{display:"flex",gap:8,flexWrap:"wrap"}}><button className="outline-button" onClick={()=>void exportPdf()}><FileText size={15}/> خروجی PDF</button><button className="outline-button" onClick={()=>void refresh()}><RefreshCw size={15}/> بروزرسانی</button></div></div>
   <div className="report-grid">{cards.map(([label,value,Icon]:any)=><div className="report-card" key={label}><span><Icon size={20}/></span><small>{label}</small><b>{fmt(value)}</b></div>)}</div>
-  <section className="advanced-card"><div className="advanced-title"><div><h2>خلاصه مالی ثبت‌شده</h2><p>مبالغ به واحد پول ثبت‌شده در گردش‌های مالی هستند؛ تبدیل ارز انجام نمی‌شود.</p></div></div>
+  <section className="advanced-card"><div className="advanced-title"><div><h2>خلاصه مالی ثبت‌شده</h2><p>مبالغ پیش‌نویس و لغوشده در جمع منظور نشده‌اند. تبدیل ارز انجام نمی‌شود.</p></div></div>
    <div className="money-grid"><div><small>درآمد / دریافت</small><b>{fmt(data.income)}</b></div><div><small>هزینه / پرداخت</small><b>{fmt(data.cost)}</b></div><div><small>تعهدات و سایر گردش‌ها</small><b>{fmt(data.commitment)}</b></div><div><small>مانده ساده درآمد منهای هزینه</small><b>{fmt(data.income-data.cost)}</b></div></div>
   </section>
  </div>;
