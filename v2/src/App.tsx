@@ -16,7 +16,8 @@ import {
   Users, Wallet, X, Wrench, BriefcaseBusiness, Handshake, ChartNoAxesCombined, ChevronRight, Eye, Trash2
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import {moduleTheme} from "./moduleTheme";
+import {columnCount,columnThemes,paletteFor,themeKey} from "./moduleTheme";
+import {ThemePicker} from "./ThemePicker";
 import { supabase } from "./supabase";
 const GanttPanel=lazy(()=>import("./AdvancedPanels").then(m=>({default:m.GanttPanel})));
 const ProjectAccessPanel=lazy(()=>import("./AdvancedPanels").then(m=>({default:m.ProjectAccessPanel})));
@@ -281,8 +282,20 @@ export default function App() {
   const [newLookup,setNewLookup] = useState<{table:string;values:Record<string,string>}>({table:"",values:{}});
   const [lookupSaving,setLookupSaving] = useState(false);
   const [homePrefs,setHomePrefs] = useState<{visible:string[];order:string[]}>({visible:modules.map(m=>m.id),order:modules.map(m=>m.id)});
-  const [homeColumnCount,setHomeColumnCount] = useState(()=>window.innerWidth<=680?2:window.innerWidth<=1100?3:5);
-  useEffect(()=>{const updateColumns=()=>setHomeColumnCount(window.innerWidth<=680?2:window.innerWidth<=1100?3:5);window.addEventListener("resize",updateColumns);return()=>window.removeEventListener("resize",updateColumns);},[]);
+  const [palette,setPalette]=useState(()=>{
+    try{return paletteFor(localStorage.getItem(themeKey))}catch{return paletteFor()}
+  });
+  const choosePalette=(id:string)=>{
+    const choice=paletteFor(id);
+    setPalette(choice);
+    try{localStorage.setItem(themeKey,choice.id)}catch{/* Storage is optional. */}
+  };
+  const [homeColumnCount,setHomeColumnCount]=useState(()=>columnCount(window.innerWidth));
+  useEffect(()=>{
+    const update=()=>setHomeColumnCount(columnCount(window.innerWidth));
+    window.addEventListener("resize",update);
+    return ()=>window.removeEventListener("resize",update);
+  },[]);
   const [customizeHome,setCustomizeHome] = useState(false);
   const [contextModule,setContextModule] = useState<string|null>(null);
   const [draggingModule,setDraggingModule] = useState<string|null>(null);
@@ -319,8 +332,8 @@ export default function App() {
   };
   const restoreHomeModules = () => {const all=permittedModules.map(m=>m.id);saveHomePrefs({visible:all,order:modules.map(m=>m.id)});setContextModule(null);};
   const activeModule = navigationModules.find(m=>m.id===moduleId) || null;
-  const activeModulePosition=activeModule?visibleModules.findIndex(m=>m.id===activeModule.id):-1;
-  const activeModuleColumn=activeModulePosition>=0?activeModulePosition%homeColumnCount:0;
+  const theme=columnThemes(palette,homeColumnCount,visibleModules.map(m=>m.id),navigationModules.map(m=>m.id));
+
 
   const fieldLabel = (field:Field) => activeModule?.id==="tenders"&&field.name==="employer_entity_id" ? (moduleScope==="issuing"?"پیمانکار جزء / شرکت دعوت‌شونده":"کارفرما") : activeModule?.id==="contracts"&&field.name==="counterparty_entity_id" ? (moduleScope==="downstream"?"پیمانکار جزء":"کارفرما") : field.label;
   const fieldOptions = (field:Field) => activeModule?.id==="tenders"&&moduleScope==="issuing"&&field.name==="status" ? [{value:"draft",label:"پیش‌نویس"},{value:"preparing",label:"در حال تهیه اسناد"},{value:"receiving_offers",label:"در حال دریافت پیشنهادها"},{value:"evaluation",label:"در حال ارزیابی"},{value:"awarded",label:"انتخاب پیمانکار"},{value:"cancelled",label:"لغوشده"}] : field.options;
@@ -922,7 +935,7 @@ export default function App() {
     {renameCompanyTarget&&<form className="company-create-form" onSubmit={renameCompany}><label>نام جدید شرکت<input value={renameCompanyName} onChange={e=>setRenameCompanyName(e.target.value)} minLength={2} maxLength={160} required autoFocus /></label><div className="company-rename-actions"><button type="submit" className="primary" disabled={authBusy||!renameCompanyName.trim()}>{authBusy?"در حال ذخیره...":"ذخیره نام جدید"}</button><button type="button" className="text-button" disabled={authBusy} onClick={()=>{setRenameCompanyTarget(null);setRenameCompanyName("");}}>انصراف</button></div></form>}
     <button className="text-button logout-picker" onClick={logout}>خروج از حساب کاربری</button></div></Entrance>;
 
-  return <div className={"app-shell"+(drawer?" drawer-open":"")} data-active-module={activeModule?.id} style={moduleTheme(activeModule?.id)}>
+  return <div className={"app-shell"+(drawer?" drawer-open":"")} data-active-module={activeModule?.id} data-palette={palette.id} style={theme.shell(activeModule?.id)}>
     {drawer&&<div className="nav-scrim" onClick={()=>showDrawer(false)}/>}
     <aside ref={sidebar} className="sidebar" id="workspace-menu" aria-label="فهرست بخش‌ها">
       <div className="side-brand"><Identity/><button className="nav-close" aria-label="بستن فهرست" onClick={()=>showDrawer(false)}><X size={21}/></button></div>
@@ -932,7 +945,7 @@ export default function App() {
         const items=navigationModules.filter(m=>group.ids.includes(m.id));
         return items.length ? <Fragment key={group.title}>
           <div className="side-caption">{group.title}</div>
-          {items.map(m=><button key={m.id} style={moduleTheme(m.id)} aria-current={moduleId===m.id?"page":undefined} className={"side-link "+(moduleId===m.id?"selected":"")} onClick={()=>openModule(m.id)}><m.icon size={17}/><span>{m.title}</span></button>)}
+          {items.map(m=><button key={m.id} style={theme.style(m.id)} aria-current={moduleId===m.id?"page":undefined} className={"side-link "+(moduleId===m.id?"selected":"")} onClick={()=>openModule(m.id)}><m.icon size={17}/><span>{m.title}</span></button>)}
         </Fragment>:null;
       })}
       </nav>
@@ -945,7 +958,7 @@ export default function App() {
     <main className="main-area" ref={el=>{if(el)el.inert=drawer}}>
       <header className="topbar">
         <button className="nav-open" ref={drawerButton} aria-label="فهرست بخش‌ها" aria-expanded={drawer} aria-controls="workspace-menu" onClick={()=>showDrawer(true)}><Menu size={23}/></button>
-        <QuickFind allowed={navigationModules} go={openModule}/>
+        <QuickFind allowed={navigationModules} go={openModule} themeFor={theme.style}/>
         <div className="top-date"><CalendarDays size={17}/>{todayLabel()}</div>
         <button className="company-switch" title="تغییر شرکت" onClick={changeCompany}><Building2 size={17}/><span>{company.name}</span><ChevronDown size={16}/></button>
       </header>
@@ -958,22 +971,23 @@ export default function App() {
           </div>
         </div>
         {currentCompanyRole==="owner"&&showRecords&&<CompanyRecords key={company.id} companyId={company.id}/>}
-        <Overview key={company.id} companyId={company.id} allowed={navigationModules} go={openModule}/>
+        <Overview key={company.id} companyId={company.id} allowed={navigationModules} go={openModule} themeFor={theme.style}/>
         {tenderDeadlineAlerts.length>0&&<section className="reminders" aria-label="یادآوری مهلت مناقصات">{tenderDeadlineAlerts.map((item:any)=>
           <button key={item.id} onClick={()=>{setModuleId("tenders");setModuleScope(item.tender_role==="participating"?"participating":"issuing")}}>
             <CalendarClock size={19}/><span>مهلت مناقصه</span><strong>{item.title}</strong>
             <b>{item.remaining===0?"امروز":persianCount(item.remaining)+" روز مانده"}</b><ChevronLeft size={17}/>
           </button>)}</section>}
         <div className="launch-heading"><h2>بخش‌های سامانه</h2>
-          <button aria-expanded={customizeHome} onClick={()=>{setCustomizeHome(v=>!v);setContextModule(null)}}><Settings size={16}/>{customizeHome?"پایان سفارشی‌سازی":"سفارشی‌سازی"}</button>
+          <ThemePicker current={palette.id} select={choosePalette}/>
+          <button className="customize-open" aria-expanded={customizeHome} onClick={()=>{setCustomizeHome(v=>!v);setContextModule(null)}}><Settings size={16}/>{customizeHome?"پایان سفارشی‌سازی":"سفارشی‌سازی"}</button>
         </div>
         {permissionsStatus==="error"?<div className="section-error" role="alert">دریافت سطح دسترسی انجام نشد.<button className="outline-button" onClick={()=>retryRole(n=>n+1)}>تلاش دوباره</button></div>:
           permissionsStatus==="loading"?<p role="status">بررسی دسترسی‌ها…</p>:
           !permittedModules.length?<p>بخشی برای نقش شما فعال نیست. با مدیر شرکت تماس بگیرید.</p>:
           !visibleModules.length?<button className="outline-button" onClick={restoreHomeModules}>نمایش همهٔ بخش‌ها</button>:null}
         {customizeHome&&<div className="home-customize-panel"><div className="home-customize-head"><div><b>انتخاب میان‌برهای صفحه اصلی</b><small>با تیک زدن، آیکون‌ها را اضافه یا مخفی کن.</small></div><button className="text-button" onClick={restoreHomeModules}>بازگردانی همه</button></div><div className="home-customize-list">{permittedModules.map(m=><label key={m.id} className="home-module-check"><input type="checkbox" checked={homePrefs.visible.includes(m.id)} onChange={e=>toggleHomeModule(m.id,e.target.checked)}/><m.icon size={17}/><span>{m.title}</span></label>)}</div></div>}
-        <div className="module-grid">{visibleModules.map((m,index)=><div className="module-tile-wrap" style={moduleTheme(m.id)} key={m.id} data-module-id={m.id} data-column={index%homeColumnCount} draggable onDragStart={e=>{setDraggingModule(m.id);e.dataTransfer.effectAllowed="move";e.dataTransfer.setData("text/plain",m.id);}} onDragOver={e=>{e.preventDefault();e.dataTransfer.dropEffect="move";}} onDrop={e=>{e.preventDefault();const from=e.dataTransfer.getData("text/plain")||draggingModule;if(from)moveHomeModule(from,m.id);setDraggingModule(null);}} onDragEnd={()=>setDraggingModule(null)} onContextMenu={e=>{e.preventDefault();setContextModule(contextModule===m.id?null:m.id);}}>
-          <button className={"module-tile "+(draggingModule===m.id?"is-dragging":"")} onClick={()=>openModule(m.id)}><span className="tile-icon"><m.icon size={21} strokeWidth={1.8}/></span><b>{m.title}</b><small>{m.desc}</small><span className="tile-arrow"><ChevronLeft size={16}/></span></button>
+        <div className="module-grid">{visibleModules.map((m,index)=><div className="module-tile-wrap" style={theme.style(m.id)} key={m.id} data-module-id={m.id} data-column={index%homeColumnCount} draggable onDragStart={e=>{setDraggingModule(m.id);e.dataTransfer.effectAllowed="move";e.dataTransfer.setData("text/plain",m.id);}} onDragOver={e=>{e.preventDefault();e.dataTransfer.dropEffect="move";}} onDrop={e=>{e.preventDefault();const from=e.dataTransfer.getData("text/plain")||draggingModule;if(from)moveHomeModule(from,m.id);setDraggingModule(null);}} onDragEnd={()=>setDraggingModule(null)} onContextMenu={e=>{e.preventDefault();setContextModule(contextModule===m.id?null:m.id);}}>
+          <button className={"module-tile "+(draggingModule===m.id?"is-dragging":"")} onClick={()=>openModule(m.id)}><span className="tile-icon"><m.icon size={28} strokeWidth={1.75}/></span><b>{m.title}</b><small>{m.desc}</small><span className="tile-arrow"><ChevronLeft size={16}/></span></button>
           {customizeHome&&<div className="tile-arrange">
             <button disabled={index===0} aria-label={"جلو بردن "+m.title} onClick={()=>moveHomeModule(m.id,visibleModules[index-1].id)}><ArrowUp size={16}/></button>
             <button disabled={index===visibleModules.length-1} aria-label={"عقب بردن "+m.title} onClick={()=>moveHomeModule(m.id,visibleModules[index+1].id)}><ArrowDown size={16}/></button>
@@ -981,7 +995,7 @@ export default function App() {
           </div>}
           {contextModule===m.id&&<div className="module-context-menu"><button onClick={()=>{toggleHomeModule(m.id,false);setContextModule(null);}}><X size={14}/> پنهان کردن میان‌بر</button></div>}
         </div>)}</div></section>
-      :<section className="work-content module-workspace" data-module-id={activeModule.id} data-column={activeModuleColumn}><div className="section-heading">
+      :<section className="work-content module-workspace" data-module-id={activeModule.id} data-column={theme.column(activeModule.id)}><div className="section-heading">
           <span aria-hidden="true" className="section-icon"><activeModule.icon size={28} strokeWidth={1.7}/></span>
           <div><h1>{activeModule.title}</h1><p>{activeModule.desc}</p></div>
           <button className="home-button" onClick={home}><LayoutGrid size={16}/> صفحه اصلی</button>

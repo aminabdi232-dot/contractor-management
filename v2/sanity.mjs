@@ -48,19 +48,34 @@ await import("./forms.test.mjs");
 await import("./src/ledgers/ledger.test.mjs");
 await import("./invite.test.mjs");
 
-const {moduleColors,moduleTheme}=await tested("moduleTheme");
-const moduleIDs=[...app.matchAll(/\{\s*id:\s*"([a-z_]+)",\s*title:\s*"[^"]+",\s*desc:/g)].map(m=>m[1]);
-assert.deepEqual(Object.keys(moduleColors).sort(),[...moduleIDs].sort());
-assert.equal(new Set(Object.values(moduleColors)).size,moduleIDs.length);
-for (const id of moduleIDs) {
-  const color=moduleTheme(id)["--accent"];
-  const [r,g,b]=color.slice(1).match(/../g).map(hex=>{
-    const v=parseInt(hex,16)/255;
+const {palettes,paletteFor,columnCount,columnThemes}=await tested("moduleTheme");
+const luminosity=hex=>{
+  const [r,g,b]=hex.slice(1).match(/../g).map(pair=>{
+    const v=parseInt(pair,16)/255;
     return v<=.04045?v/12.92:((v+.055)/1.055)**2.4;
   });
-  assert(1.05/(.05+.2126*r+.7152*g+.0722*b)>=4.5,id+" has low contrast on module cards");
+  return .05+.2126*r+.7152*g+.0722*b;
+};
+assert.equal(paletteFor("unknown"),palettes[0]);
+for(const palette of palettes){
+  for(const [accent,tint] of palette.columns){
+    assert(luminosity(tint)/luminosity("#405367")>=4.5);
+    assert(luminosity("#ffffff")/luminosity(accent)>=4.5);
+  }
+  for(const width of [320,599,600,789,790,960,961,1239,1240,1519,1520,1920]){
+    const count=columnCount(width);
+    const list=Array.from({length:23},(_,i)=>String(i));
+    const visible=list.slice(1).reverse();
+    const t=columnThemes(palette,count,visible,list);
+    assert.equal(new Set(visible.map(id=>t.style(id)["--tint"])).size,count);
+    visible.forEach((id,i)=>{
+      assert.equal(t.style(id)["--tint"],palette.columns[i%count][1]);
+      assert.equal(t.shell(id)["--accent"],t.style(id)["--accent"]);
+    });
+    assert(t.style(list[0])["--accent"]);
+  }
 }
-console.log("PASS stable module colors and white text contrast for "+moduleIDs.length+" modules");
+console.log("PASS responsive column palettes, hidden shortcuts and label contrast");
 const {sourceFacts,displayInteger}=await tested("sourceFacts");
 assert.deepEqual(sourceFacts(undefined),[]);
 assert.deepEqual(sourceFacts({terms:[null,{}],warnings:"broken"}),[]);
