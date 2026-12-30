@@ -35,6 +35,7 @@ jobs:
         run: |
           node sanity.mjs
           python3 -B ops/test_recovery.py
+          npm ci --prefix desktop --ignore-scripts
           node --test desktop/test.cjs
           npm ci --prefix supabase/fresh --ignore-scripts
           npm test --prefix supabase/fresh
