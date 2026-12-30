@@ -8,6 +8,7 @@ import { openPdfPrintWindow } from "./pdfExport";
 type TenderMode = "participating" | "issuing";
 type TenderRow = Record<string, any> & { id: string; title: string; tender_role: TenderMode };
 type Props = {
+  userId: string;
   companyId: string;
   companyName: string;
   mode: TenderMode;
@@ -127,17 +128,18 @@ function progressFor(steps: StepDef[], checklist: Record<string, boolean>) {
   return {done,total:all.length,percent:all.length?Math.round(done*100/all.length):0};
 }
 
-export function TenderWorkflowPanel({companyId,companyName,mode,archiveOnly=false,canCreate,canUpdate,canDelete,canManageDefaults,notify,onBack}:Props) {
+export function TenderWorkflowPanel({userId,companyId,companyName,mode,archiveOnly=false,canCreate,canUpdate,canDelete,canManageDefaults,notify,onBack}:Props) {
   const steps=mode==="participating"?participatingSteps:issuingSteps;
-  const workStateKey="eng-v2-tender-work:"+companyId+":"+mode+":"+(archiveOnly?"archive":"live");
-  const restoredWork=(()=>{try{const raw=localStorage.getItem(workStateKey);return raw?JSON.parse(raw):null;}catch{return null;}})();
+  // Leave older shared drafts untouched. Only restore drafts scoped to this user.
+  const workStateKey="eng-v2-tender-work:"+userId+":"+companyId+":"+mode+":"+(archiveOnly?"archive":"live");
+  const [restoredWork]=useState(()=>{try{const raw=localStorage.getItem(workStateKey);return raw?JSON.parse(raw):null;}catch{return null;}});
   const [records,setRecords]=useState<TenderRow[]>([]);
   const [loading,setLoading]=useState(true);
-  const [selected,setSelected]=useState<TenderRow|null>(()=>restoredWork?.selected&&typeof restoredWork.selected==="object"?restoredWork.selected:null);
+  const [selected,setSelected]=useState<TenderRow|null>(null);
   const [editorOpen,setEditorOpen]=useState(()=>!!restoredWork?.editorOpen);
   const [form,setForm]=useState<Record<string,string>>(()=>restoredWork?.form&&typeof restoredWork.form==="object"?{...emptyForm,...restoredWork.form}:{...emptyForm});
   const [checklist,setChecklist]=useState<Record<string,boolean>>(()=>restoredWork?.checklist&&typeof restoredWork.checklist==="object"?restoredWork.checklist:{});
-  const [files,setFiles]=useState<any[]>(()=>Array.isArray(restoredWork?.files)?restoredWork.files:[]);
+  const [files,setFiles]=useState<any[]>([]);
   const [expanded,setExpanded]=useState<string>(()=>typeof restoredWork?.expanded==="string"?restoredWork.expanded:steps[0].id);
   const [saving,setSaving]=useState(false);
   const [projects,setProjects]=useState<{id:string;name:string}[]>([]);
@@ -146,25 +148,68 @@ export function TenderWorkflowPanel({companyId,companyName,mode,archiveOnly=fals
   const [search,setSearch]=useState(()=>typeof restoredWork?.search==="string"?restoredWork.search:"");
   const [pendingFiles,setPendingFiles]=useState<Record<string,File|null>>({});
   const [detailTab,setDetailTab]=useState<"workflow"|"summary"|"documents">(()=>restoredWork?.detailTab==="workflow"||restoredWork?.detailTab==="documents"?restoredWork.detailTab:"summary");
-  useEffect(()=>{try{localStorage.setItem(workStateKey,JSON.stringify({selected,editorOpen,form,checklist,files,expanded,search,detailTab,updatedAt:Date.now()}));}catch{/* Draft recovery must never block normal use. */}},[workStateKey,selected,editorOpen,form,checklist,files,expanded,search,detailTab]);
+  const busy=saving||!!uploading;
+  const [recoveryReady,setRecoveryReady]=useState(false);
+  const [listError,setListError]=useState("");
+  useEffect(()=>{
+    if(!recoveryReady)return;
+    try{
+      localStorage.setItem(workStateKey,JSON.stringify({
+        selectedId:selected?.id, version:selected?.updated_at, editorOpen,form,
+        checklist:selected?undefined:checklist,expanded,search,detailTab,updatedAt:Date.now()
+      }));
+    }catch{/* Draft recovery must never block normal use. */}
+  },[workStateKey,recoveryReady,selected,editorOpen,form,checklist,expanded,search,detailTab]);
 
-  const refresh=async()=>{
-    setLoading(true);
-    const {data,error}=await supabase.from("tenders").select("*").eq("company_id",companyId).eq("tender_role",mode).order("created_at",{ascending:false});
-    if(error)notify("دریافت پرونده‌های مناقصه ناموفق بود: "+error.message);
-    else setRecords((data||[]) as TenderRow[]);
-    setLoading(false);
+  // Use the acknowledged database row both in the editor and when reopening from the list.
+  const acceptRow=(row:TenderRow)=>{
+    setRecords(current=>current.some(r=>r.id===row.id)
+      ?current.map(r=>r.id===row.id?row:r):[row,...current]);
+    setSelected(row);
+    setChecklist(row.workflow_checklist||{});
+    setFiles(Array.isArray(row.workflow_files)?row.workflow_files:[]);
+  };
+  const updateTender=async(row:TenderRow,patch:Record<string,unknown>)=>{
+    const request=supabase.from("tenders").update(patch).eq("id",row.id).eq("company_id",companyId);
+    if(row.updated_at)request.eq("updated_at",row.updated_at);
+    const {data,error}=await request.select("*").maybeSingle();
+    if(error)throw error;
+    if(!data)throw new Error("پرونده تغییر کرده یا در دسترس نیست. پس از بررسی آخرین نسخه دوباره اقدام کن.");
+    acceptRow(data as TenderRow);
   };
 
   useEffect(()=>{
     let alive=true;
     (async()=>{
-      const [p,e]=await Promise.all([
+      const [p,e,list]=await Promise.all([
         supabase.from("projects").select("id,name").eq("company_id",companyId).order("name"),
-        supabase.from("entities").select("id,display_name").eq("company_id",companyId).order("display_name")
+        supabase.from("entities").select("id,display_name").eq("company_id",companyId).order("display_name"),
+        supabase.from("tenders").select("*").eq("company_id",companyId).eq("tender_role",mode).order("created_at",{ascending:false})
       ]);
-      if(alive){setProjects(p.data||[]);setEntities(e.data||[]);}
-      await refresh();
+      if(!alive)return;
+      setProjects(p.data||[]);setEntities(e.data||[]);
+      setLoading(false);
+      if(list.error){
+        setEditorOpen(false);
+        setListError("دریافت پرونده‌های مناقصه ناموفق بود. دوباره به این بخش وارد شوید.");
+        return;
+      }
+      const latest=(list.data||[]) as TenderRow[];
+      setRecords(latest);
+      if(restoredWork?.editorOpen&&restoredWork.selectedId){
+        const row=latest.find(r=>r.id===restoredWork.selectedId);
+        if(row&&row.updated_at===restoredWork.version&&canUpdate)acceptRow(row);
+        else{
+          // Preserve an unmerged local edit separately and never apply it to a newer server row.
+          if(row&&canUpdate){
+            try{localStorage.setItem(workStateKey+":conflict:"+row.id+":"+restoredWork.updatedAt,JSON.stringify(restoredWork));}
+            catch{resetEditor();notify("ذخیرهٔ محلی پیش‌نویس اختلاف‌دار ممکن نیست.");return;}
+          }
+          resetEditor();
+          notify("نسخهٔ قبلی پرونده تغییر کرده یا دیگر در دسترس نیست. پرونده را از فهرست باز کن.");
+        }
+      }
+      setRecoveryReady(true);
     })();
     return()=>{alive=false;};
   },[companyId,mode]);
@@ -202,15 +247,15 @@ export function TenderWorkflowPanel({companyId,companyName,mode,archiveOnly=fals
         tender_type:form.tender_type||"other",submission_deadline:form.submission_deadline||null,
         estimated_amount:estimatedAmount,
         status:form.status||"draft",notes:form.notes.trim()||null,
-        workflow_data:{...Object.fromEntries(Object.entries(selected?.workflow_data||{}).filter(([key])=>key!=="invited_bidders")),...(mode==="issuing"?{organizer_name:companyName}:{}),scope_summary:form.scope_summary,documents_delivery_deadline:form.documents_delivery_deadline||null,deadline_reminder_days:form.deadline_reminder_days||null},workflow_checklist:checklist
+        workflow_data:{...(selected?.workflow_data||{}),...(mode==="issuing"?{organizer_name:companyName}:{}),scope_summary:form.scope_summary,documents_delivery_deadline:form.documents_delivery_deadline||null,deadline_reminder_days:form.deadline_reminder_days||null}
       };
-      const result=selected
-        ? await supabase.from("tenders").update(payload).eq("id",selected.id).eq("company_id",companyId).select("*").single()
-        : await supabase.from("tenders").insert(payload).select("*").single();
-      if(result.error)throw result.error;
-      setSelected(result.data as TenderRow);setDetailTab(editingExisting?"summary":"workflow");
-      setFiles(Array.isArray(result.data.workflow_files)?result.data.workflow_files:files);
-      await refresh();
+      if(selected)await updateTender(selected,payload);
+      else{
+        const result=await supabase.from("tenders").insert({...payload,workflow_checklist:checklist}).select("*").single();
+        if(result.error)throw result.error;
+        acceptRow(result.data as TenderRow);
+      }
+      setDetailTab(editingExisting?"summary":"workflow");
       notify(editingExisting?"اطلاعات پایه مناقصه با موفقیت ویرایش و ذخیره شد.":"پرونده مناقصه ایجاد شد. اکنون می‌توانی مراحل و مدارک آن را تکمیل کنی.");
     }catch(error:any){notify("ذخیره پرونده ناموفق بود: "+(error.message||"خطای نامشخص"));}
     finally{setSaving(false);}
@@ -219,14 +264,16 @@ export function TenderWorkflowPanel({companyId,companyName,mode,archiveOnly=fals
   const saveChecklist=async(next:Record<string,boolean>)=>{
     setChecklist(next);
     if(!selected)return;
-    const {error}=await supabase.from("tenders").update({workflow_checklist:next}).eq("id",selected.id).eq("company_id",companyId);
-    if(error)notify("ذخیره چک‌لیست ناموفق بود: "+error.message);
+    setSaving(true);
+    try{await updateTender(selected,{workflow_checklist:next});}
+    catch(error:any){setChecklist(selected.workflow_checklist||{});notify("ذخیره چک‌لیست ناموفق بود: "+error.message);}
+    finally{setSaving(false);}
   };
 
   const uploadFile=async(stepId:string,taskId:string,file:File)=>{
     if(!selected){notify("ابتدا اطلاعات پایه مناقصه را ذخیره کن.");return;}
     if(file.size>50*1024*1024){notify("حجم هر فایل حداکثر ۵۰ مگابایت است.");return;}
-    setUploading(stepId);
+    setUploading(taskId);
     try{
       const safe=file.name.normalize("NFKD").replace(/[^a-zA-Z0-9._-]/g,"_").slice(-110)||"document";
       const path=companyId+"/"+selected.id+"/"+Date.now()+"-"+safe;
@@ -234,21 +281,22 @@ export function TenderWorkflowPanel({companyId,companyName,mode,archiveOnly=fals
       if(uploadError)throw uploadError;
       const entry={id:crypto.randomUUID(),step_id:stepId,task_id:taskId,name:file.name,path,size:file.size,type:file.type||"application/octet-stream",uploaded_at:new Date().toISOString()};
       const next=[...files,entry];
-      const {error:updateError}=await supabase.from("tenders").update({workflow_files:next}).eq("id",selected.id).eq("company_id",companyId);
-      if(updateError){await supabase.storage.from("tender-documents").remove([path]);throw updateError;}
-      setFiles(next);notify("فایل با موفقیت بارگذاری شد.");
+      try{await updateTender(selected,{workflow_files:next});}
+      catch(updateError){await supabase.storage.from("tender-documents").remove([path]);throw updateError;}
+      notify("فایل با موفقیت بارگذاری شد.");
     }catch(error:any){notify("بارگذاری فایل ناموفق بود: "+(error.message||"خطای نامشخص"));}
     finally{setUploading(null);}
   };
 
   const removeFile=async(file:any)=>{
     if(!selected||!window.confirm("این فایل از پرونده مناقصه حذف شود؟"))return;
-    const {error:storageError}=await supabase.storage.from("tender-documents").remove([file.path]);
-    if(storageError){notify("حذف فایل ناموفق بود: "+storageError.message);return;}
-    const next=files.filter(f=>f.id!==file.id);
-    const {error}=await supabase.from("tenders").update({workflow_files:next}).eq("id",selected.id).eq("company_id",companyId);
-    if(error){notify("فایل حذف شد اما فهرست مدارک به‌روزرسانی نشد: "+error.message);return;}
-    setFiles(next);
+    setSaving(true);
+    try{
+      await updateTender(selected,{workflow_files:files.filter(f=>f.id!==file.id)});
+      const {error}=await supabase.storage.from("tender-documents").remove([file.path]);
+      if(error)notify("پیوست از فهرست برداشته شد اما حذف فایل از فضای ذخیره‌سازی ناموفق بود: "+error.message);
+    }catch(error:any){notify("حذف پیوست انجام نشد: "+error.message);}
+    finally{setSaving(false);}
   };
 
   const downloadFile=async(file:any)=>{
@@ -282,7 +330,7 @@ export function TenderWorkflowPanel({companyId,companyName,mode,archiveOnly=fals
       const {error}=await supabase.storage.from("tender-documents").remove(rowFiles.map((f:any)=>f.path));
       if(error){notify("حذف فایل‌های پرونده انجام نشد: "+error.message);return;}
     }
-    const {error}=await supabase.from("tenders").delete().eq("id",row.id).eq("company_id",companyId);
+    const {error}=await supabase.from("tenders").delete().eq("id",row.id).eq("company_id",companyId).select("id").single();
     if(error){notify("حذف پرونده انجام نشد: "+error.message);return;}
     setRecords(old=>old.filter(x=>x.id!==row.id));notify("پرونده مناقصه حذف شد.");
   };
@@ -290,15 +338,21 @@ export function TenderWorkflowPanel({companyId,companyName,mode,archiveOnly=fals
   const p=progressFor(steps,checklist);
   const completedSteps=steps.filter(s=>s.tasks.every(t=>checklist[t.id])).length;
 
+  if(loading)return <div className="tender-empty">در حال دریافت پرونده‌ها...</div>;
+  if(listError)return <div className="tender-empty" role="alert">{listError}<button type="button" className="outline-button" onClick={onBack}>بازگشت به مناقصات</button></div>;
   if(editorOpen){
     return <div className="tender-workspace" dir="rtl">
       <div className="tender-workspace-head">
         <div><div className="eyebrow">{mode==="participating"?"فرآیند شرکت در مناقصه":"فرآیند برگزاری مناقصه"}</div><h2>{selected?.title||"پرونده جدید مناقصه"}</h2><p>{selected?.tender_no||"شماره پس از ثبت تعیین می‌شود"} · {p.done.toLocaleString("fa-IR")} از {p.total.toLocaleString("fa-IR")} اقدام انجام‌شده</p></div>
-        <div className="tender-head-actions">{selected&&<button className="outline-button" onClick={exportReport}><Download size={15}/> دریافت گزارش پرونده</button>}<button className="outline-button" onClick={()=>{resetEditor();}}><ArrowRight size={16}/> فهرست پرونده‌ها</button><button className="primary" onClick={()=>void save()} disabled={saving||!(selected?canUpdate:canCreate)}><Save size={16}/> ذخیره اطلاعات پایه</button></div>
+        <div className="tender-head-actions">{selected&&<button className="outline-button" onClick={exportReport}><Download size={15}/> دریافت گزارش پرونده</button>}<button className="outline-button" disabled={busy} onClick={()=>{resetEditor();}}><ArrowRight size={16}/> فهرست پرونده‌ها</button><button className="primary" onClick={()=>void save()} disabled={busy||!(selected?canUpdate:canCreate)}><Save size={16}/> ذخیره اطلاعات پایه</button></div>
       </div>
       <div className="tender-progress"><div><span>پیشرفت چک‌لیست</span><b>{p.percent.toLocaleString("fa-IR")}٪</b></div><div className="tender-progress-track"><span style={{width:p.percent+"%"}}/></div></div>
-      <div className="tender-tabs"><button className={detailTab==="summary"?"active":""} onClick={()=>setDetailTab("summary")}>۱. اطلاعات پایه مناقصه</button><button className={detailTab==="workflow"?"active":""} onClick={()=>setDetailTab("workflow")}>۲. مراحل و مدارک</button>{mode==="issuing"&&<button className={detailTab==="documents"?"active":""} onClick={()=>setDetailTab("documents")} disabled={!selected}>۳. اسناد و کمیسیون معاملات</button>}</div>
-      {detailTab==="documents"&&selected&&mode==="issuing"?<TenderDocumentsPanel companyId={companyId} companyName={companyName} tender={{...selected,project_name:projects.find(x=>x.id===form.project_id)?.name||""}} base={{...form,project_name:projects.find(x=>x.id===form.project_id)?.name||""}} canUpdate={canUpdate} canManageDefaults={canManageDefaults} notify={notify} onSaved={workflowData=>setSelected(current=>current?({...current,workflow_data:workflowData}):current)}/>:detailTab==="workflow"?<>
+      <div className="tender-tabs"><button className={detailTab==="summary"?"active":""} disabled={busy} onClick={()=>setDetailTab("summary")}>۱. اطلاعات پایه مناقصه</button><button className={detailTab==="workflow"?"active":""} disabled={busy} onClick={()=>setDetailTab("workflow")}>۲. مراحل و مدارک</button>{mode==="issuing"&&<button className={detailTab==="documents"?"active":""} onClick={()=>setDetailTab("documents")} disabled={!selected||busy}>۳. اسناد و کمیسیون معاملات</button>}</div>
+      {detailTab==="documents"&&selected&&mode==="issuing"?<TenderDocumentsPanel companyId={companyId} companyName={companyName} tender={{...selected,project_name:projects.find(x=>x.id===form.project_id)?.name||""}} base={{...form,project_name:projects.find(x=>x.id===form.project_id)?.name||""}} canUpdate={canUpdate} canManageDefaults={canManageDefaults} notify={notify} busy={busy} onSave={async workflowData=>{
+        setSaving(true);
+        try{await updateTender(selected,{workflow_data:workflowData});}
+        finally{setSaving(false);}
+      }}/>:detailTab==="workflow"?<>
         <div className="tender-steps">{steps.map((step,index)=>{
           const done=step.tasks.filter(t=>checklist[t.id]).length;
           const isOpen=expanded===step.id;
@@ -311,10 +365,10 @@ export function TenderWorkflowPanel({companyId,companyName,mode,archiveOnly=fals
             </button>
             {isOpen&&<div className="tender-step-body"><p>{step.description}</p>
               {step.tasks.map(task=><div className="tender-task" key={task.id}>
-                <label className="tender-task-check"><input type="checkbox" checked={!!checklist[task.id]} disabled={!canUpdate} onChange={e=>void saveChecklist({...checklist,[task.id]:e.target.checked})}/><span>{task.label}</span></label>
+                <label className="tender-task-check"><input type="checkbox" checked={!!checklist[task.id]} disabled={!canUpdate||busy} onChange={e=>void saveChecklist({...checklist,[task.id]:e.target.checked})}/><span>{task.label}</span></label>
                 <div className="tender-task-files">
-                  {files.filter(f=>f.step_id===step.id&&(!f.task_id||f.task_id===task.id)).map(file=><div className="tender-file" key={file.id}><FileText size={15}/><span>{file.name}</span><button type="button" onClick={()=>void downloadFile(file)} title="دریافت"><Download size={14}/></button>{canDelete&&<button type="button" onClick={()=>void removeFile(file)} title="حذف"><Trash2 size={14}/></button>}</div>)}
-                  {canUpdate&&<label className="tender-upload"><Upload size={14}/>{uploading===task.id?"در حال بارگذاری...":task.fileHint?"بارگذاری: "+task.fileHint:"افزودن فایل"}<input type="file" hidden disabled={!selected||!!uploading} onChange={(e:ChangeEvent<HTMLInputElement>)=>{const f=e.target.files?.[0];if(f)void uploadFile(step.id,task.id,f);e.target.value="";}}/></label>}
+                  {files.filter(f=>f.step_id===step.id&&(!f.task_id||f.task_id===task.id)).map(file=><div className="tender-file" key={file.id}><FileText size={15}/><span>{file.name}</span><button type="button" onClick={()=>void downloadFile(file)} title="دریافت"><Download size={14}/></button>{canDelete&&<button type="button" disabled={busy||!canUpdate} onClick={()=>void removeFile(file)} title="حذف"><Trash2 size={14}/></button>}</div>)}
+                  {canUpdate&&<label className="tender-upload"><Upload size={14}/>{uploading===task.id?"در حال بارگذاری...":task.fileHint?"بارگذاری: "+task.fileHint:"افزودن فایل"}<input type="file" hidden disabled={!selected||busy} onChange={(e:ChangeEvent<HTMLInputElement>)=>{const f=e.target.files?.[0];if(f)void uploadFile(step.id,task.id,f);e.target.value="";}}/></label>}
                 </div>
               </div>)}
             </div>}
@@ -334,7 +388,7 @@ export function TenderWorkflowPanel({companyId,companyName,mode,archiveOnly=fals
         <label className="wide">شرح محدوده کار / توضیحات<textarea rows={3} value={form.scope_summary} onChange={e=>setForm(v=>({...v,scope_summary:e.target.value}))}/></label>
         <label className="wide">یادداشت پرونده<textarea rows={2} value={form.notes} onChange={e=>setForm(v=>({...v,notes:e.target.value}))}/></label>
       </div>}
-      <div className="tender-workspace-foot"><span>مراحل تکمیل‌شده: {completedSteps.toLocaleString("fa-IR")} از {steps.length.toLocaleString("fa-IR")}</span><button className="primary" onClick={()=>void save()} disabled={saving||!(selected?canUpdate:canCreate)}><Save size={16}/>{saving?"در حال ذخیره...":"ذخیره اطلاعات پایه"}</button></div>
+      <div className="tender-workspace-foot"><span>مراحل تکمیل‌شده: {completedSteps.toLocaleString("fa-IR")} از {steps.length.toLocaleString("fa-IR")}</span><button className="primary" onClick={()=>void save()} disabled={busy||!(selected?canUpdate:canCreate)}><Save size={16}/>{saving?"در حال ذخیره...":"ذخیره اطلاعات پایه"}</button></div>
     </div>;
   }
 
@@ -344,7 +398,7 @@ export function TenderWorkflowPanel({companyId,companyName,mode,archiveOnly=fals
       <div className="tender-head-actions"><button className="outline-button" onClick={onBack}><ArrowRight size={16}/> بازگشت به مناقصات</button>{canCreate&&<button className="primary" onClick={()=>openEditor(null)}><Plus size={16}/> {archiveOnly?"افزودن دستی مناقصه":"شروع پرونده جدید"}</button>}</div>
     </div>
     <div className="tender-list-toolbar"><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="جستجو در شماره، عنوان و اطلاعات پرونده..."/><span>{filtered.length.toLocaleString("fa-IR")} پرونده</span></div>
-    {loading?<div className="tender-empty">در حال دریافت پرونده‌ها...</div>:filtered.length?<div className="tender-record-grid">{filtered.map(row=>{
+    {filtered.length?<div className="tender-record-grid">{filtered.map(row=>{
       const check=row.workflow_checklist||{};const pr=progressFor(steps,check);
       return <article className="tender-record-card" key={row.id}>
         <div className="tender-record-top"><span>{row.tender_no||"بدون شماره"}</span><b>{({draft:"پیش‌نویس",preparing:mode==="participating"?"در حال تهیه پیشنهاد":"در حال تهیه اسناد",submitted:"پیشنهاد ارائه‌شده",receiving_offers:"در حال دریافت پیشنهادها",evaluation:"در حال ارزیابی",awarded:"انتخاب پیمانکار",won:"برنده",lost:"عدم انتخاب",cancelled:"لغوشده",converted:"متصل به قرارداد",completed:"تکمیل‌شده",terminated:"متوقف‌شده"} as Record<string,string>)[row.status]||"نامشخص"}</b></div>

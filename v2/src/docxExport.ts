@@ -6,8 +6,9 @@ function paragraph(value: string, options: ParagraphOptions = {}) {
   const align = options.align || "both";
   const text = value.split(/\r?\n/).map((part, index) =>
     (index ? "<w:r><w:br/></w:r>" : "") +
-    (part ? "<w:r><w:rPr>" + (options.bold ? "<w:b/>" : "") +
+    (part ? "<w:r><w:rPr>" +
       "<w:rFonts w:ascii=\"B Nazanin\" w:hAnsi=\"B Nazanin\" w:eastAsia=\"B Nazanin\" w:cs=\"B Nazanin\"/>" +
+      (options.bold ? "<w:b/><w:bCs/>" : "") +
       "<w:sz w:val=\"" + Math.min(options.size || 28, 40) + "\"/><w:szCs w:val=\"" + Math.min(options.size || 28, 40) + "\"/><w:rtl/>" +
       "</w:rPr><w:t xml:space=\"preserve\">" + xml(part) + "</w:t></w:r>" : "")
   ).join("");
@@ -18,7 +19,7 @@ function table(rows: string[][], widths: number[], boldFirst = false) {
   const grid = "<w:tblGrid>" + widths.map(w => "<w:gridCol w:w=\"" + w + "\"/>").join("") + "</w:tblGrid>";
   const body = rows.map((row, rowIndex) => "<w:tr><w:trPr><w:cantSplit/></w:trPr>" + row.map((value, i) =>
     "<w:tc><w:tcPr><w:tcW w:w=\"" + (widths[i] || 4500) + "\" w:type=\"dxa\"/><w:vAlign w:val=\"center\"/><w:tcMar><w:top w:w=\"100\" w:type=\"dxa\"/><w:bottom w:w=\"100\" w:type=\"dxa\"/><w:start w:w=\"140\" w:type=\"dxa\"/><w:end w:w=\"140\" w:type=\"dxa\"/></w:tcMar>" + (rowIndex % 2 === 0 ? "<w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"F1F5F7\"/>" : "") + "</w:tcPr>" +
-    paragraph(value, { bold: boldFirst && i === 0, size: 27, align: "right", after: 70 }) + "</w:tc>"
+    paragraph(value, { bold: boldFirst && i === 0, size: 28, align: "right", after: 70 }) + "</w:tc>"
   ).join("") + "</w:tr>").join("");
   return "<w:tbl><w:tblPr><w:tblW w:w=\"0\" w:type=\"auto\"/><w:bidiVisual/>" + borders + "</w:tblPr>" + grid + body + "</w:tbl>";
 }
@@ -62,17 +63,19 @@ function zipStore(files: { name: string; data: string }[]) {
 export function buildContractDocx(markup: string): Blob {
   const parsed = new DOMParser().parseFromString(markup, "text/html");
   const root = parsed.querySelector(".contract-document") || parsed.body;
+  // Detached DOM nodes do not reliably include <br> line breaks in innerText.
+  root.querySelectorAll(".doc-head br, .signature br").forEach(br => br.replaceWith("\n"));
   const content: string[] = [];
   const addNode = (node: Element) => {
     const el = node as HTMLElement;
     if (el.classList.contains("doc-head")) {
-      const cells = Array.from(el.children).map(x => (x as HTMLElement).innerText || x.textContent || "");
+      const cells = Array.from(el.children).map(x => x.textContent || "");
       if (cells.length >= 2) content.push(table([[cells[0], cells[1]]], [4500, 4500]));
       else content.push(paragraph(el.textContent || "", { size: 26 }));
       return;
     }
     if (el.classList.contains("doc-title")) {
-      content.push(paragraph(el.textContent || "", { bold: true, size: 32, align: "center", before: 120, after: 180, keep: true }));
+      content.push(paragraph(el.textContent || "", { bold: true, size: 28, align: "center", before: 120, after: 180, keep: true }));
       return;
     }
     if (el.classList.contains("meta")) {
@@ -87,7 +90,7 @@ export function buildContractDocx(markup: string): Blob {
     if (el.classList.contains("article")) {
       const heading = el.querySelector("h2");
       if (heading) content.push(paragraph(heading.textContent || "", { bold: true, size: 28, align: "right", before: 180, after: 120, keep: true, fill: "EAF1F4", bottomBorder: "6B8C85" }));
-      el.querySelectorAll(".article-body p, .article-body li").forEach(p => { const sub = (p as HTMLElement).classList.contains("subheading"); content.push(paragraph(p.textContent || "", { bold: sub, size: sub ? 30 : 28, before: sub ? 100 : 0, after: sub ? 70 : 90, keep: sub })); });
+      el.querySelectorAll(".article-body p, .article-body li").forEach(p => { const sub = p.classList.contains("subheading"); content.push(paragraph(p.textContent || "", { bold: sub, size: 28, before: sub ? 100 : 0, after: sub ? 70 : 90, keep: sub })); });
       if (!el.querySelector(".article-body p, .article-body li")) {
         const body = el.querySelector(".article-body");
         if (body?.textContent?.trim()) content.push(paragraph(body.textContent.trim(), { size: 28, after: 90 }));
@@ -95,15 +98,15 @@ export function buildContractDocx(markup: string): Blob {
       return;
     }
     if (el.classList.contains("signatures")) {
-      const cells = Array.from(el.querySelectorAll(".signature")).map(x => (x as HTMLElement).innerText || x.textContent || "");
+      const cells = Array.from(el.querySelectorAll(".signature")).map(x => x.textContent || "");
       if (cells.length) content.push(table([cells], cells.map(() => Math.floor(9000 / cells.length))));
       return;
     }
     if (el.classList.contains("appendix")) {
       content.push("<w:p><w:pPr><w:pageBreakBefore/><w:bidi/></w:pPr></w:p>");
       const heading = el.querySelector("h2");
-      if (heading) content.push(paragraph(heading.textContent || "پیوست", { bold: true, size: 34, align: "center", after: 180, keep: true, fill: "EAF1F4", bottomBorder: "6B8C85" }));
-      el.querySelectorAll("p,li").forEach(p => content.push(paragraph(p.textContent || "", { size: 26, after: 70 })));
+      if (heading) content.push(paragraph(heading.textContent || "پیوست", { bold: true, size: 28, align: "center", after: 180, keep: true, fill: "EAF1F4", bottomBorder: "6B8C85" }));
+      el.querySelectorAll("p,li").forEach(p => content.push(paragraph(p.textContent || "", { size: 28, after: 70 })));
       return;
     }
     if (el.tagName === "STYLE" || el.tagName === "SCRIPT") return;
@@ -113,24 +116,25 @@ export function buildContractDocx(markup: string): Blob {
   Array.from(root.children).forEach(addNode);
 
   const headNode = root.querySelector(".doc-head");
-  const headerMeta = (headNode?.children?.[1] as HTMLElement | undefined)?.innerText?.trim() || headNode?.children?.[1]?.textContent?.trim() || "";
+  const headerMeta = headNode?.children[1]?.textContent?.trim() || "";
   const contractNumber = (headerMeta.match(/شماره\s*:\s*([\s\S]*?)\s*تاریخ\s*:/)?.[1] || "....................").trim();
   const contractDate = (headerMeta.match(/تاریخ\s*:\s*([\s\S]*)/)?.[1] || "....................").trim();
-  const projectCell = Array.from(root.querySelectorAll(".meta td")).find(td => /پروژه\s*[:：]/.test(td.textContent || ""));
-  const projectName = (projectCell?.textContent || "").replace(/^.*?پروژه\s*[:：]\s*/, "").trim() || "نام پروژه";
+  const projectLabel = /^\s*پروژه\s*[:：]\s*/;
+  const projectCell = Array.from(root.querySelectorAll(".meta td")).find(td => projectLabel.test(td.textContent || ""));
+  const projectName = (projectCell?.textContent || "").replace(projectLabel, "").trim().replace(/^\.+$/, "");
   const headerText = (value: string, size: number, bold = false) => "<w:r><w:rPr><w:rFonts w:ascii=\"B Nazanin\" w:hAnsi=\"B Nazanin\" w:eastAsia=\"B Nazanin\" w:cs=\"B Nazanin\"/>" + (bold ? "<w:b/><w:bCs/>" : "") + "<w:sz w:val=\"" + size + "\"/><w:szCs w:val=\"" + size + "\"/><w:rtl/></w:rPr><w:t xml:space=\"preserve\">" + xml(value) + "</w:t></w:r>";
   const headerP = (value: string, align: string, size: number, bold = false) => value.split(/\r?\n/).map(line => "<w:p><w:pPr><w:bidi/><w:jc w:val=\"" + align + "\"/><w:spacing w:after=\"20\"/></w:pPr>" + (line ? headerText(line, size, bold) : "") + "</w:p>").join("");
   const headerXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
     '<w:hdr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">' +
     '<w:tbl><w:tblPr><w:tblW w:w="9000" w:type="dxa"/><w:tblLayout w:type="fixed"/><w:tblBorders><w:top w:val="nil"/><w:left w:val="nil"/><w:bottom w:val="single" w:sz="12" w:color="526A63"/><w:right w:val="nil"/><w:insideH w:val="nil"/><w:insideV w:val="nil"/></w:tblBorders></w:tblPr><w:tblGrid><w:gridCol w:w="3000"/><w:gridCol w:w="3000"/><w:gridCol w:w="3000"/></w:tblGrid>' +
-    '<w:tr><w:tc><w:tcPr><w:tcW w:w="3000" w:type="dxa"/><w:vAlign w:val="center"/></w:tcPr>' + headerP("شماره: " + contractNumber + "\nتاریخ: " + contractDate, "left", 24) + '</w:tc>' +
+    '<w:tr><w:tc><w:tcPr><w:tcW w:w="3000" w:type="dxa"/><w:vAlign w:val="center"/></w:tcPr>' + headerP(headerMeta ? "شماره: " + contractNumber + "\nتاریخ: " + contractDate : "", "left", 24) + '</w:tc>' +
     '<w:tc><w:tcPr><w:tcW w:w="3000" w:type="dxa"/><w:vAlign w:val="center"/></w:tcPr>' + headerP(projectName, "center", 40, true) + '</w:tc>' +
     '<w:tc><w:tcPr><w:tcW w:w="3000" w:type="dxa"/><w:vAlign w:val="center"/></w:tcPr>' + headerP("", "right", 24) + '</w:tc></w:tr></w:tbl></w:hdr>';
 
   const footerXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
     '<w:ftr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">' +
     '<w:p><w:pPr><w:bidi/><w:jc w:val="center"/><w:pBdr><w:top w:val="single" w:sz="6" w:color="B8C3C0" w:space="6"/></w:pBdr></w:pPr>' +
-    '<w:r><w:rPr><w:rFonts w:ascii="B Nazanin" w:hAnsi="B Nazanin" w:cs="B Nazanin"/><w:sz w:val="20"/><w:rtl/></w:rPr><w:t>صفحه </w:t></w:r>' +
+    '<w:r><w:rPr><w:rFonts w:ascii="B Nazanin" w:hAnsi="B Nazanin" w:cs="B Nazanin"/><w:sz w:val="20"/><w:szCs w:val="20"/><w:rtl/></w:rPr><w:t xml:space="preserve">صفحه </w:t></w:r>' +
     '<w:r><w:fldChar w:fldCharType="begin" w:dirty="true"/></w:r><w:r><w:instrText xml:space="preserve"> PAGE </w:instrText></w:r>' +
     '<w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>1</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r>' +
     '<w:r><w:t xml:space="preserve"> از </w:t></w:r><w:r><w:fldChar w:fldCharType="begin" w:dirty="true"/></w:r><w:r><w:instrText xml:space="preserve"> NUMPAGES </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>1</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r>' +
@@ -139,7 +143,7 @@ export function buildContractDocx(markup: string): Blob {
   const documentXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
     '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
     '<w:body>' + content.join("") +
-    '<w:sectPr><w:headerReference w:type="default" r:id="rIdHeader"/><w:footerReference w:type="default" r:id="rIdFooter"/>' +
+    '<w:sectPr>' + (headerMeta || projectName ? '<w:headerReference w:type="default" r:id="rIdHeader"/>' : '') + '<w:footerReference w:type="default" r:id="rIdFooter"/>' +
     '<w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1500" w:right="1050" w:bottom="1250" w:left="1050" w:header="520" w:footer="520" w:gutter="0"/><w:pgNumType w:start="1"/><w:bidi/></w:sectPr>' +
     '</w:body></w:document>';
 

@@ -2555,3 +2555,29 @@ body{background:#e8edf3!important}
   .app-shell .record-card-actions button,
   .app-shell .amendment-card-actions button{font-size:10.5px;padding:8px 3px}
 }
+
+/* Keep the compact module strip scrollable after the desktop theme overrides. */
+@media(max-width:680px){
+  .app-shell .sidebar{overflow-x:auto;overflow-y:hidden;max-width:100%;overscroll-behavior-inline:contain}
+  .app-shell .sidebar .side-link{flex:0 0 auto;width:auto}
+  .app-shell .contract-builder-panel .scope-choice-card{min-width:0;max-width:100%;overflow-wrap:anywhere}
+  .app-shell .contract-builder-panel .scope-choice-card button{min-width:0;max-width:100%}
+}
+.app-shell fieldset.form-grid{min-width:0;margin:0;border:0}
+@media(min-width:681px){
+  .app-shell .sidebar{overflow-y:auto;max-height:100vh;position:sticky;top:0}
+  .app-shell .side-caption{color:#d7e6ed;font-size:12px;font-weight:700}
+}
+.app-shell .contract-builder-panel,
+.app-shell .contract-builder-panel > section,
+.app-shell .contract-builder-panel .advanced-card{min-width:0;max-width:100%}
+@media(max-width:680px){
+  .app-shell .contract-builder-panel .contract-document .doc-head{display:flex;flex-direction:column;overflow-wrap:anywhere}
+  .app-shell .contract-builder-panel .contract-document .signatures{grid-template-columns:1fr}
+  .app-shell .contract-builder-panel .contract-document .meta{table-layout:fixed}
+}
+.app-shell .contract-document table.meta :is(td,th){white-space:normal!important;overflow-wrap:anywhere;word-break:normal}
+
+.indicator-entry{display:flex;align-items:center;gap:10px;width:100%;margin:0 0 16px;padding:14px 18px;font:inherit;font-weight:700;color:#115e59;background:#edf9f7;border:1px solid #addbd4;border-radius:14px;cursor:pointer;text-align:right}
+.indicator-entry:hover{background:#dff5f0}.indicator-entry span{font-size:.87em;font-weight:400}.indicator-entry svg:last-child{margin-inline-start:auto;transform:rotate(180deg)}
+@media(max-width:600px){.indicator-entry span{display:none}}
