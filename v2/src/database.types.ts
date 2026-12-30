@@ -54,6 +54,12 @@ export type Database = {
           updated_at: string
           base_amount: number
           coefficient: number
+          import_data: Json
+          reported_amount: number | null
+          claimed_amount: number | null
+          submission_date: string | null
+          approval_date: string | null
+          progress_bill_end_id: string | null
         }
         Insert: {
           id?: string
@@ -70,6 +76,12 @@ export type Database = {
           updated_at?: string
           base_amount?: number
           coefficient?: number
+          import_data?: Json
+          reported_amount?: number | null
+          claimed_amount?: number | null
+          submission_date?: string | null
+          approval_date?: string | null
+          progress_bill_end_id?: string | null
         }
         Update: {
           id?: string
@@ -86,10 +98,17 @@ export type Database = {
           updated_at?: string
           base_amount?: number
           coefficient?: number
+          import_data?: Json
+          reported_amount?: number | null
+          claimed_amount?: number | null
+          submission_date?: string | null
+          approval_date?: string | null
+          progress_bill_end_id?: string | null
         }
         Relationships: [
           {"foreignKeyName":"adjustments_company_id_fkey","columns":["company_id"],"isOneToOne":false,"referencedRelation":"companies","referencedColumns":["id"]},
           {"foreignKeyName":"adjustments_contract_id_company_id_fkey","columns":["contract_id","company_id"],"isOneToOne":false,"referencedRelation":"contracts","referencedColumns":["id","company_id"]},
+          {"foreignKeyName":"adjustments_end_bill_company_fk","columns":["progress_bill_end_id","company_id"],"isOneToOne":false,"referencedRelation":"progress_bills","referencedColumns":["id","company_id"]},
           {"foreignKeyName":"adjustments_progress_bill_id_company_id_fkey","columns":["progress_bill_id","company_id"],"isOneToOne":false,"referencedRelation":"progress_bills","referencedColumns":["id","company_id"]},
         ]
       }
@@ -723,7 +742,7 @@ export type Database = {
           title: string
           contract_kind: string
           counterparty_entity_id: string | null
-          contract_amount: number
+          contract_amount: number | null
           currency: string
           sign_date: string | null
           start_date: string | null
@@ -736,6 +755,7 @@ export type Database = {
           contract_role: string
           contract_data: Json
           generated_contract_text: string | null
+          internal_no: string | null
         }
         Insert: {
           id?: string
@@ -747,7 +767,7 @@ export type Database = {
           title: string
           contract_kind?: string
           counterparty_entity_id?: string | null
-          contract_amount?: number
+          contract_amount?: number | null
           currency?: string
           sign_date?: string | null
           start_date?: string | null
@@ -760,6 +780,7 @@ export type Database = {
           contract_role?: string
           contract_data?: Json
           generated_contract_text?: string | null
+          internal_no?: string | null
         }
         Update: {
           id?: string
@@ -771,7 +792,7 @@ export type Database = {
           title?: string
           contract_kind?: string
           counterparty_entity_id?: string | null
-          contract_amount?: number
+          contract_amount?: number | null
           currency?: string
           sign_date?: string | null
           start_date?: string | null
@@ -784,6 +805,7 @@ export type Database = {
           contract_role?: string
           contract_data?: Json
           generated_contract_text?: string | null
+          internal_no?: string | null
         }
         Relationships: [
           {"foreignKeyName":"contracts_company_id_fkey","columns":["company_id"],"isOneToOne":false,"referencedRelation":"companies","referencedColumns":["id"]},
@@ -1068,7 +1090,7 @@ export type Database = {
           period_start: string | null
           period_end: string | null
           gross_amount: number
-          deductions: number
+          deductions: number | null
           net_amount: number | null
           status: string
           submission_date: string | null
@@ -1077,6 +1099,11 @@ export type Database = {
           created_by: string | null
           created_at: string
           updated_at: string
+          import_data: Json
+          claimed_amount: number | null
+          paid_amount: number | null
+          payment_date: string | null
+          materials_amount: number | null
         }
         Insert: {
           id?: string
@@ -1088,7 +1115,7 @@ export type Database = {
           period_start?: string | null
           period_end?: string | null
           gross_amount?: number
-          deductions?: number
+          deductions?: number | null
           net_amount?: never
           status?: string
           submission_date?: string | null
@@ -1097,6 +1124,11 @@ export type Database = {
           created_by?: string | null
           created_at?: string
           updated_at?: string
+          import_data?: Json
+          claimed_amount?: number | null
+          paid_amount?: number | null
+          payment_date?: string | null
+          materials_amount?: number | null
         }
         Update: {
           id?: string
@@ -1108,7 +1140,7 @@ export type Database = {
           period_start?: string | null
           period_end?: string | null
           gross_amount?: number
-          deductions?: number
+          deductions?: number | null
           net_amount?: never
           status?: string
           submission_date?: string | null
@@ -1117,6 +1149,11 @@ export type Database = {
           created_by?: string | null
           created_at?: string
           updated_at?: string
+          import_data?: Json
+          claimed_amount?: number | null
+          paid_amount?: number | null
+          payment_date?: string | null
+          materials_amount?: number | null
         }
         Relationships: [
           {"foreignKeyName":"progress_bills_company_id_fkey","columns":["company_id"],"isOneToOne":false,"referencedRelation":"companies","referencedColumns":["id"]},

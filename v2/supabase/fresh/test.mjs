@@ -46,6 +46,43 @@ try {
   const bill=await scalar("insert into public.progress_bills(company_id,project_id,contract_id,deductions) values($1,$2,$3,5) returning id v",[company,two,parent]);
   await db.query("insert into public.progress_bill_items(company_id,progress_bill_id,description,quantity,unit_price) values($1,$2,'Item',4,20)",[company,bill]);
   assert.equal(await scalar("select net_amount::int v from public.progress_bills"),75);
+  const imported = await scalar(`insert into public.contracts(company_id,project_id,contract_no,
+    internal_no,title,contract_amount,contract_data) values($1,$2,'S-77','GHK-400-1234',
+    'Imported',null,'{"reservedNumbers":["GHP-401-1234-999","GHP-401-5678-8000"]}') returning id v`,[company,two]);
+  assert.equal(await scalar("select contract_amount v from public.contracts where id=$1",[imported]),null);
+  const importedNo = () => scalar("select public.next_subcontract_no($1,$2,'402') v",[company,imported]);
+  assert.equal(await importedNo(),"GHP-402-1234-1000");
+  const child = await scalar(`insert into public.contracts(company_id,project_id,parent_contract_id,contract_role,
+    contract_kind,contract_no,internal_no,title) values($1,$2,$3,'downstream','subcontract',
+    'GHP-401-1234-1020','GHP-401-1234-1005','Example') returning id v`,[company,two,imported]);
+  assert.equal(await importedNo(),"GHP-402-1234-1021");
+  await db.query("update public.contracts set internal_no='GHP-402-1234-1080' where id=$1",[child]);
+  assert.equal(await importedNo(),"GHP-402-1234-1081");
+  const addBill = id => scalar(`insert into public.progress_bills(company_id,project_id,
+    contract_id,gross_amount,claimed_amount,paid_amount,materials_amount,payment_date,deductions,import_data)
+    values($1,$2,$3,30,40,12,9,'2025-03-20',null,'{}') returning id v`,[company,two,id]);
+  const last = await addBill(parent);
+  const other = await addBill(imported);
+  assert.equal(await scalar("select net_amount v from public.progress_bills where id=$1",[last]),null);
+  const adjustment = await scalar(`insert into public.adjustments(company_id,contract_id,progress_bill_id,
+    progress_bill_end_id,index_period,reported_amount,claimed_amount,submission_date,approval_date,import_data)
+    values($1,$2,$3,$4,'Range',130.75,150,'2025-04-01','2025-04-02','{}') returning id v`,[company,parent,bill,last]);
+  const adjusted = () => scalar("select adjusted_amount::text v from public.adjustments where id=$1",[adjustment]);
+  assert.equal(await adjusted(),"130.75");
+  await db.query("update public.adjustments set reported_amount=0,base_amount=100,base_index=20,current_index=30 where id=$1",[adjustment]);
+  assert.equal(await adjusted(),"0.00");
+  await db.query("update public.adjustments set reported_amount=null where id=$1",[adjustment]);
+  assert.equal(await adjusted(),"50.00");
+  await db.query("update public.adjustments set coefficient=0.95 where id=$1",[adjustment]);
+  assert.equal(await adjusted(),"47.50");
+  const invalidRange = (query,params) => assert.rejects(db.query(query,params),e=>e.code==="23514");
+  await invalidRange("update public.adjustments set progress_bill_end_id=$1 where id=$2",[other,adjustment]);
+  await invalidRange("update public.adjustments set contract_id=$1 where id=$2",[imported,adjustment]);
+  await invalidRange("update public.adjustments set progress_bill_id=null where id=$1",[adjustment]);
+  await invalidRange("update public.progress_bills set contract_id=$1 where id=$2",[imported,last]);
+  await invalidRange("insert into public.adjustments(company_id,contract_id,progress_bill_id,progress_bill_end_id,index_period) values($1,$2,$3,$4,'rejected')",[company,parent,other,last]);
+  assert.equal(await count("public.adjustments"),1);
+  console.log("PASS native amounts, bill ranges, formula fallback and reserved numbering");
   const save = data=>scalar("select public.save_indicator_changes($1,$2) v",[company,JSON.stringify(data)]);
   const entry = {op:"insert",ledger:"contracts",revision:0,entry_key:"C",project_id:two,payload:{id:"C",internalNo:"01"}};
   assert.equal(await save([entry]),1);
@@ -62,6 +99,7 @@ try {
   await db.query("insert into public.project_members(company_id,project_id,user_id) values($1,$2,$3)",[company,one,viewer]);
   await db.query("insert into storage.objects(bucket_id,name) values('contract-amendments',$1),('project-documents',$2),('project-documents',$3)",[company+"/"+amendment+"/signed.pdf",company+"/"+one+"/a/ok.pdf",company+"/"+two+"/b/other.pdf"]);
   await asUser(viewer);
+  assert.equal(await count("public.adjustments"),0);
   assert.equal(await count("public.projects"),1);
   assert.equal(await scalar("select name v from public.projects"),"One");
   assert.equal(await count("storage.objects"),1);
