@@ -39,3 +39,5 @@ migrations/20261226122006_add_amendment_builder_data.sql
 migrations/20261230090000_company_indicators.sql
 migrations/20261230130000_company_continuity.sql
 migrations/20261230131000_retire_direct_deletion.sql
+migrations/20261230160000_native_contract_records.sql
+migrations/20261230160100_import_restore_points.sql

@@ -14,7 +14,6 @@ export function Entrance({children}:{children:ReactNode}){
     <div className="blueprint" aria-hidden="true">
       <div className="plan-art"/>
       <div className="plan-key"><i/>مدیریت پروژه‌های عمرانی</div>
-      <div className="plan-scale"><span/>۰<span/>۵<span/>۱۰<span/>۱۵<span/>۲۰</div>
     </div>
   </main>
 }

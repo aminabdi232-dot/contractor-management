@@ -21,7 +21,7 @@ export function CompanyRecords({companyId}:{companyId:string}){
  }
  const project=(id:string|null)=>records?.projects.find(p=>p.id===id)?.name;
  return <section className="records-panel">
-   <div className="records-head"><h2>دفتر و سوابق شرکت</h2><button className="outline-button" type="button" onClick={()=>{setMessage("");setRevision(n=>n+1)}}>به‌روزرسانی</button></div>
+   <div className="records-head"><h2>سوابق شرکت</h2><button className="outline-button" type="button" onClick={()=>{setMessage("");setRevision(n=>n+1)}}>به‌روزرسانی</button></div>
    {message&&<p role="status">{message}</p>}
    {!records&&!message&&<p>در حال دریافت سوابق…</p>}
    {records&&<>

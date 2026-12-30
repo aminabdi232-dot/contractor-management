@@ -19,6 +19,10 @@ assert.equal(validateConfig(config).supabaseUrl,"https://test.invalid");
 for(const invalid of [{supabaseUrl:"http://test.invalid"},{publishableKey:"sb_secret_test"},{publishableKey:"xx."+Buffer.from('{"role":"service_role"}').toString('base64')+".yy"}])assert.throws(()=>validateConfig({...config,...invalid}));
 const app=readFileSync("src/App.tsx","utf8");
 assert(!app.includes("delete_company_as_owner"));
+const workspace=readFileSync("src/Workspace.tsx","utf8");
+assert(!/SiteLedger|company_indicators|دفتر قراردادها|دفتر تعدیل/.test(app+workspace));
+for(const key of ["contracts","progress_bills","adjustments"])assert(workspace.includes(key));
+assert(app.includes("progress_bill_end_id")&&app.includes("reported_amount")&&app.includes("internal_no"));
 assert(!app.includes("storage.remove(filePaths"));
 console.log("PASS public config, secret rejection, contract rules, no client-side bulk purge");
 

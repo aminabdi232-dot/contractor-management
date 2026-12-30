@@ -1,16 +1,16 @@
 import {useEffect,useRef,useState,useMemo,Component,type ReactNode} from "react";
-import {ArrowUpLeft, BookOpen, Calculator, ChevronLeft, FileCheck2, FolderKanban, Search, X, WifiOff, RotateCw, type LucideIcon} from "lucide-react";
+import {ArrowUpLeft, Landmark, Calculator, ChevronLeft, FileCheck2, BriefcaseBusiness, Search, X, WifiOff, RotateCw, type LucideIcon} from "lucide-react";
 import {supabase} from "./supabase";
 import {persianCount, searchText} from "./workspaceData";
 
-type Link={id:string;title:string;icon:LucideIcon;desc:string;ledger?:boolean};
+type Link={id:string;title:string;icon:LucideIcon;desc:string;upstream?:boolean};
 const shortcuts:Link[]=[
-  {id:"projects",title:"پروژه‌ها",desc:"پرونده‌های پروژه",icon:FolderKanban},
-  {id:"contracts",title:"دفتر قراردادها",desc:"ردیف‌های دفتر شماره قراردادها",icon:BookOpen,ledger:true},
-  {id:"billing",title:"دفتر صورت‌وضعیت",desc:"صورت‌وضعیت‌های کارکرد",icon:FileCheck2,ledger:true},
-  {id:"adjustment",title:"دفتر تعدیل",desc:"صورت‌وضعیت‌های تعدیل",icon:Calculator,ledger:true}
+  {id:"contracts",title:"قرارداد با کارفرما",desc:"قراردادهای اصلی",icon:Landmark,upstream:true},
+  {id:"subcontractors",title:"پیمانکاران جزء",desc:"قراردادهای پیمانکاران جزء",icon:BriefcaseBusiness},
+  {id:"billing",title:"صورت‌وضعیت‌ها",desc:"صورت‌وضعیت‌های کارکرد",icon:FileCheck2},
+  {id:"adjustment",title:"تعدیل‌ها",desc:"صورت‌وضعیت‌های تعدیل",icon:Calculator}
 ];
-type Go=(id:string,ledger?:boolean)=>void;
+type Go=(id:string,upstream?:boolean)=>void;
 type Links={allowed:Link[];go:Go};
 export function Overview({companyId,allowed,go}:Links&{companyId:string}){
   const [values,set]=useState<Record<string,number|null>>({});
@@ -25,10 +25,11 @@ export function Overview({companyId,allowed,go}:Links&{companyId:string}){
       void (async()=>{
         let value=null;
         try{
-          const q=entry.ledger
-            ?supabase.from("company_indicators").select("entry_key",{head:true,count:"exact"}).eq("ledger",entry.id)
-            :supabase.from("projects").select("id",{head:true,count:"exact"});
-          const {count,error}=await q.eq("company_id",companyId);
+          const table=entry.id==="billing"?"progress_bills":entry.id==="adjustment"?"adjustments":"contracts";
+          let q=supabase.from(table).select("id",{head:true,count:"exact"}).eq("company_id",companyId);
+          if(entry.id==="contracts")q=q.eq("contract_role","upstream");
+          if(entry.id==="subcontractors")q=q.eq("contract_kind","subcontract").eq("contract_role","downstream");
+          const {count,error}=await q;
           if(!error&&typeof count==="number")value=count;
         }catch{/* Leave count unknown; never report an outage as zero. */}
         if(current)set(v=>({...v,[entry.id]:value}));
@@ -37,9 +38,9 @@ export function Overview({companyId,allowed,go}:Links&{companyId:string}){
     return ()=>{current=false};
   },[companyId,mask,revision]);
   if(!items.length)return null;
-  return <section className="totals" aria-label="خلاصه پروژه‌ها و دفاتر">
-    {items.map(({id,title,icon:Icon,ledger,desc})=>
-      <button key={id} className={"summary-link tone-"+id} onClick={()=>go(id,ledger)} title={desc}>
+  return <section className="totals" aria-label="خلاصه قراردادها و صورت‌وضعیت‌ها">
+    {items.map(({id,title,icon:Icon,upstream,desc})=>
+      <button key={id} className={"summary-link tone-"+(id==="subcontractors"?"projects":id)} onClick={()=>go(id,upstream)} title={desc}>
         <span className="summary-icon"><Icon size={22} strokeWidth={1.8}/></span>
         <span className="summary-title">{title}</span>
         <strong>{values[id]===undefined?"…":values[id]===null?"—":persianCount(values[id]!)}</strong>
@@ -55,13 +56,13 @@ export function QuickFind({allowed,go}:Links){
   const [value,setValue]=useState("");
   const [index,focus]=useState(0);
   const options=useMemo(()=>{
-    const list=[...shortcuts.filter(x=>x.ledger&&allowed.some(a=>a.id===x.id)),...allowed];
+    const list=[...shortcuts.filter(x=>x.upstream&&allowed.some(a=>a.id===x.id)),...allowed];
     const query=searchText(value);
-    return list.filter(x=>searchText(x.title+" "+x.desc+(x.ledger?" اکسل":"")).includes(query))
+    return list.filter(x=>searchText(x.title+" "+x.desc).includes(query))
       .sort((a,b)=>Number(searchText(b.title).startsWith(query))-Number(searchText(a.title).startsWith(query)));
   },[value,allowed]);
   const open=()=>{setValue("");focus(0);dialog.current?.showModal();input.current?.focus()};
-  const choose=(x:Link)=>{dialog.current?.close();go(x.id,x.ledger)};
+  const choose=(x:Link)=>{dialog.current?.close();go(x.id,x.upstream)};
   useEffect(()=>{
     function key(e:KeyboardEvent){
       if((e.metaKey||e.ctrlKey)&&e.code==="KeyK"){
@@ -74,8 +75,8 @@ export function QuickFind({allowed,go}:Links){
   },[]);
   useEffect(()=>{if(dialog.current?.open)document.getElementById("dest-"+index)?.scrollIntoView({block:"nearest"})},[index,value]);
   return <>
-    <button className="find-open" onClick={open} aria-label="جست‌وجوی بخش‌ها" aria-keyshortcuts="Control+k Meta+k"><Search size={18}/><span>جست‌وجوی بخش‌ها و دفاتر</span><kbd dir="ltr">Ctrl K</kbd></button>
-    <dialog ref={dialog} className="quick-dialog" aria-label="جست‌وجوی بخش‌ها و دفاتر" onClick={e=>{if(e.target===dialog.current)dialog.current?.close()}}>
+    <button className="find-open" onClick={open} aria-label="جست‌وجوی بخش‌ها" aria-keyshortcuts="Control+k Meta+k"><Search size={18}/><span>جست‌وجوی بخش‌های سامانه</span><kbd dir="ltr">Ctrl K</kbd></button>
+    <dialog ref={dialog} className="quick-dialog" aria-label="جست‌وجوی بخش‌های سامانه" onClick={e=>{if(e.target===dialog.current)dialog.current?.close()}}>
       <div className="quick-query"><Search size={20}/><input autoComplete="off" ref={input} value={value}
         aria-label="نام بخش" placeholder="نام بخش را بنویسید" role="combobox" aria-controls="destinations"
         aria-expanded="true" aria-activedescendant={options[index]?"dest-"+index:undefined}
@@ -87,7 +88,7 @@ export function QuickFind({allowed,go}:Links){
         <button aria-label="بستن" onClick={()=>dialog.current?.close()}><X size={20}/></button>
       </div>
       <div className="destinations" id="destinations" role="listbox" aria-label="نتیجهٔ جست‌وجو">
-        {options.map((x,i)=><button role="option" key={x.id+(x.ledger?"-ledger":"")} id={"dest-"+i} tabIndex={-1}
+        {options.map((x,i)=><button role="option" key={x.id+(x.upstream?"-upstream":"")} id={"dest-"+i} tabIndex={-1}
           aria-selected={index===i} onClick={()=>choose(x)}><x.icon size={18}/>{x.title}<ChevronLeft size={16}/></button>)}
         {!options.length&&<p>بخشی با این نام پیدا نشد.</p>}
       </div>

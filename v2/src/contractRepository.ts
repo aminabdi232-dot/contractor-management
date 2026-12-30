@@ -6,8 +6,8 @@ export async function fetchBuilder(companyId:string){
   typedDb.from("companies").select("id,name,legal_name,national_id,registration_no,economic_code,address").eq("id",companyId).maybeSingle(),
   typedDb.from("entities").select("id,display_name,entity_type,national_id,registration_no,economic_code,address").eq("company_id",companyId).order("display_name"),
   typedDb.from("projects").select("id,name").eq("company_id",companyId).order("name"),
-  typedDb.from("contracts").select("id,contract_no,title,project_id").eq("company_id",companyId).eq("contract_role","upstream").order("contract_no"),
-  typedDb.from("contracts").select("id,contract_no,title,status,contract_amount,contract_data,generated_contract_text,start_date,end_date,counterparty_entity_id,parent_contract_id,project_id,created_at,updated_at,sign_date,currency,description").eq("company_id",companyId).eq("contract_role","downstream").order("created_at",{ascending:false})
+  typedDb.from("contracts").select("id,contract_no,internal_no,title,project_id").eq("company_id",companyId).eq("contract_role","upstream").order("contract_no"),
+  typedDb.from("contracts").select("id,contract_no,internal_no,title,status,contract_amount,contract_data,generated_contract_text,start_date,end_date,counterparty_entity_id,parent_contract_id,project_id,created_at,updated_at,sign_date,currency,description").eq("company_id",companyId).eq("contract_role","downstream").order("created_at",{ascending:false})
  ]);
 }
 export async function nextSubcontract(companyId:string,parentId:string,parentNo?:string|null){
