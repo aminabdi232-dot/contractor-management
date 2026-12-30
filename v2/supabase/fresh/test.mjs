@@ -32,6 +32,7 @@ try {
   assert.equal(await scalar("select has_function_privilege('anon','public.delete_company_as_owner(uuid)','execute') v"),false);
   console.log("PASS direct deletion RPC is unavailable to owners and anonymous clients");
   await denied(db.query("truncate public.contracts cascade"));
+  await denied(db.query("select * from private.import_restore_points"));
   await denied(db.query("update public.companies set name='outside rpc'"));
   await db.query("update public.companies set project_access_mode='assigned' where id=$1",[company]);
   const project = name => scalar("insert into public.projects(company_id,name) values($1,$2) returning id v",[company,name]);
