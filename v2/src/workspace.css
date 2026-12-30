@@ -489,3 +489,7 @@ th[aria-sort]:not([aria-sort=none]) .sort-cell{color:var(--accent)}
 .records-content .table-scroll th,.records-content .table-scroll td{overflow-wrap:anywhere}
 .records-content .row-actions{flex-wrap:wrap;min-width:150px;max-width:225px;gap:6px;align-items:center}
 .records-content .row-actions button{white-space:nowrap}
+.legal-template-banner{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:13px 15px;margin-bottom:16px;border:1px solid var(--accent-line,#d9e1eb);border-radius:11px;background:var(--accent-pale,#eef3f8);color:var(--accent-ink,#253d52)}
+.legal-template-banner>div{display:grid;gap:4px}.legal-template-banner small{font-weight:500}.legal-template-banner>span{white-space:nowrap;font-size:12px}
+.legal-review-note{border:1px solid #e4d6b1;border-radius:10px;background:#fffbf0;padding:12px 15px;margin:12px 0;color:#6b5429;font-size:13px;line-height:1.75}.legal-review-note p{margin:5px 0}
+@media(max-width:500px){.legal-template-banner{align-items:flex-start;flex-direction:column}}
