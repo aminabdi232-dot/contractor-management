@@ -1,0 +1,55 @@
+{
+  "name": "engineering-management-v2",
+  "version": "0.1.0",
+  "description": "Windows client for the engineering management system",
+  "private": true,
+  "author": "Engineering V2",
+  "main": "main.cjs",
+  "scripts": {
+    "test": "node --test test.cjs",
+    "start": "node stage.cjs --dev && electron .",
+    "dist:win": "npm test && node stage.cjs && electron-builder --win nsis --x64 --publish never"
+  },
+  "devDependencies": {
+    "electron": "45.8.3",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "com.github.aminabdi232-dot.contractor-management.v2",
+    "productName": "Engineering V2",
+    "asar": true,
+    "files": [
+      "main.cjs",
+      "preload.cjs",
+      "policy.cjs",
+      "web/**/*"
+    ],
+    "directories": {
+      "output": "release"
+    },
+    "win": {
+      "target": "nsis"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowElevation": false,
+      "allowToChangeInstallationDirectory": true,
+      "deleteAppDataOnUninstall": false
+    },
+    "electronFuses": {
+      "runAsNode": false,
+      "enableCookieEncryption": true,
+      "enableNodeOptionsEnvironmentVariable": false,
+      "enableNodeCliInspectArguments": false,
+      "onlyLoadAppFromAsar": true,
+      "enableEmbeddedAsarIntegrityValidation": true
+    }
+  },
+  "overrides": {
+    "tar@7": "8.2.3",
+    "semver@7": "7.8.6",
+    "minimatch@9": "11.0.31",
+    "minimatch@10": "11.0.31"
+  }
+}
