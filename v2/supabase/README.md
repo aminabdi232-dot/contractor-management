@@ -2,12 +2,16 @@
 
 This folder documents the V2 database model for the contractor/project management system.
 
-## Current baseline
+## Clean installation and existing installations
+
+Use [the ordered installation and test instructions](fresh/README.md) for a new, empty Supabase instance. The fresh installer validates its target and assembles one transaction from an explicit manifest. Existing installations require schema comparison, backups, and individually reviewed incremental migrations. The replay does not migrate application data, users or files.
+
+## Historical baseline
 
 - `schema_snapshot.sql` is a generated snapshot of the V2 tables, constraints, indexes, RLS policies, functions, grants and triggers as applied to the connected Supabase project on 2026-12-20.
 - The connected project already had legacy tables from the earlier prototype. The V2 schema was added alongside them; no legacy tables or user records were deleted.
 - The application uses the `public` schema for data and a non-exposed `private` schema for security helper functions.
-- Every V2 business table is protected by RLS. Company membership and role/module permissions are checked in the database, not trusted to the browser. Project membership records are modeled; project-by-project RLS restrictions and the user invitation flow remain part of the next security phase.
+- Every V2 business table is protected by RLS. Company membership and role/module permissions are checked in the database, not trusted to the browser. Project-scoped policies and company invitations are included in the migration history.
 
 ## Core data model
 
@@ -32,14 +36,14 @@ This folder documents the V2 database model for the contractor/project managemen
 
 ## Important deployment note
 
-The snapshot is a reference baseline for a clean V2 database. Do not execute it against the already-provisioned connected project as a routine update. Future changes should be created as timestamped Supabase migrations and applied through the Supabase CLI/MCP workflow.
+The old snapshot omits later changes and has dependency-order problems. Do not execute it as an installer or update. Future changes should be created as timestamped Supabase migrations and applied through the Supabase CLI/MCP workflow.
 
 The frontend only contains a Supabase Publishable key. Never put a Supabase Secret or Service Role key in browser code.
 
 ## Production security checklist
 
 - Enable Supabase Auth's leaked-password protection in the project's Auth password security settings before production use. The current Supabase security advisor reports this setting as disabled.
-- Project-level membership restrictions and invitation/acceptance workflows are not yet enabled. Current database authorization enforces company membership and role/module permissions.
+- Exercise company and assigned-project policies with test users from separate companies. Verify invitation expiry and acceptance against the configured Auth service.
 - Configure a production domain and add it to Supabase Auth's allowed redirect URLs before enabling email-based recovery or magic-link flows.
 
 ## Current deployment additions
@@ -53,11 +57,7 @@ The frontend only contains a Supabase Publishable key. Never put a Supabase Secr
 
 ## One-time Auth dashboard configuration
 
-Before sending invitations or using email sign-up, open Supabase Dashboard → Authentication → URL Configuration and set the Site URL to:
-
-`https://aminabdi232-dot.github.io/contractor-management/v2/`
-
-Add the same URL (and, if needed, its wildcard path) to the Redirect URLs allow-list. Then open Authentication → Security and enable leaked-password protection. These Auth security controls are not exposed through the connected database deployment tools, so they remain dashboard-side settings.
+Set the Site URL and allow-listed redirect to the canonical deployment URL, including its application subpath. Configure that URL as `APP_INVITATION_REDIRECT_URL` on the invitation function before deployment. Review shared Auth consumers before changing a project-wide default. Then open Authentication → Security and enable leaked-password protection. These Auth security controls are not exposed through the connected database deployment tools, so they remain dashboard-side settings.
 
 ## Operational notes
 
