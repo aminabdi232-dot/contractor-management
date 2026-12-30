@@ -1,3 +1,4 @@
+import {sourceFacts} from "./sourceFacts";
 import {calculateContractDuration} from "./jalali";
 import {currencyLabel,updateDraftClauses} from "./contractPresentation";
 import {searchText,persianCount} from "./workspaceData";
@@ -188,7 +189,7 @@ function recordedMarkup(row:any,details:ReturnType<typeof detailsOf>){
   ["حسن انجام کار",src.retention],["کسورات",src.deductions],["الحاقیه زمانی",src.timeAmendment],
   ["مناقصه",src.tenderNo],["فهرست بها",src.priceList],["مبنای تعدیل",src.adjustmentBase],
   ["ضرایب",src.coefficients],["یادداشت فایل",src.notes],["توضیحات",row.description!==src.notes?row.description:null],
-  ["منبع",src.source]
+  ["منبع فایل اولیه",src.source],...sourceFacts(row.contract_data.sourcePdf)
  ];
  const rows=entries.filter(([,v])=>v!=null&&v!=="").map(([k,v])=>
   "<tr><th scope='row'>"+escapePdfHtml(k)+"</th><td><bdi>"+escapePdfHtml(v)+"</bdi></td></tr>").join("");

@@ -132,7 +132,7 @@ const modules: ModuleDef[] = [
   ]},
   { id: "subcontractors", title: "پیمانکاران جزء", desc: "قراردادهای واگذاری و پیمانکاران جزء", icon: BriefcaseBusiness, table: "contracts", filter:{field:"contract_kind",value:"subcontract"}, fixed:{contract_kind:"subcontract"}, columns: ["contract_no","parent_contract_id","title","counterparty_entity_id","contract_amount","status"], fields: [
     {name:"contract_no",label:"شماره قرارداد جزء"},{name:"internal_no",label:"شماره ثبت داخلی"},{name:"title",label:"موضوع واگذاری",required:true},{name:"project_id",label:"پروژه",type:"select",lookup:"projects"},{name:"parent_contract_id",label:"قرارداد مادر",type:"select",lookup:"contracts"},
-    {name:"counterparty_entity_id",label:"پیمانکار جزء",type:"select",lookup:"entities"},{name:"contract_amount",label:"مبلغ قرارداد",type:"number"},{name:"start_date",label:"تاریخ شروع",type:"date"},{name:"end_date",label:"تاریخ پایان",type:"date"},
+    {name:"counterparty_entity_id",label:"پیمانکار جزء",type:"select",lookup:"entities"},{name:"contract_amount",label:"مبلغ قرارداد",type:"number"},{name:"sign_date",label:"تاریخ امضا",type:"date"},{name:"start_date",label:"تاریخ شروع",type:"date"},{name:"end_date",label:"تاریخ پایان",type:"date"},
     {name:"status",label:"وضعیت",type:"select",options:[{value:"draft",label:"پیش‌نویس"},{value:"active",label:"فعال"},{value:"suspended",label:"تعلیق"},{value:"completed",label:"تکمیل‌شده"},{value:"terminated",label:"خاتمه‌یافته"},{value:"closed",label:"مختومه"}]},{name:"description",label:"توضیحات",type:"textarea"}
   ]},
   { id: "quality", title: "کنترل کیفیت", desc: "بازرسی، عدم انطباق و سوابق کنترل کیفیت", icon: BadgeCheck, table: "quality_records", columns: ["record_no","title","inspection_type","inspected_at","inspector","status"], fields: [
@@ -668,7 +668,7 @@ export default function App() {
     if(!company)return;
     const newTitle=String(row.title||"قرارداد")+" - نسخه جدید";
     const sourceData:any=row.contract_data&&typeof row.contract_data==="object"?JSON.parse(JSON.stringify(row.contract_data)):{};
-    delete sourceData.sourceExcel;delete sourceData.reservedNumbers;delete sourceData.reservedEntries;
+    delete sourceData.sourcePdf;delete sourceData.sourceExcel;delete sourceData.reservedNumbers;delete sourceData.reservedEntries;
     if(sourceData.form)sourceData.form={...sourceData.form,contract_no:"",title:newTitle,sign_date:"",parent_contract_id:parentId||""};
     const sourceText=String(row.generated_contract_text||"");
     const generatedText=sourceText?sourceText.split(String(row.title||"")).join(newTitle):null;

@@ -15,3 +15,19 @@
 .records-content:is([data-records="billing"],[data-records="adjustment"],[data-records="contracts"],[data-records="subcontractors"]) .row-actions{display:flex;flex-wrap:wrap;min-width:132px;gap:4px}
 .records-content:is([data-records="billing"],[data-records="adjustment"],[data-records="contracts"],[data-records="subcontractors"]) .sort-cell{text-align:start;line-height:1.5}
 .records-content :is(td[data-field$="_amount"],td[data-field="period_end"],td[data-field="approval_date"])>span{white-space:nowrap;font-variant-numeric:tabular-nums}
+
+.pdf-source,.pdf-offer{min-width:0;max-width:100%;overflow-wrap:anywhere}
+.pdf-source dl{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.pdf-source dl>div:nth-child(n+3){grid-column:1/-1}
+.pdf-source dd{white-space:pre-line;font-weight:500;line-height:2;margin:0}
+.source-flag,.source-warning{background:#fff1d2;color:#874100;border-radius:8px;padding:4px 9px}
+.source-flag{display:inline-block;margin-inline-start:10px;font-size:12px}
+.source-warning :is(dt,dd){color:inherit}
+.pdf-offer{grid-column:1/-1;padding-block:12px}
+.app-shell .pdf-offer>strong{font-size:16px;color:var(--accent-ink)}
+.offer-lines{max-width:100%;overflow:auto;border:1px solid var(--accent-line);border-radius:10px}
+.offer-lines table{border-collapse:collapse;width:100%;min-width:620px}
+.app-shell .module-workspace .offer-lines th{background:var(--accent-ink)!important;color:white!important}
+.offer-lines :is(th,td){padding:9px 12px;font-size:13px;text-align:right}
+.offer-lines td:not(:first-child){white-space:nowrap}
+@media(max-width:540px){.pdf-source dl{grid-template-columns:minmax(0,1fr)}}

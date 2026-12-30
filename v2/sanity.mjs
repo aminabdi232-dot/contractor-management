@@ -61,3 +61,10 @@ for (const id of moduleIDs) {
   assert(1.05/(.05+.2126*r+.7152*g+.0722*b)>=4.5,id+" has low contrast on module cards");
 }
 console.log("PASS stable module colors and white text contrast for "+moduleIDs.length+" modules");
+const {sourceFacts,displayInteger}=await tested("sourceFacts");
+assert.deepEqual(sourceFacts(undefined),[]);
+assert.deepEqual(sourceFacts({terms:[null,{}],warnings:"broken"}),[]);
+assert.equal(sourceFacts({terms:["الف","ب"]})[0][1],"الف\nب");
+assert.equal(displayInteger(1234),"۱٬۲۳۴");
+assert.equal(displayInteger(null),"—");
+assert(app.includes("delete sourceData.sourcePdf"));
