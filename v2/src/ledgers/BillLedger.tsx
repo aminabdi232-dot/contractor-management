@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { AlertCircle, Check, ChevronDown, ChevronUp, ClipboardList, Pencil, Plus, Printer, Search, Trash2, X } from "lucide-react";
 import type { BillEntry, LedgerProps } from "./types";
-import { billDate, billIndex, billText, calculateBills, digits, type BillKind, type BillResult } from "./billMath";
+import { billDate, billIndex, billText, calculateBills, digits, safeAmount, type BillKind, type BillResult } from "./billMath";
 import "./bills.css";
 
 type Props=LedgerProps<BillEntry> & {
@@ -10,7 +10,8 @@ type Props=LedgerProps<BillEntry> & {
   permissions?:Partial<Record<BillKind,Pick<LedgerProps<BillEntry>,"canCreate"|"canUpdate"|"canDelete">>>;
 };
 const kinds:BillKind[]=["work","adjustment"];
-const money=(n:number|null)=>n==null?"—":n.toLocaleString("fa-IR");
+const formatter=new Intl.NumberFormat("fa-IR",{maximumFractionDigits:8});
+const money=(n:number|null)=>n==null?"—":safeAmount(n)==null?"خارج از محدودهٔ دقیق":formatter.format(n);
 const fa=(s:string|number)=>String(s).replace(/[0-9]/g,x=>"۰۱۲۳۴۵۶۷۸۹"[+x]);
 const title=(k:BillKind)=>k==="work"?"کارکرد":"تعدیل";
 const label=(r:BillEntry)=> (r.kind==="work"?"صورت‌وضعیت ":"تعدیل ")+fa(r.no);
@@ -112,6 +113,7 @@ export function BillLedger(props:Props){
   const projectName=subset.find(r=>r.projectName)?.projectName;
   const series=useMemo(()=>calculateBills(available.filter(r=>r.kind===kind && billText(r.block)===billText(block))),[available,block,kind]);
   const statuses=unique(series.map(b=>b.row.status));
+  const term=billText(search).replace(/[٬,]/g,"");
   const visible=series.filter(b=>{
     const r=b.row;
     if(status&&status!==r.status)return false;
@@ -119,8 +121,8 @@ export function BillLedger(props:Props){
     if(filter==="review"&&!b.issues.length)return false;
     if(filter==="paid"&&!(r.paid!=null&&r.paid!==0))return false;
     if(filter==="missing"&&r.paid!=null)return false;
-    if(filter==="notice"&&r.notified)return false;
-    return !search||[label(r),r.no,r.related,r.start,r.end,r.sent,r.notified,r.paymentDate,r.status,r.source,r.claimed,r.approved,r.paid,r.materials].some(v=>v!=null&&billText(String(v)).includes(billText(search).replace(/[٬,]/g,"")));
+    if(filter==="notice"&&billDate(r.notified))return false;
+    return !term||[label(r),r.no,r.related,r.start,r.end,r.sent,r.notified,r.paymentDate,r.status,r.source,r.claimed,r.approved,r.paid,r.materials].some(v=>v!=null&&billText(String(v)).includes(term));
   });
   const reset=()=>{setStatus("");setFilter("");setSearch("");expand("");};
   const latest=visible.at(-1),confirmed=visible.filter(x=>x.confirmed).at(-1);
@@ -128,16 +130,16 @@ export function BillLedger(props:Props){
   const summary=[
     ["آخرین ادعای تجمعی",money(latest?.row.claimed??null),latest?label(latest.row):"بدون ردیف"],
     ["آخرین تأییدی مستند",money(confirmed?.row.approved??null),confirmed?label(confirmed.row):"مبلغ مستقل و ابلاغ لازم است"],
-    ["جمع خالص پرداخت ثبت‌شده",money(payments.length?payments.reduce((sum,b)=>sum+b.row.paid!,0):null),fa(payments.length)+" ردیف دارای مبلغ"],
+    ["جمع خالص پرداخت ثبت‌شده",money(payments.length?payments.reduce((sum,b)=>safeAmount(sum+b.row.paid!)??NaN,0):null),fa(payments.length)+" ردیف دارای مبلغ"],
     kind==="work"?["تأییدی بدون پای‌کار",money(confirmed?.withoutTotal??null),confirmed?"پای‌کار "+money(confirmed.row.materials):"بدون مبلغ مستند"]:
-      ["تعدیل بدون ابلاغ",fa(visible.filter(b=>!b.row.notified).length),"از "+fa(visible.length)+" ردیف نمایش‌داده‌شده"]
+      ["تعدیل بدون ابلاغ",fa(visible.filter(b=>!billDate(b.row.notified)).length),"از "+fa(visible.length)+" ردیف نمایش‌داده‌شده"]
   ];
   const open=(row:BillEntry)=>{setEditor(row);expand("");};
   const save=(item:BillEntry)=>{
     if(!editor||editor.kind!==kind||!(editor.id?access.canUpdate:access.canCreate))return;
     if(editor.id&&!rows.includes(editor)){notify("فهرست تغییر کرده است. ویرایش را دوباره باز کنید.");return;}
     item.projectName=available.find(r=>billText(r.block)===billText(item.block)&&r.projectName)?.projectName;
-    onChange(editor.id?rows.map(r=>r.id===item.id?item:r):[...rows,item]);
+    if(onChange(editor.id?rows.map(r=>r.id===item.id?item:r):[...rows,item])===false)return;
     setSelected(item.block);reset();setEditor(null);expand(item.id);
   };
   const remove=(r:BillEntry)=>{
@@ -176,11 +178,11 @@ export function BillLedger(props:Props){
         </select>
         {(status||search||filter)&&<button type="button" className="blg-icon" aria-label="پاک کردن فیلترها" onClick={reset}><X size={16}/></button>}
       </div>
-      <small>{fa(visible.length)} از {fa(series.length)} ردیف · مبالغ به ریال</small>
+      <small role="status">{fa(visible.length)} از {fa(series.length)} ردیف · مبالغ به ریال</small>
     </div>
-    {visible.length?<div className="blg-list"><table>
-      <thead><tr><th>شماره و وضعیت</th><th>{kind==="work"?"دوره کارکرد":"کارکرد مرتبط"}</th><th>ارسال / ابلاغ</th><th>ادعایی<small>تجمعی / دوره</small></th><th>تأییدی<small>تجمعی / دوره</small></th>
-        {kind==="work"&&<th>بدون پای‌کار<small>تجمعی / دوره</small></th>}<th>خالص پرداخت<small>مبلغ / تاریخ</small></th><th className="blg-actions">عملیات</th></tr></thead>
+    {visible.length?<div className="blg-list" role="region" aria-label="جدول مبالغ" tabIndex={0}><table aria-label={"فهرست "+title(kind)+" بلوک "+block}>
+      <thead><tr><th scope="col">شماره و وضعیت</th><th scope="col">{kind==="work"?"دوره کارکرد":"کارکرد مرتبط"}</th><th scope="col">ارسال / ابلاغ</th><th scope="col">ادعایی<small>تجمعی / دوره</small></th><th scope="col">تأییدی<small>تجمعی / دوره</small></th>
+        {kind==="work"&&<th scope="col">بدون پای‌کار<small>تجمعی / دوره</small></th>}<th scope="col">خالص پرداخت<small>مبلغ / تاریخ</small></th><th className="blg-actions" scope="col">عملیات</th></tr></thead>
       {visible.map(b=>{
         const r=b.row,opened=r.id===current;
         const toggle=()=>expand(opened?"":r.id);
@@ -188,15 +190,15 @@ export function BillLedger(props:Props){
           <tr data-open={opened}>
             <td><button type="button" className="blg-link" onClick={toggle} aria-expanded={opened}>{label(r)} {opened?<ChevronUp size={14}/>:<ChevronDown size={14}/>}</button>
               <small className={b.confirmed?"blg-good":""}>{r.status||"وضعیت ثبت نشده"}</small>
-              {!!b.issues.length&&<button type="button" className="blg-warn" title={b.issues.join(" · ")} onClick={toggle}><AlertCircle size={12}/>{fa(b.issues.length)} مورد بررسی</button>}</td>
-            <td>{kind==="work"?<><bdi dir="ltr">{date(r.start)}</bdi><small dir="ltr">{date(r.end)}</small></>:fa(r.related||"—")}</td>
-            <td><bdi dir="ltr">{date(r.sent)}</bdi><small dir="ltr">{date(r.notified)}</small></td>
-            <td><bdi dir="ltr">{money(r.claimed)}</bdi><small dir="ltr">{money(b.claimedPeriod)}</small></td>
-            <td><bdi dir="ltr">{money(r.approved)}{!b.confirmed&&r.approved!=null?" *":""}</bdi><small dir="ltr">{money(b.approvedPeriod)}{!b.periodConfirmed&&b.approvedPeriod!=null?" *":""}</small></td>
-            {kind==="work"&&<td><bdi dir="ltr">{money(b.withoutTotal)}{!b.confirmed&&b.withoutTotal!=null?" *":""}</bdi><small dir="ltr">{money(b.withoutPeriod)}{!b.periodConfirmed&&b.withoutPeriod!=null?" *":""}</small><small>پای‌کار {money(r.materials)}</small></td>}
-            <td><bdi dir="ltr">{money(r.paid)}</bdi><small dir="ltr">{date(r.paymentDate)}</small></td>
+              {!!b.issues.length&&<button type="button" className="blg-warn" aria-expanded={opened} title={b.issues.join(" · ")} onClick={toggle}><AlertCircle size={12}/>{fa(b.issues.length)} مورد بررسی</button>}</td>
+            <td data-label={kind==="work"?"دورهٔ کارکرد":"کارکرد مرتبط"}>{kind==="work"?<><bdi dir="ltr">{date(r.start)}</bdi><small dir="ltr">{date(r.end)}</small></>:fa(r.related||"—")}</td>
+            <td data-label="ارسال / ابلاغ"><bdi dir="ltr">{date(r.sent)}</bdi><small dir="ltr">{date(r.notified)}</small></td>
+            <td data-label="ادعایی تجمعی / دوره"><bdi dir="ltr">{money(r.claimed)}</bdi><small dir="ltr">{money(b.claimedPeriod)}</small></td>
+            <td data-label="تأییدی تجمعی / دوره"><bdi dir="ltr">{money(r.approved)}{!b.confirmed&&r.approved!=null?" *":""}</bdi><small dir="ltr">{money(b.approvedPeriod)}{!b.periodConfirmed&&b.approvedPeriod!=null?" *":""}</small></td>
+            {kind==="work"&&<td data-label="بدون پای‌کار / دوره"><bdi dir="ltr">{money(b.withoutTotal)}{!b.confirmed&&b.withoutTotal!=null?" *":""}</bdi><small dir="ltr">{money(b.withoutPeriod)}{!b.periodConfirmed&&b.withoutPeriod!=null?" *":""}</small><small>پای‌کار {money(r.materials)}</small></td>}
+            <td data-label="خالص پرداخت / تاریخ"><bdi dir="ltr">{money(r.paid)}</bdi><small dir="ltr">{date(r.paymentDate)}</small></td>
             <td className="blg-actions"><div className="blg-buttons">
-              <button type="button" className="blg-icon" aria-label={"مشاهده "+label(r)} title="مشاهده جزئیات" onClick={toggle}><ClipboardList size={16}/></button>
+              <button type="button" className="blg-icon" aria-label={"مشاهده "+label(r)} title="مشاهده جزئیات" aria-expanded={opened} onClick={toggle}><ClipboardList size={16}/></button>
               {access.canUpdate&&<button type="button" className="blg-icon" disabled={!!editing} aria-label={"ویرایش "+label(r)} title="ویرایش" onClick={()=>{open(r);document.querySelector(".blg-root")?.scrollIntoView({block:"start"});}}><Pencil size={15}/></button>}
               {access.canDelete&&<button type="button" className="blg-icon blg-danger" disabled={!!editing} aria-label={"حذف "+label(r)} title="حذف" onClick={()=>remove(r)}><Trash2 size={15}/></button>}
             </div></td>

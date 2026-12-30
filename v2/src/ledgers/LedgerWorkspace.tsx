@@ -2,8 +2,6 @@ import { useState,useRef,useEffect,useMemo } from "react";
 import { ArrowRight, Download, FileSpreadsheet, Save, Link2 } from "lucide-react";
 import { ContractLedger } from "./ContractLedger";
 import { BillLedger } from "./BillLedger";
-import { readWorkbook } from "./readWorkbook";
-import { parseBills,parseContracts } from "./parseLedgers";
 import type { ContractEntry,BillEntry } from "./types";
 import { additions,backup,bindByName,checkEntries,committed,diff,fa,group,isContract,ledger,restore,
   matchOfficial,type OfficialContract,type Section,type Entry,type RegisterAPI,type Rights,type Saved } from "./register";
@@ -37,9 +35,12 @@ export function LedgerWorkspace({section,rights,companyName,api,initial,notify,o
   const [problem,setProblem]=useState("");
   const [preview,setPreview]=useState<Preview|null>(null);
   const input=useRef<HTMLInputElement>(null);
-  const allowed:BillEntry["kind"][]=[];
-  if(rights.billing?.can_view)allowed.push("work");
-  if(rights.adjustment?.can_view)allowed.push("adjustment");
+  const allowed=useMemo(()=>{
+    const list:BillEntry["kind"][]=[];
+    if(rights.billing?.can_view)list.push("work");
+    if(rights.adjustment?.can_view)list.push("adjustment");
+    return list;
+  },[rights.billing?.can_view,rights.adjustment?.can_view]);
   const permissions=(key:Section)=>({canCreate:!!rights[key]?.can_create,canUpdate:!!rights[key]?.can_update,canDelete:!!rights[key]?.can_delete});
   const canImport=contracts?permissions(section).canCreate:allowed.some(k=>permissions(k==="work"?"billing":"adjustment").canCreate);
   useEffect(()=>{
@@ -67,14 +68,28 @@ export function LedgerWorkspace({section,rights,companyName,api,initial,notify,o
   },[dirty,onDirty]);
   const groups=new Map<string,string>();
   for(const r of rows)if(!isContract(r)||!r.parentId)groups.set(group(r),(r.projectName?r.projectName+" · ":"")+(isContract(r)?r.internalNo+" · "+r.project:"بلوک "+r.block));
+  const lockedGroups=new Set(base.filter(x=>!permissions(x.ledger).canUpdate).map(x=>group(x.payload)));
+  const projectNames=new Map(projects.map(p=>[p.id,p.name]));
+  const unbound=[...groups.keys()].filter(k=>!bindings.get(k)).length;
   const missingProject=changes.some(c=>c.op!=="delete"&&c.payload.projectName&&!c.project_id);
   function importRows(incoming:Entry[]){
-    if(api)bind(bindByName(incoming,projects,bindings));
-    edit([...rows,...incoming]);
+    if(edit([...rows,...incoming])&&api)bind(bindByName(incoming,projects,bindings));
   }
   function edit(next:Entry[]){
-    try{checkEntries(next,contracts)}catch(e){setProblem(errorText(e));return}
-    setPreview(null);setProblem("");update(next);
+    try{checkEntries(next,contracts)}catch(e){setProblem(errorText(e));return false}
+    setPreview(null);setProblem("");update(next);return true;
+  }
+  function revert(){
+    if(!api||busy||editing||preview||!changes.length)return;
+    if(!confirm("همه تغییرات ذخیره‌نشده این دفتر کنار گذاشته شود؟ سوابق ثبت‌شده در شرکت تغییری نمی‌کنند."))return;
+    update(base.map(x=>x.payload));bind(projectBindings(base));setProblem("");
+    notify("دفتر به آخرین وضعیت ذخیره‌شده بازگشت.");
+  }
+  async function workbook(file:File){
+    const [{readWorkbook},{parseContracts,parseBills},buffer]=await Promise.all([
+      import("./readWorkbook"),import("./parseLedgers"),file.arrayBuffer()
+    ]);
+    return (contracts?parseContracts:parseBills)(readWorkbook(new Uint8Array(buffer)));
   }
   async function inspect(file:File){
     setBusy(true);setProblem("");setPreview(null);
@@ -82,7 +97,7 @@ export function LedgerWorkspace({section,rights,companyName,api,initial,notify,o
       if(file.size>10*1024*1024)throw new Error("حداکثر حجم مجاز ۱۰ مگابایت است.");
       const json=/\.json$/i.test(file.name);
       const parsed=json?{rows:restore(await file.text(),contracts,companyName),warnings:[]}:
-        (contracts?parseContracts:parseBills)(readWorkbook(new Uint8Array(await file.arrayBuffer())));
+        await workbook(file);
       checkEntries(parsed.rows,contracts);
       const result=additions(rows,parsed.rows,rights);
       checkEntries([...rows,...result.rows],contracts);
@@ -92,6 +107,7 @@ export function LedgerWorkspace({section,rights,companyName,api,initial,notify,o
   }
   async function save(){
     if(!api||!changes.length||busy||missingProject)return;
+    if(changes.length>2000){setProblem("در هر مرحله حداکثر ۲٬۰۰۰ تغییر قابل ثبت است. تغییرات را در چند بخش وارد کنید.");return}
     const count=(op:string)=>fa(changes.filter(x=>x.op===op).length);
     if(!confirm("ذخیره در شرکت «"+companyName+"»؟\n"+count("insert")+" افزودن، "+count("update")+" ویرایش، "+count("delete")+" حذف"+
       (changes.some(x=>x.op!=="delete"&&!x.project_id)?"\nبرخی ردیف‌ها به پروژه متصل نیستند و با دسترسی شرکت ذخیره می‌شوند.":"")))return;
@@ -105,7 +121,7 @@ export function LedgerWorkspace({section,rights,companyName,api,initial,notify,o
     }catch(e){setProblem(errorText(e))}
     finally{setBusy(false)}
   }
-  return <section className="lg-workspace" dir="rtl" aria-busy={busy}>
+  return <section className="lg-workspace" dir="rtl" aria-busy={busy||(!ready&&!problem)} aria-label={contracts?"دفتر قراردادها":"دفتر صورت‌وضعیت و تعدیل"}>
     <div className="lg-no-print">
       <header className="lg-toolbar">
         {onBack&&<button type="button" className="lg-btn" onClick={onBack} disabled={busy}><ArrowRight size={16}/>بازگشت</button>}
@@ -120,13 +136,29 @@ export function LedgerWorkspace({section,rights,companyName,api,initial,notify,o
           {api&&<button className="lg-btn lg-main lg-save" onClick={save} disabled={!changes.length||busy||!!preview||editing||missingProject}><Save size={16}/>ذخیره در شرکت</button>}
         </div>}
       </header>
-      {!ready&&!problem&&<div className="lg-message">در حال دریافت اطلاعات دفتر…</div>}
+      {ready&&api&&changes.length>0&&<div className="lg-pending">
+        <details>
+          <summary>مرور {fa(changes.length)} تغییر ذخیره‌نشده</summary>
+          <ol>{changes.map(c=><li key={c.ledger+c.entry_key}>
+            <strong>{{insert:"افزودن",update:"ویرایش",delete:"حذف"}[c.op]}</strong>
+            <bdi>{isContract(c.payload)?c.payload.internalNo:"بلوک "+c.payload.block+" · "+(c.payload.kind==="work"?"کارکرد ":"تعدیل ")+fa(c.payload.no)}</bdi>
+            <span>{c.project_id?projectNames.get(c.project_id)||"پروژه ثبت‌شده":"بدون اتصال به پروژه"}</span>
+          </li>)}</ol>
+        </details>
+        <button type="button" className="lg-btn" disabled={busy||editing||!!preview} onClick={revert}>لغو تغییرات</button>
+      </div>}
+      {!ready&&!problem&&<div role="status" className="lg-message">در حال دریافت اطلاعات دفتر…</div>}
       {busy&&<div role="status" className="lg-message">در حال پردازش…</div>}
       {problem&&<div role="alert" className="lg-message lg-error">{problem} {!ready&&<button className="lg-btn" onClick={()=>setRetry(x=>x+1)}>تلاش دوباره</button>}</div>}
-      {preview&&<div className="lg-message lg-preview">
+      {preview&&<div className="lg-message lg-preview" role="region" aria-label="بررسی ورود اطلاعات">
         <b>{preview.file}</b>
         <div>{fa(preview.rows.length)} ردیف جدید · {fa(preview.skipped)} تکراری · {fa(preview.blocked)} خارج از دسترسی</div>
         {preview.skipped>0&&<div>ردیف‌های دارای شمارهٔ قبلی بدون تغییر می‌مانند.</div>}
+        {!!preview.conflicts.length&&<details className="lg-conflicts">
+          <summary>{fa(preview.conflicts.length)} شمارهٔ تکراری با اطلاعات متفاوت</summary>
+          <p>این ردیف‌ها اضافه نمی‌شوند. برای اصلاح آن‌ها، ردیف ثبت‌شده را در دفتر ویرایش کنید.</p>
+          <ul>{preview.conflicts.map(n=><li key={n}><bdi>{n}</bdi></li>)}</ul>
+        </details>}
         {preview.warnings.length>0&&<details><summary>موارد نیازمند بررسی</summary><ul>{preview.warnings.map((w,i)=><li key={i}>{w}</li>)}</ul></details>}
         <div className="lg-menu">
           {!!preview.rows.length&&<button className="lg-btn lg-main lg-apply" onClick={()=>importRows(preview.rows)}>افزودن به دفتر</button>}
@@ -138,16 +170,16 @@ export function LedgerWorkspace({section,rights,companyName,api,initial,notify,o
         <summary>تطبیق شماره با قراردادهای قابل مشاهده در سامانه · {official?fa(matches.length)+" ردیف هم‌شماره":"اطلاعات در دسترس نیست"}</summary>
         <p>این تطبیق بر اساس شماره داخلی یا اصلی است. ذخیره در دفتر هیچ تغییری در قراردادهای قبلی شرکت ایجاد نمی‌کند.</p>
         <ul>{matches.map(({row,candidates})=><li key={row.id}><bdi>{row.internalNo}</bdi> · {candidates.map(c=>
-          <span key={c.id}><bdi>{c.contract_no}</bdi> — {c.title} {projects.find(p=>p.id===c.project_id)?.name||""}</span>)}</li>)}</ul>
+          <span key={c.id}><bdi>{c.contract_no}</bdi> — {c.title} {c.project_id&&projectNames.get(c.project_id)||""}</span>)}</li>)}</ul>
       </details>}
       {missingProject&&<div className="lg-message">پروژه‌ای با نام مشخص در فایل وجود دارد. پیش از ذخیره، اتصال گروه‌ها را به پروژهٔ مجاز بررسی و تکمیل کنید.</div>}
       {ready&&api&&groups.size>0&&<details className="lg-project" open={missingProject||undefined}>
-        <summary><Link2 size={16}/> اتصال به پروژه‌های شرکت · {fa([...groups.keys()].filter(k=>!bindings.get(k)).length)} گروه بدون اتصال</summary>
+        <summary><Link2 size={16}/> اتصال به پروژه‌های شرکت · {fa(unbound)} گروه بدون اتصال</summary>
         <div>{[...groups.entries()].map(([key,title])=><label key={key}>{title}
-          <select value={bindings.get(key)||""} disabled={busy||editing||base.some(x=>group(x.payload)===key&&!permissions(x.ledger).canUpdate)}
+          <select value={bindings.get(key)||""} disabled={busy||editing||!!preview||lockedGroups.has(key)}
             onChange={e=>bind(new Map(bindings).set(key,e.target.value||null))}>
             <option value="">بدون اتصال به پروژه</option>
-            {bindings.get(key)&&!projects.some(p=>p.id===bindings.get(key))&&<option value={bindings.get(key)!}>پروژه ثبت‌شده</option>}
+            {bindings.get(key)&&!projectNames.has(bindings.get(key)!)&&<option value={bindings.get(key)!}>پروژه ثبت‌شده</option>}
             {projects.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}
           </select></label>)}</div>
       </details>}

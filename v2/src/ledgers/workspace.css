@@ -33,3 +33,29 @@
 body:has(.lg-workspace) :is(.app-shell,.main-area,.work-content,.module-workspace,.lg-workspace){display:block!important;position:static!important;height:auto!important;max-height:none!important;margin:0!important;padding:0!important;overflow:visible!important;width:100%!important;background:white!important}
 }
 .lg-matches li{margin-block:6px}.lg-matches li span+span::before{content:" / "}.lg-matches ul{padding-inline-start:20px}
+
+.lg-workspace{font-family:Vazirmatn,Tahoma,sans-serif;--lg-navy:#122f47;--lg-teal:#076e67;--lg-line:#dce6ee}
+.lg-workspace :is(.lg-btn,.lg-project summary,.lg-pending summary,.lg-project select):focus-visible{outline:3px solid #148c87;outline-offset:3px}
+.lg-workspace :is(.lg-title,.lg-no-print,.lg-menu,.lg-project label,.lg-pending details){min-width:0;overflow-wrap:anywhere}
+.lg-workspace .lg-title h2{color:var(--lg-navy)}
+.lg-workspace .lg-toolbar,.lg-workspace .lg-pending{padding:14px 16px;border:1px solid var(--lg-line);border-radius:14px;background:white}
+.lg-workspace .lg-btn{min-height:42px}
+.lg-workspace .lg-btn.lg-main:not(:disabled){background:var(--lg-teal);border-color:var(--lg-teal)}
+.lg-workspace .lg-btn.lg-main:disabled{background:#e8eef3;color:#526777;border-color:var(--lg-line);opacity:1}
+.lg-workspace .lg-pending{margin-top:12px;display:flex;align-items:flex-start;gap:8px;flex-wrap:wrap;background:#f3fbf9;border-color:#bfdfdb;color:#14514d;padding:8px 14px}
+.lg-pending summary{line-height:2;font-weight:700;cursor:pointer;padding:7px 0}
+.lg-pending details{flex:1 1 200px}
+.lg-pending ol,.lg-conflicts ul{padding:0;list-style:none;max-height:16rem;overflow:auto;overscroll-behavior:contain}
+.lg-pending li{display:flex;gap:6px 12px;flex-wrap:wrap;border-top:1px solid #d5e7e5;padding-block:6px}
+.lg-pending li span{color:#405e71;margin-inline-start:auto}
+.lg-workspace .lg-conflicts{padding:.5rem .75rem;margin:.5rem 0;background:#fff8e9;color:#7e4505;border-radius:8px}
+.lg-workspace .lg-preview b{unicode-bidi:isolate}
+@media screen and (max-width:650px){
+  .lg-workspace .lg-toolbar{padding:10px}
+  .lg-workspace .lg-menu{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%}
+  .lg-workspace .lg-menu .lg-save,.lg-workspace .lg-menu button:only-of-type{grid-column:1/-1}
+  .lg-workspace .lg-menu .lg-btn{font-size:12px;padding:7px 4px;gap:4px;min-height:44px}
+  .lg-workspace .lg-title{flex-basis:150px}
+  .lg-workspace .lg-pending .lg-btn{min-height:38px}
+  .lg-workspace .lg-pending details{flex-basis:140px}
+}

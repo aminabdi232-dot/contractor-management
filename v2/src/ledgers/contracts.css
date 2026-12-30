@@ -112,3 +112,24 @@
 .clg-group-head small{display:block;color:var(--clg-muted);font-size:11.5px;font-weight:400;margin-top:3px}
 @container(max-width:600px){.clg-roles button{flex:1 1 135px;font-size:12px;padding:6px 4px;gap:5px}}
 @media print{.clg-roles{display:none}}
+
+@media screen{
+  .lg-workspace .clg-root{--clg-teal:var(--lg-teal);--clg-ink:var(--lg-navy)}
+  .lg-workspace .clg-group-head{background:var(--lg-navy);color:white;padding-block:14px}
+  .lg-workspace .clg-group-head small{color:#c3d6e4}
+  .lg-workspace .clg-group-head>svg{color:#74d7ca}
+  .lg-workspace .clg-heading{background:#f1f5f9}
+  .lg-workspace .clg-entry:hover{background:#f2faf9}
+  .lg-workspace .clg-code{min-height:32px}
+  .lg-workspace .clg-roles button{min-height:42px}
+  .lg-workspace .clg-roles button[aria-pressed=true]{background:var(--lg-teal);color:white}
+  .lg-workspace .clg-roles button[aria-pressed=true] b{color:#0e5955;background:#e4fffa}
+  .lg-workspace .clg-entry .clg-actions{display:flex;flex-wrap:nowrap}
+  .lg-workspace .clg-entry .clg-btn{min-height:36px}
+  .lg-workspace .clg-amount{overflow-wrap:anywhere}
+}
+@media screen and (max-width:650px){
+  .lg-workspace .clg-entry .clg-btn,.lg-workspace .clg-group-head .clg-btn{min-height:44px}
+  .lg-workspace .clg-entry .clg-topic{font-size:14px}
+  .lg-workspace .clg-entry .clg-code{font-size:14px}
+}
