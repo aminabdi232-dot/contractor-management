@@ -1,3 +1,4 @@
+import {reportCell,displayMoney} from "./reportWorkbook";
 import {ReportList,simpleColumn} from "./ReportControls";
 import {contractReference} from "./contractPresentation";
 import {contractStatusLabel} from "./contractStatus";
@@ -21,7 +22,7 @@ type Article={id:string;title:string;text:string;enabled:boolean;suggestions?:Cl
 type FormData={contract_no:string;title:string;contract_type:string;counterparty_entity_id:string;parent_contract_id:string;project_id:string;amount:string;currency:string;sign_date:string;start_date:string;end_date:string;duration:string;pricing_method:string;material_supply:string;payment_method:string;payment_days:string;advance_percent:string;retention_percent:string;insurance_percent:string;guarantee_months:string;location:string;scope:string;employer_name:string;employer_entity_id:string;contractor_name:string;description:string;vat_mode:string};
 const empty:FormData={contract_no:"",title:"",contract_type:"اجرایی",counterparty_entity_id:"",parent_contract_id:"",project_id:"",amount:"",currency:"IRR",sign_date:"",start_date:"",end_date:"",duration:"",pricing_method:"مقطوع",material_supply:"طبق توافق طرفین و شرح کار",payment_method:"صورت‌وضعیت ماهانه",payment_days:"۲۰",advance_percent:"۰",retention_percent:"۱۰",insurance_percent:"۵",guarantee_months:"۱۲",location:"",scope:"",employer_name:"",employer_entity_id:"__current_company__",contractor_name:"",description:"",vat_mode:"طبق شمول قانونی"};
 const typeOptions=["اجرایی","دستمزدی","تهیه و اجرا","تأمین تجهیزات","خرید کالا","اجاره ماشین‌آلات","خدمات","مدیریت پیمان","EPC","مشاوره","سایر"];
-const grouped=(v:string)=>{const n=digits(v).replace(/[^0-9]/g,"");return n.replace(/\B(?=(\d{3})+(?!\d))/g,"٬").replace(/[0-9]/g,d=>"۰۱۲۳۴۵۶۷۸۹"[+d]);};
+const grouped=(v:string)=>{const n=digits(v).replace(/\.0+$/,"").replace(/[^0-9]/g,"");return n.replace(/\B(?=(\d{3})+(?!\d))/g,"٬").replace(/[0-9]/g,d=>"۰۱۲۳۴۵۶۷۸۹"[+d]);};
 const safe=(v:string)=>v?.trim()||"....................";
 const jalaliContractDate=(value:string)=>value?formatJalaliDate(value):"....................";
 const articleTitles=["موضوع قرارداد و شرح خدمات","اسناد و مدارک قرارداد","محل و محدوده اجرای کار","مبلغ قرارداد و مبنای قیمت‌گذاری","نحوه پرداخت و کسورات","مدت قرارداد و برنامه اجرا","تعهدات عمومی و اختصاصی پیمانکار","تعهدات کارفرما","تضمین‌ها، بیمه، مالیات و مسئولیت‌ها","تغییر مقادیر و کارهای جدید","فسخ، خاتمه و حل اختلاف","قوه قاهره و حوادث خارج از اختیار","مقررات عمومی و مکاتبات","شرایط اختصاصی و سایر توافق‌ها"];
@@ -169,7 +170,7 @@ function amountOf(row:any) {
  const source=row.contract_data?.sourceExcel;
  const amount=row.contract_amount??source?.amount;
  if(amount==null)return String(source?.amountText||"ثبت نشده");
- return new Intl.NumberFormat("fa-IR",{maximumFractionDigits:2}).format(amount)+" "+currencyLabel(row.currency||source?.currency);
+ return displayMoney(amount,row.currency||source?.currency||"IRR")+" "+currencyLabel(row.currency||source?.currency);
 }
 function detailsOf(row:any,parents:any[],projects:any[],entities:any[]){
  const source=row.contract_data?.sourceExcel;
@@ -294,21 +295,12 @@ export function ContractBuilderPanel({userId,onQuantities,companyId,canCreate,ca
    </div>
    <ReportList reportKey={userId+":"+companyId+":contract-builder"} title="قراردادهای پیمانکاران جزء" companyName={currentCompany?.legal_name||currentCompany?.name||""} all={drafts} filtered={results.map(x=>x.row)} defaults={["contract_no","title","parent_contract_id","counterparty_entity_id","contract_amount","status"]} columns={[
     simpleColumn("contract_no","شماره و ثبت داخلی",(_,r)=>numbersOf(r)),simpleColumn("title","موضوع"),simpleColumn("parent_contract_id","قرارداد مادر",(_,r)=>detailsOf(r,parents,projects,entities).parentLabel||"—"),simpleColumn("counterparty_entity_id","پیمانکار",(_,r)=>detailsOf(r,parents,projects,entities).contractor||"—"),simpleColumn("project_id","پروژه",(_,r)=>detailsOf(r,parents,projects,entities).project||"—"),simpleColumn("contract_amount","مبلغ",(_,r)=>amountOf(r),true),simpleColumn("currency","واحد پول"),simpleColumn("status","وضعیت",v=>contractStatusLabel(v)),...["sign_date","start_date","end_date"].map((k,i)=>simpleColumn(k,["تاریخ قرارداد","شروع","پایان"][i],v=>formatJalaliDate(v))),simpleColumn("description","توضیحات")
-   ]}/>
-   <div className="wide-contracts">
-    {results.map(({row,details})=>(
-      <WideContract key={row.id} row={row} amount={amountOf(row)} subcontract
-        status={contractStatusLabel(row.status)}
-        party={details.contractor} project={details.project} parent={details.parentLabel}
-        readOnly={importedOnly(row)}
+    ]} defaultView="cards" externalSearch actions={row=><><ContractStatusControl row={row} companyId={companyId} canUpdate={canUpdate} onChanged={updated=>setDrafts(old=>old.map(r=>r.id===updated.id?{...r,...updated}:r))}/><button type="button" title="مشاهده" aria-label="مشاهده" onClick={()=>setPreviewDraft(row)}><Eye size={16}/> مشاهده</button>{!importedOnly(row)&&<><button type="button" disabled={!canUpdate||row.status==="signed"||!!row.contract_data?.signed_file_path} onClick={()=>loadDraft(row)}>ویرایش</button><button type="button" className="danger-text" disabled={!canDelete||row.status!=="draft"||!!row.contract_data?.signed_file_path} onClick={()=>void deleteDraft(row)}>حذف</button></>}</>} renderCard={(row,columns)=><WideContract row={row} fields={columns.map(c=>({key:c.key,label:c.label,value:reportCell(c,row)}))} amount={amountOf(row)} subcontract
+        status={contractStatusLabel(row.status)} readOnly={importedOnly(row)}
         canEdit={canUpdate&&row.status!=="signed"&&!row.contract_data?.signed_file_path}
         canDelete={canDelete&&row.status==="draft"&&!row.contract_data?.signed_file_path}
         statusControl={<ContractStatusControl row={row} companyId={companyId} canUpdate={canUpdate} onChanged={updated=>setDrafts(old=>old.map(r=>r.id===updated.id?{...r,...updated}:r))}/>}
-        onView={()=>setPreviewDraft(row)} onEdit={()=>loadDraft(row)} onDelete={()=>void deleteDraft(row)}
-      />
-    ))}
-   </div>
-   {!results.length&&<div className="empty-state"><FileText size={30}/><b>{term||filterParent?"پیمانی با این مشخصات پیدا نشد.":"هنوز پیش‌نویس یا قرارداد جزء ثبت نشده است."}</b></div>}
+        onView={()=>setPreviewDraft(row)} onEdit={()=>loadDraft(row)} onDelete={()=>void deleteDraft(row)}/>} empty={<div className="empty-state"><FileText size={30}/><b>{term||filterParent?"پیمانی با این مشخصات پیدا نشد.":"هنوز پیش‌نویس یا قرارداد جزء ثبت نشده است."}</b></div>}/>
    <div style={{display:"flex",justifyContent:"flex-end",marginTop:16}}><button className="outline-button" onClick={()=>{clearEditor();onBack();}}><ChevronRight size={16}/> بازگشت</button></div>
   </section>}
   {stage!=="home"&&<section className={`advanced-card contract-workspace contract-stage-${stage}`}><div className="advanced-title"><div><span className="eyebrow">قراردادساز پیمانکار جزء</span><h2>{stage==="base"?"۱. مشخصات قرارداد":stage==="articles"?"۲. تنظیم ماده‌به‌ماده":"۳. بازبینی نهایی"}</h2><p>قرارداد اصلی را دوباره وارد نمی‌کنی؛ فقط قرارداد مادر ثبت‌شده را انتخاب می‌کنی و متن پیمان جزء را می‌سازی.</p></div><button className="outline-button" onClick={clearEditor}>خروج از ویرایش</button></div><div className="contract-builder-tabs" style={{display:"flex",gap:8,flexWrap:"wrap",marginBottom:14}}>{[{id:"base",label:"۱. مشخصات"},{id:"articles",label:"۲. مواد قرارداد"},{id:"review",label:"۳. بازبینی"}].map(tab=><button type="button" key={tab.id} aria-current={stage===tab.id?"step":undefined} className={stage===tab.id?"primary":"outline-button"} onClick={()=>navigateStage(tab.id as "base"|"articles"|"review")}>{tab.label}</button>)}</div>
