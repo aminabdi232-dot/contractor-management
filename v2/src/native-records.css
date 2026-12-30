@@ -1,0 +1,19 @@
+.contract-pick,.contract-links{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:12px 0;color:#173b69;font-weight:650;font-size:14px}
+.contract-pick select{flex:1;min-width:0;padding:9px 12px;border:1px solid #91b2d8;background:#fff;border-radius:10px;max-width:min(100%,620px);text-overflow:ellipsis;font:inherit;color:#12366a}
+.contract-pick button,.contract-links button{display:inline-flex;align-items:center;gap:6px;border-radius:10px;background:#1245a0;color:white;border:0;padding:10px 14px;font-weight:650}
+.contract-links button:nth-child(2){background:#007460}
+.contract-links button:nth-child(3){background:#713ac6}
+.contract-links button:hover,.contract-pick button:hover{filter:brightness(.9)}
+.record-source{border:1px solid #c1d5ef;padding:10px 14px;border-radius:12px;background:#f3f8ff;color:#113e72;margin-block:12px;font-size:13px}
+.record-source summary{font-weight:750;cursor:pointer}
+.record-source dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:10px}
+.record-source dt,.record-source small{color:#48617c;font-size:12px}
+.record-source dd{margin:0;font-size:14px;color:#15376b;font-weight:750;overflow-wrap:anywhere}
+.contract-secondary{display:block;color:#52638b;text-align:right;font-size:12px}
+@media(max-width:600px){.contract-pick select{flex-basis:100%}.contract-links button{font-size:12px;flex:auto;justify-content:center;padding:10px}}
+.app-shell .records-content:is([data-records="billing"],[data-records="adjustment"],[data-records="contracts"],[data-records="subcontractors"]) :is(td,th){padding-inline:9px;white-space:normal;line-height:1.75}
+.app-shell .records-content td:is([data-field="contract_id"],[data-field="parent_contract_id"],[data-field="title"],[data-field="counterparty_entity_id"]){min-width:116px;max-width:260px;white-space:normal;overflow-wrap:anywhere}
+.app-shell .records-content td[data-field="contract_no"]{direction:ltr;unicode-bidi:isolate;min-width:100px;max-width:155px}
+.records-content:is([data-records="billing"],[data-records="adjustment"],[data-records="contracts"],[data-records="subcontractors"]) .row-actions{display:flex;flex-wrap:wrap;min-width:132px;gap:4px}
+.records-content:is([data-records="billing"],[data-records="adjustment"],[data-records="contracts"],[data-records="subcontractors"]) .sort-cell{text-align:start;line-height:1.5}
+.records-content :is(td[data-field$="_amount"],td[data-field="period_end"],td[data-field="approval_date"])>span{white-space:nowrap;font-variant-numeric:tabular-nums}

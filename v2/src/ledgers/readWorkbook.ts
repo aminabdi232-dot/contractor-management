@@ -12,7 +12,7 @@ function unzipWorkbook(bytes: Uint8Array) {
     file.ondata=(err,chunk,final)=>{
       if(err)throw err;
       total+=chunk.length;size+=chunk.length;
-      if(total>24*1024*1024)throw new Error("مقدار داده موجود در فایل بیش از ظرفیت دفتر است.");
+      if(total>24*1024*1024)throw new Error("مقدار داده موجود در فایل بیش از ظرفیت خواندن فایل است.");
       chunks.push(chunk);
       if(final){
         const body=new Uint8Array(size);

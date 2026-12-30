@@ -19,7 +19,7 @@ const GanttPanel=lazy(()=>import("./AdvancedPanels").then(m=>({default:m.GanttPa
 const ProjectAccessPanel=lazy(()=>import("./AdvancedPanels").then(m=>({default:m.ProjectAccessPanel})));
 const ReportsPanel=lazy(()=>import("./AdvancedPanels").then(m=>({default:m.ReportsPanel})));
 const TeamPanel=lazy(()=>import("./AdvancedPanels").then(m=>({default:m.TeamPanel})));
-const SiteLedger = lazy(() => import("./ledgers/SiteLedger"));
+import {RecordSource,ContractFilter,ParentLinks,relationOptions} from "./NativeRecords";
 const TenderWorkflowPanel = lazy(() => import("./TenderWorkflowPanel").then(m=>({default:m.TenderWorkflowPanel})));
 const ContractBuilderPanel = lazy(() => import("./ContractBuilderPanel").then(m=>({default:m.ContractBuilderPanel})));
 const AmendmentsPanel = lazy(() => import("./AmendmentsPanel").then(m=>({default:m.AmendmentsPanel})));
@@ -53,8 +53,8 @@ const modules: ModuleDef[] = [
     {name:"submission_deadline",label:"مهلت ارائه پیشنهاد",type:"date"},{name:"estimated_amount",label:"برآورد اولیه",type:"number"},
     {name:"status",label:"وضعیت",type:"select",options:[{value:"draft",label:"پیش‌نویس"},{value:"preparing",label:"در حال تهیه پیشنهاد"},{value:"submitted",label:"پیشنهاد ارائه‌شده"},{value:"won",label:"برنده"},{value:"lost",label:"بازنده"},{value:"cancelled",label:"لغوشده"},{value:"converted",label:"متصل به قرارداد"}]},{name:"notes",label:"توضیحات",type:"textarea"}
   ]},
-  { id: "contracts", title: "قراردادها", desc: "قراردادهای اصلی، جزء و واگذاری‌های چندسطحی", icon: Handshake, table: "contracts", columns: ["contract_no","title","contract_kind","contract_amount","start_date","status"], fields: [
-    {name:"contract_no",label:"شماره قرارداد"},{name:"title",label:"موضوع قرارداد",required:true},{name:"contract_kind",label:"نوع قرارداد",type:"select",options:[{value:"main",label:"قرارداد اصلی"},{value:"subcontract",label:"پیمان جزء"},{value:"secondary_subcontract",label:"واگذاری فرعی"},{value:"supply",label:"تأمین کالا"},{value:"consultancy",label:"مشاوره"},{value:"other",label:"سایر"}]},
+  { id: "contracts", title: "قراردادها", desc: "قراردادهای اصلی، جزء و واگذاری‌های چندسطحی", icon: Handshake, table: "contracts", columns: ["contract_no","title","counterparty_entity_id","contract_amount","currency","status"], fields: [
+    {name:"contract_no",label:"شماره قرارداد"},{name:"internal_no",label:"شماره ثبت داخلی"},{name:"title",label:"موضوع قرارداد",required:true},{name:"contract_kind",label:"نوع قرارداد",type:"select",options:[{value:"main",label:"قرارداد اصلی"},{value:"subcontract",label:"پیمان جزء"},{value:"secondary_subcontract",label:"واگذاری فرعی"},{value:"supply",label:"تأمین کالا"},{value:"consultancy",label:"مشاوره"},{value:"other",label:"سایر"}]},
     {name:"project_id",label:"پروژه مرتبط (اختیاری)",type:"select",lookup:"projects"},{name:"tender_id",label:"مناقصه مرتبط (اختیاری)",type:"select",lookup:"tenders"},{name:"parent_contract_id",label:"قرارداد مادر (اختیاری)",type:"select",lookup:"contracts"},{name:"counterparty_entity_id",label:"طرف قرارداد",type:"select",lookup:"entities"},
     {name:"contract_amount",label:"مبلغ قرارداد",type:"number"},{name:"currency",label:"واحد پول",type:"select",options:[{value:"IRR",label:"ریال"},{value:"IRT",label:"تومان"},{value:"USD",label:"دلار"},{value:"EUR",label:"یورو"}]},
     {name:"sign_date",label:"تاریخ امضا",type:"date"},{name:"start_date",label:"تاریخ شروع",type:"date"},{name:"end_date",label:"تاریخ پایان",type:"date"},
@@ -89,10 +89,12 @@ const modules: ModuleDef[] = [
     {name:"status",label:"وضعیت",type:"select",options:[{value:"not_started",label:"شروع‌نشده"},{value:"in_progress",label:"در حال اجرا"},{value:"delayed",label:"دارای تأخیر"},{value:"completed",label:"تکمیل‌شده"},{value:"on_hold",label:"متوقف"}]},
     {name:"responsible",label:"مسئول"},{name:"notes",label:"توضیحات",type:"textarea"}
   ]},
-  { id: "billing", title: "صورت‌وضعیت", desc: "صورت‌وضعیت‌های موقت، قطعی و پیش‌پرداخت", icon: Wallet, table: "progress_bills", columns: ["bill_no","bill_type","contract_id","gross_amount","net_amount","status"], fields: [
-    {name:"project_id",label:"پروژه (اختیاری)",type:"select",lookup:"projects"},{name:"contract_id",label:"قرارداد (اختیاری)",type:"select",lookup:"contracts"},
+  { id: "billing", title: "صورت‌وضعیت", desc: "صورت‌وضعیت‌های موقت، قطعی و پیش‌پرداخت", icon: Wallet, table: "progress_bills", columns: ["bill_no","contract_id","period_end","gross_amount","paid_amount","status"], fields: [
+    {name:"project_id",label:"پروژه (اختیاری)",type:"select",lookup:"projects"},{name:"contract_id",label:"قرارداد",type:"select",lookup:"contracts"},
     {name:"bill_no",label:"شماره صورت‌وضعیت"},{name:"bill_type",label:"نوع صورت‌وضعیت",type:"select",options:[{value:"interim",label:"موقت"},{value:"final",label:"قطعی"},{value:"advance",label:"پیش‌پرداخت"},{value:"settlement",label:"تسویه"}]},
-    {name:"period_start",label:"شروع دوره کارکرد",type:"date"},{name:"period_end",label:"پایان دوره کارکرد",type:"date"},{name:"gross_amount",label:"مبلغ ناخالص",type:"number"},{name:"deductions",label:"کسورات",type:"number"},
+    {name:"period_start",label:"شروع دوره کارکرد",type:"date"},{name:"period_end",label:"پایان دوره کارکرد",type:"date"},{name:"claimed_amount",label:"مبلغ ادعایی دوره",type:"number"},{name:"gross_amount",label:"ناخالص دوره",type:"number"},{name:"deductions",label:"کسورات",type:"number"},
+    {name:"net_amount",label:"خالص پس از کسورات",type:"number",readOnly:true},{name:"materials_amount",label:"مصالح پای کار",type:"number"},
+    {name:"paid_amount",label:"خالص پرداختی",type:"number"},{name:"payment_date",label:"تاریخ پرداخت",type:"date"},
     {name:"status",label:"وضعیت",type:"select",options:[{value:"draft",label:"پیش‌نویس"},{value:"submitted",label:"ارسال‌شده"},{value:"under_review",label:"در حال رسیدگی"},{value:"approved",label:"تأییدشده"},{value:"rejected",label:"مردود"},{value:"paid",label:"پرداخت‌شده"}]},
     {name:"submission_date",label:"تاریخ ارسال",type:"date"},{name:"approval_date",label:"تاریخ تأیید",type:"date"},{name:"notes",label:"توضیحات",type:"textarea"}
   ]},
@@ -102,10 +104,13 @@ const modules: ModuleDef[] = [
     {name:"description",label:"شرح عملیات",required:true},{name:"unit",label:"واحد"},
     {name:"quantity",label:"مقدار کارکرد",type:"number",required:true},{name:"unit_price",label:"بهای واحد",type:"number",required:true},{name:"amount",label:"مبلغ ردیف محاسبه‌شده",type:"number",readOnly:true}
   ]},
-  { id: "adjustment", title: "تعدیل", desc: "محاسبه تعدیل بر اساس مبلغ پایه، ضریب و نسبت شاخص‌ها", icon: ChartNoAxesCombined, table: "adjustments", columns: ["contract_id","index_period","base_index","current_index","adjusted_amount","status"], fields: [
-    {name:"contract_id",label:"قرارداد",type:"select",lookup:"contracts"},{name:"progress_bill_id",label:"صورت‌وضعیت مرتبط",type:"select",lookup:"progress_bills"},
-    {name:"index_period",label:"دوره شاخص",required:true},{name:"base_amount",label:"مبلغ پایه مشمول تعدیل",type:"number",required:true},{name:"coefficient",label:"ضریب تعدیل",type:"number"},
-    {name:"base_index",label:"شاخص مبنا",type:"number",required:true},{name:"current_index",label:"شاخص دوره",type:"number",required:true},{name:"adjusted_amount",label:"مبلغ محاسبه‌شده",type:"number",readOnly:true},
+  { id: "adjustment", title: "تعدیل", desc: "صورت‌وضعیت‌های تعدیل و محاسبه بر اساس شاخص", icon: ChartNoAxesCombined, table: "adjustments", columns: ["index_period","contract_id","claimed_amount","adjusted_amount","approval_date","status"], fields: [
+    {name:"contract_id",label:"قرارداد",type:"select",lookup:"contracts"},{name:"progress_bill_id",label:"صورت‌وضعیت مرتبط / آغاز بازه",type:"select",lookup:"progress_bills"},
+    {name:"progress_bill_end_id",label:"پایان بازه (برای چند صورت‌وضعیت)",type:"select",lookup:"progress_bills"},
+    {name:"submission_date",label:"تاریخ ارسال",type:"date"},{name:"approval_date",label:"تاریخ ابلاغ",type:"date"},
+    {name:"claimed_amount",label:"مبلغ ادعایی دوره",type:"number"},{name:"reported_amount",label:"مبلغ دوره طبق صورت‌وضعیت (جایگزین فرمول)",type:"number"},
+    {name:"index_period",label:"شماره / دوره تعدیل",required:true},{name:"base_amount",label:"مبلغ پایه مشمول تعدیل",type:"number",required:true},{name:"coefficient",label:"ضریب تعدیل",type:"number"},
+    {name:"base_index",label:"شاخص مبنا",type:"number",required:true},{name:"current_index",label:"شاخص دوره",type:"number",required:true},{name:"adjusted_amount",label:"مبلغ تعدیل دوره",type:"number",readOnly:true},
     {name:"status",label:"وضعیت",type:"select",options:[{value:"draft",label:"پیش‌نویس"},{value:"calculated",label:"محاسبه‌شده"},{value:"submitted",label:"ارسال‌شده"},{value:"approved",label:"تأییدشده"},{value:"paid",label:"پرداخت‌شده"}]},{name:"notes",label:"توضیحات",type:"textarea"}
   ]},
   { id: "correspondence", title: "مکاتبات", desc: "نامه‌های وارده، صادره، پاسخ و مهلت پیگیری", icon: Mail, table: "correspondence", columns: ["letter_no","subject","direction","letter_date","response_due","status"], fields: [
@@ -122,8 +127,8 @@ const modules: ModuleDef[] = [
     {name:"status",label:"وضعیت",type:"select",options:[{value:"draft",label:"پیش‌نویس"},{value:"submitted",label:"ارسال‌شده"},{value:"under_review",label:"در حال بررسی"},{value:"partially_approved",label:"تأیید جزئی"},{value:"approved",label:"تأییدشده"},{value:"rejected",label:"ردشده"},{value:"closed",label:"مختومه"}]},
     {name:"description",label:"شرح و مستندات ادعا",type:"textarea"}
   ]},
-  { id: "subcontractors", title: "پیمانکاران جزء", desc: "قراردادهای واگذاری و پیمانکاران جزء", icon: BriefcaseBusiness, table: "contracts", filter:{field:"contract_kind",value:"subcontract"}, fixed:{contract_kind:"subcontract"}, columns: ["contract_no","title","counterparty_entity_id","contract_amount","start_date","status"], fields: [
-    {name:"contract_no",label:"شماره قرارداد جزء"},{name:"title",label:"موضوع واگذاری",required:true},{name:"project_id",label:"پروژه",type:"select",lookup:"projects"},{name:"parent_contract_id",label:"قرارداد مادر",type:"select",lookup:"contracts"},
+  { id: "subcontractors", title: "پیمانکاران جزء", desc: "قراردادهای واگذاری و پیمانکاران جزء", icon: BriefcaseBusiness, table: "contracts", filter:{field:"contract_kind",value:"subcontract"}, fixed:{contract_kind:"subcontract"}, columns: ["contract_no","parent_contract_id","title","counterparty_entity_id","contract_amount","status"], fields: [
+    {name:"contract_no",label:"شماره قرارداد جزء"},{name:"internal_no",label:"شماره ثبت داخلی"},{name:"title",label:"موضوع واگذاری",required:true},{name:"project_id",label:"پروژه",type:"select",lookup:"projects"},{name:"parent_contract_id",label:"قرارداد مادر",type:"select",lookup:"contracts"},
     {name:"counterparty_entity_id",label:"پیمانکار جزء",type:"select",lookup:"entities"},{name:"contract_amount",label:"مبلغ قرارداد",type:"number"},{name:"start_date",label:"تاریخ شروع",type:"date"},{name:"end_date",label:"تاریخ پایان",type:"date"},
     {name:"status",label:"وضعیت",type:"select",options:[{value:"draft",label:"پیش‌نویس"},{value:"active",label:"فعال"},{value:"suspended",label:"تعلیق"},{value:"completed",label:"تکمیل‌شده"},{value:"terminated",label:"خاتمه‌یافته"},{value:"closed",label:"مختومه"}]},{name:"description",label:"توضیحات",type:"textarea"}
   ]},
@@ -163,7 +168,7 @@ const menuGroups = [
   { title:"سایر خدمات", ids:["finance","employees","reports","team","project_access","settings"] }
 ];
 
-type Lookup = Record<string, { id: string; label: string }[]>;
+type Lookup = Record<string, { id: string; label: string;contractId?:string;role?:string;projectId?:string }[]>;
 type Company = { id: string; name: string; role: string };
 type ModulePermission = { can_view: boolean; can_create: boolean; can_update: boolean; can_delete: boolean };
 type Row = Record<string, any> & { id: string };
@@ -185,6 +190,8 @@ function parseSigners(text:string) {
 
 // Only send explicit nulls for fields confirmed nullable in the schema.
 const clearableFields:Record<string,string[]> = {
+  progress_bills:["claimed_amount","paid_amount","deductions","payment_date","materials_amount","notes","approval_date","submission_date"],
+  adjustments:["claimed_amount","reported_amount","progress_bill_end_id","progress_bill_id","submission_date","approval_date","notes"],
   entities:["first_name","last_name","national_id","registration_no","economic_code","phone","mobile","email","address","notes"],
   projects:["code","execution_location","employer_entity_id","consultant_entity_id","start_date","planned_end_date","description"],
   project_documents:["project_id","contract_id","document_no","discipline","revision","document_date","description"]
@@ -271,12 +278,10 @@ export default function App() {
   const [tenderDeadlineAlerts,setTenderDeadlineAlerts] = useState<any[]>([]);
 
   // Invalidate pending UI callbacks when changing account or company.
-  const ledgerDirty=useRef(false);
-  const markLedgerDirty=useCallback((dirty:boolean)=>{ledgerDirty.current=dirty;},[]);
-  const leaveLedger=()=>!ledgerDirty.current||window.confirm("تغییرات دفتر ذخیره نشده است. از این بخش خارج می‌شوید؟");
+  const [parentFilter,filterByParent]=useState("");
   const workspaceRevision=useRef(0);
   const resetWorkspace=useCallback(()=>{
-    workspaceRevision.current++;setShowRecords(false);showDrawer(false);setSort(null);setPage(1);setRowProblem(false);setLookupsMissing(false);setPermissionsStatus("loading");
+    workspaceRevision.current++;filterByParent("");setShowRecords(false);showDrawer(false);setSort(null);setPage(1);setRowProblem(false);setLookupsMissing(false);setPermissionsStatus("loading");
     setModuleId(null);setModuleScope(null);setModulePermissions({});
     setRows([]);setRowsLoadedKey(null);setRowsLoading(false);setLookups({});setQuery("");
     setModal(false);setEditing(null);setViewOnly(false);setForm({});setSelectedFile(null);setSaving(false);
@@ -424,7 +429,7 @@ export default function App() {
 
   useEffect(()=>{
     setRowProblem(false);setLookupsMissing(false);
-    if(!company||!activeModule?.table||moduleScope==="indicator"||activeModule.id==="tenders"||
+    if(!company||!activeModule?.table||activeModule.id==="tenders"||
         (activeModule.id==="contracts"&&moduleScope!=="upstream")){
       setRowsLoading(false);return;
     }
@@ -441,11 +446,12 @@ export default function App() {
     };
     const sortField=sortFields[activeModule.id]||"created_at";
     const needed=new Set((activeModule.fields||[]).map(f=>f.lookup).filter(Boolean) as string[]);
-    if(needed.has("contract_items"))needed.add("contracts");
+    if(needed.has("contract_items")||needed.has("progress_bills"))needed.add("contracts");
     const preciseFields=activeModule.fields?.filter(f=>f.type==="number").map(f=>f.name)||[];
     const selection=["*",...preciseFields.map(x=>"exact_"+x+":"+x+"::text")].join(",");
     const records=collectPages<Row>((from,to)=>{
       let request=supabase.from(activeModule.table!).select(selection,from===0?{count:"exact"}:{}).eq("company_id",company.id);
+      if(activeModule.id==="subcontractors")request=request.eq("contract_role","downstream");
       if(activeModule.filter)request=request.eq(activeModule.filter.field,activeModule.filter.value);
       if(activeModule.id==="contracts")request=request.eq("contract_role",moduleScope);
       request=request.order(sortField,{ascending:true,nullsFirst:false});
@@ -453,12 +459,12 @@ export default function App() {
       return request.order("id").range(from,to).abortSignal(controller.signal).overrideTypes<Row[],{merge:false}>();
     },()=>alive);
     const options=Array.from(needed,async key=>{
-      const cols=key==="entities"?"id,display_name":key==="projects"?"id,name":key==="progress_bills"?"id,bill_no":key==="contract_items"?"id,item_no,description":"id,title";
+      const cols=key==="entities"?"id,display_name":key==="projects"?"id,name":key==="progress_bills"?"id,bill_no,contract_id":key==="contracts"?"id,title,contract_no,internal_no,contract_role,project_id":key==="contract_items"?"id,item_no,description":"id,title";
       const field=cols.split(",")[1];
       try{
         const items=await collectPages<any>((from,to)=>supabase.from(key).select(cols,from===0?{count:"exact"}:{})
           .eq("company_id",company.id).order(field).order("id").range(from,to).abortSignal(controller.signal),()=>alive);
-        return [key,items.map(x=>({id:x.id,label:x.display_name||x.name||x.title||x.bill_no||(x.item_no?x.item_no+" | "+x.description:x.description)||"بدون عنوان"}))] as const;
+        return [key,items] as const;
       }catch{if(alive)setLookupsMissing(true);return [key,[]] as const}
     });
     Promise.all([records,Promise.all(options)]).then(([data,labels])=>{
@@ -467,7 +473,15 @@ export default function App() {
         const alias="exact_"+name;
         if(alias in row){row[name]=row[alias];delete row[alias]}
       }
-      setRows(data);setLookups(Object.fromEntries(labels) as Lookup);
+      const options=relationOptions(Object.fromEntries(labels));
+      if(["billing","adjustment","subcontractors"].includes(activeModule.id)){
+        const key=activeModule.id==="subcontractors"?"parent_contract_id":"contract_id";
+        const parent=new Map((options.contracts||[]).map(x=>[x.id,x.label]));
+        const collator=new Intl.Collator("fa",{numeric:true});
+        data.sort((a,b)=>collator.compare(parent.get(a[key])||"",parent.get(b[key])||"")||
+          collator.compare(String(a[sortField]||""),String(b[sortField]||"")));
+      }
+      setRows(data);setLookups(options);
     }).catch(()=>{if(alive){setRows([]);setLookups({});setRowProblem(true)}})
       .finally(()=>{if(alive){setRowsLoadedKey(requestKey);setRowsLoading(false)}});
     return ()=>{alive=false;controller.abort()};
@@ -555,17 +569,18 @@ export default function App() {
     if(next&&!authBusy){resetWorkspace();setCompany(next);}
   }
   function changeCompany(){
-    if(!leaveLedger())return;
+
     if(company)setSelectedCompanyId(company.id);
     resetWorkspace();setCompany(null);setShowCreateCompany(false);
   }
-  async function logout(){if(!leaveLedger())return;await supabase.auth.signOut();setModuleId(null);}
-  function openModule(id:string,ledger=false){
+  async function logout(){await supabase.auth.signOut();setModuleId(null);}
+  function openModule(id:string,upstream=false,parent=""){
     showDrawer(false);
     if(!navigationModules.some(m=>m.id===id))return;
-    const scope=ledger?"indicator":null;
+    const scope=id==="contracts"&&upstream?"upstream":null;
+    filterByParent(parent);
     if(moduleId===id&&moduleScope===scope){window.scrollTo(0,0);return}
-    if(!leaveLedger())return;
+
     setModuleId(id);setModuleScope(scope);setRowsLoadedKey(null);setLookups({});setQuery("");setRows([]);setRowsLoading(true);setModal(false);setEditing(null);setLookupsMissing(false);
   }
   function chooseModuleScope(scope:string){setModuleScope(scope);setQuery("");setRows([]);setRowsLoading(true);setModal(false);setEditing(null);setLookupsMissing(false);}
@@ -577,6 +592,10 @@ export default function App() {
       const value=row?.[f.name];
       next[f.name]=f.name==="authorized_signatories"?signerText(value):String(value??"");
     });
+    if(!row&&parentFilter){
+      next[parentField]=parentFilter;
+      if("project_id" in next)next.project_id=lookups.contracts?.find(c=>c.id===parentFilter)?.projectId||"";
+    }
     if(!row&&activeModule?.id==="contracts"&&moduleScope==="downstream")next.contract_kind="subcontract";
     if(!row&&activeModule?.id==="contracts"&&moduleScope==="upstream")next.contract_kind="main";
     startingForm.current=JSON.stringify(next);setForm(next);setSelectedFile(null);
@@ -619,13 +638,13 @@ export default function App() {
       if(newLookup.table==="projects")payload.project_type="general";
       if(newLookup.table==="contracts"){payload.contract_kind="main";payload.currency="IRR";payload.contract_amount=0;}
       if(newLookup.table==="project_documents"){payload.document_type="other";payload.status="draft";}
-      if(newLookup.table==="progress_bills"){payload.bill_type=payload.bill_type||"interim";payload.gross_amount=0;payload.deductions=0;payload.status="draft";}
+      if(newLookup.table==="progress_bills"){payload.contract_id=form.contract_id||null;payload.project_id=lookups.contracts?.find(c=>c.id===form.contract_id)?.projectId||null;payload.bill_type=payload.bill_type||"interim";payload.gross_amount=0;payload.deductions=0;payload.status="draft";}
       if(newLookup.table==="contract_items"){payload.quantity=Number(payload.quantity||0);payload.unit_price=Number(payload.unit_price||0);}
       const {data,error}=await supabase.from(newLookup.table).insert(payload).select("*").single();
       if(revision!==workspaceRevision.current)return;
       if(error)throw error;
       const label=newLookup.table==="entities"?data.display_name:newLookup.table==="projects"?data.name:newLookup.table==="progress_bills"?data.bill_no:newLookup.table==="contract_items"?(data.item_no?data.item_no+" | ":"")+data.description:(data.title||data.document_no||data.contract_no||data.tender_no);
-      setLookups(old=>({...old,[newLookup.table]:[...(old[newLookup.table]||[]),{id:data.id,label:String(label||"مورد جدید")}].sort((x,y)=>x.label.localeCompare(y.label,"fa"))}));
+      setLookups(old=>({...old,[newLookup.table]:[...(old[newLookup.table]||[]),{id:data.id,contractId:data.contract_id,projectId:data.project_id,role:data.contract_role,label:String(label||"مورد جدید")}].sort((x,y)=>x.label.localeCompare(y.label,"fa"))}));
       setForm(old=>({...old,[addingLookupFor]:data.id}));
       setAddingLookupFor(null);
       setNewLookup({table:"",values:{}});
@@ -638,10 +657,11 @@ export default function App() {
     if(!company)return;
     const newTitle=String(row.title||"قرارداد")+" - نسخه جدید";
     const sourceData:any=row.contract_data&&typeof row.contract_data==="object"?JSON.parse(JSON.stringify(row.contract_data)):{};
+    delete sourceData.sourceExcel;delete sourceData.reservedNumbers;delete sourceData.reservedEntries;
     if(sourceData.form)sourceData.form={...sourceData.form,contract_no:"",title:newTitle,sign_date:"",parent_contract_id:parentId||""};
     const sourceText=String(row.generated_contract_text||"");
     const generatedText=sourceText?sourceText.split(String(row.title||"")).join(newTitle):null;
-    const payload={company_id:company.id,project_id:row.project_id||null,tender_id:null,parent_contract_id:parentId,contract_no:null,title:newTitle,contract_kind:row.contract_kind||"main",contract_role:row.contract_role||moduleScope||"upstream",counterparty_entity_id:row.counterparty_entity_id||null,contract_amount:row.contract_amount||0,currency:row.currency||"IRR",sign_date:null,start_date:row.start_date||null,end_date:row.end_date||null,status:"draft",description:row.description||null,contract_data:sourceData,generated_contract_text:generatedText};
+    const payload={company_id:company.id,project_id:row.project_id||null,tender_id:null,parent_contract_id:parentId,contract_no:null,title:newTitle,contract_kind:row.contract_kind||"main",contract_role:row.contract_role||moduleScope||"upstream",counterparty_entity_id:row.counterparty_entity_id||null,contract_amount:row.contract_amount??null,currency:row.currency||"IRR",sign_date:null,start_date:row.start_date||null,end_date:row.end_date||null,status:"draft",description:row.description||null,contract_data:sourceData,generated_contract_text:generatedText};
     const {data,error}=await supabase.from("contracts").insert(payload).select("*").single();
     if(revision!==workspaceRevision.current)return;
     if(error)throw error;
@@ -690,6 +710,22 @@ export default function App() {
         notify("پایان دوره نمی‌تواند پیش از شروع آن باشد.");return;
       }
     }
+    if(["billing","subcontractors"].includes(activeModule.id)){
+      const key=activeModule.id==="billing"?"contract_id":"parent_contract_id";
+      const linked=lookups.contracts?.find(c=>c.id===form[key]);
+      if(linked?.projectId&&form.project_id&&form.project_id!==linked.projectId){
+        notify("پروژهٔ انتخابی با پروژهٔ قرارداد یکسان نیست.");return;
+      }
+    }
+    if(activeModule.id==="adjustment"){
+      if(!form.reported_amount?.trim()&&!(Number(normalizeNumeric(form.base_index))>0&&form.current_index&&form.base_amount)){
+        notify("مبلغ دوره را وارد کنید یا مبلغ پایه و هر دو شاخص را برای محاسبه بنویسید.");return;
+      }
+      if(form.progress_bill_end_id&&!form.progress_bill_id){notify("ابتدا صورت‌وضعیت آغاز بازه را انتخاب کنید.");return;}
+      if([form.progress_bill_id,form.progress_bill_end_id].some(id=>id&&form.contract_id&&lookups.progress_bills?.some(b=>b.id===id&&b.contractId!==form.contract_id))){
+        notify("صورت‌وضعیت‌ها باید مربوط به همین قرارداد باشند.");return;
+      }
+    }
     const invalid=activeModule.fields?.find(f=>!f.readOnly&&f.type==="number"&&form[f.name]?.trim()&&!/^-?(?:[0-9]+(?:[.][0-9]*)?|[.][0-9]+)$/.test(normalizeNumeric(form[f.name])));
     if(invalid){notify("مقدار «"+invalid.label+"» عدد معتبری نیست.");return}
     setSaving(true);
@@ -699,8 +735,12 @@ export default function App() {
     if(!editing&&activeModule.id==="tenders")payload.tender_role=moduleScope||"participating";
     if(!editing&&activeModule.id==="contracts")payload.contract_role=moduleScope||"upstream";
     if(!editing&&activeModule.id==="subcontractors")payload.contract_role="downstream";
+    if(!form.project_id&&["billing","subcontractors"].includes(activeModule.id)){
+      const linked=lookups.contracts?.find(c=>c.id===(form.contract_id||form.parent_contract_id));
+      if(linked?.projectId)payload.project_id=linked.projectId;
+    }
     (activeModule.fields||[]).forEach(f=>{
-      if(f.readOnly)return;
+      if(f.readOnly||activeModule.id==="adjustment"&&form.reported_amount?.trim()&&["base_amount","coefficient","base_index","current_index"].includes(f.name))return;
       const raw=form[f.name];
       if(raw===undefined)return;
       if(editing&&f.type==="number"&&raw===String(editing[f.name]??""))return;
@@ -793,7 +833,7 @@ export default function App() {
     }
   }
   function lookupLabel(field:string,value:any){
-    const map:Record<string,string>={employer_entity_id:"entities",consultant_entity_id:"entities",counterparty_entity_id:"entities",sender_entity_id:"entities",receiver_entity_id:"entities",entity_id:"entities",project_id:"projects",tender_id:"tenders",parent_contract_id:"contracts",contract_id:"contracts",progress_bill_id:"progress_bills",document_id:"project_documents",contract_item_id:"contract_items"};
+    const map:Record<string,string>={employer_entity_id:"entities",consultant_entity_id:"entities",counterparty_entity_id:"entities",sender_entity_id:"entities",receiver_entity_id:"entities",entity_id:"entities",project_id:"projects",tender_id:"tenders",parent_contract_id:"contracts",contract_id:"contracts",progress_bill_id:"progress_bills",progress_bill_end_id:"progress_bills",document_id:"project_documents",contract_item_id:"contract_items"};
     const key=map[field];return key?labelIndex[key]?.get(value)||"—":pretty(value);
   }
   function cellLabel(field:string,value:any,fieldDef?:Field){
@@ -813,8 +853,9 @@ export default function App() {
     const fields=activeModule.fields||[];
     return rows.map(row=>fields.map(f=>searchText(cellLabel(f.name,row[f.name],f))+(f.lookup?"":" "+searchText(row[f.name]))).join(" "));
   },[rows,!!normalized,activeModule,lookups,moduleScope]);
+  const parentField=moduleId==="subcontractors"?"parent_contract_id":"contract_id";
   const filteredRows=useMemo(()=>{
-    const matches=index?rows.filter((r,i)=>index[i].includes(normalized)):rows;
+    const matches=rows.filter((r,i)=>(!index||index[i].includes(normalized))&&(!parentFilter||r[parentField]===parentFilter));
     if(!sort)return matches;
     const f=activeModule?.fields?.find(x=>x.name===sort.field);
     const collator=new Intl.Collator("fa",{numeric:true});
@@ -823,7 +864,7 @@ export default function App() {
       const x=score(a),y=score(b);
       return sort.dir*(typeof x==="number"&&typeof y==="number"?x-y:collator.compare(String(x),String(y)));
     });
-  },[rows,index,normalized,sort,activeModule,lookups]);
+  },[rows,index,normalized,sort,activeModule,lookups,parentFilter,parentField]);
   const pageSize=40;
   const pageCount=Math.max(1,Math.ceil(filteredRows.length/pageSize));
   const pageIndex=Math.min(pageCount,page);
@@ -857,7 +898,7 @@ export default function App() {
     sidebar.current?.querySelector("button")?.focus();
     return ()=>{document.removeEventListener("keydown",key);narrow.removeEventListener("change",close);drawerButton.current?.focus()};
   },[drawer]);
-  const home=()=>{showDrawer(false);if(leaveLedger()){setModuleId(null);setModuleScope(null);window.scrollTo(0,0)}};
+  const home=()=>{showDrawer(false);setModuleId(null);setModuleScope(null);window.scrollTo(0,0)};
   if(loading||companiesLoading)return <div className="loading-screen"><div className="spinner"/><span>در حال آماده‌سازی سامانه...</span></div>;
 
   if(recovery||!user)return <Account key={authMode} recovery={recovery} recover={()=>setRecovery("request")}
@@ -902,7 +943,7 @@ export default function App() {
         <div className="welcome-line"><div><p>فضای کاری شرکت</p><h1>{company.name}</h1></div>
           <div className="company-tools">
             {!window.engineeringDesktop&&<a target="_blank" rel="noopener" href="./transactions.html"><BookOpen size={16}/> راهنمای معاملات</a>}
-            {currentCompanyRole==="owner"&&<button aria-expanded={showRecords} onClick={()=>setShowRecords(v=>!v)}><Archive size={16}/> دفتر و سوابق شرکت</button>}
+            {currentCompanyRole==="owner"&&<button aria-expanded={showRecords} onClick={()=>setShowRecords(v=>!v)}><Archive size={16}/> سوابق شرکت</button>}
           </div>
         </div>
         {currentCompanyRole==="owner"&&showRecords&&<CompanyRecords key={company.id} companyId={company.id}/>}
@@ -935,13 +976,7 @@ export default function App() {
         </div>
         <SectionBoundary key={company.id+":"+activeModule.id+":"+moduleScope}>
         <Suspense key={activeModule.id} fallback={<div className="panel-loading">در حال بارگذاری بخش انتخاب‌شده…</div>}>
-        {(activeModule.id==="contracts"||activeModule.id==="billing"||activeModule.id==="adjustment")&&!moduleScope&&
-          <button type="button" className="indicator-entry" onClick={()=>chooseModuleScope("indicator")}><BookOpen size={19}/>
-            {activeModule.id==="contracts"?"دفتر شماره قراردادها":"دفتر صورت‌وضعیت و تعدیل"}<span>ورود از اکسل، بررسی و چاپ</span><ArrowRight size={17}/></button>}
-        {moduleScope==="indicator"&&(activeModule.id==="contracts"||activeModule.id==="billing"||activeModule.id==="adjustment")?(
-          <SiteLedger key={company.id+":"+activeModule.id} companyId={company.id} companyName={company.name} section={activeModule.id}
-            rights={modulePermissions} notify={notify} onDirty={markLedgerDirty} onBack={()=>{if(leaveLedger()){setModuleScope(null);setRows([]);setQuery("");}}}/>
-        ):activeModule.table&&(activeModule.id==="tenders"||activeModule.id==="contracts")&&!moduleScope?(
+        {activeModule.table&&(activeModule.id==="tenders"||activeModule.id==="contracts")&&!moduleScope?(
           <div className="route-grid">
             {activeModule.id==="tenders"?<>
               <button className="route-card" onClick={()=>chooseModuleScope("participating")}><span className="route-icon"><Landmark size={26}/></span><b>شرکت در مناقصه</b><small>از دریافت اسناد تا تهیه پیشنهاد فنی و مالی و تحویل پاکت‌ها</small><span className="route-arrow"><ArrowRight size={17}/></span></button>
@@ -949,7 +984,7 @@ export default function App() {
               <button className="route-card" onClick={()=>chooseModuleScope("participated_records")}><span className="route-icon"><FileCheck2 size={26}/></span><b>مناقصات شرکت‌شده</b><small>فهرست سوابق، پرونده‌ها، ویرایش و مدیریت مدارک</small><span className="route-arrow"><ArrowRight size={17}/></span></button>
               <button className="route-card" onClick={()=>chooseModuleScope("issued_records")}><span className="route-icon"><Archive size={26}/></span><b>مناقصات برگزارشده</b><small>فهرست سوابق مناقصات برگزارشده و مدیریت پرونده‌ها</small><span className="route-arrow"><ArrowRight size={17}/></span></button>
             </>:<>
-              <button className="route-card" onClick={()=>chooseModuleScope("upstream")}><span className="route-icon"><Landmark size={26}/></span><b>قراردادهای بالادستی با کارفرما</b><small>قراردادهایی که شرکت شما با کارفرما منعقد می‌کند</small><span className="route-arrow"><ArrowRight size={17}/></span></button>
+              <button className="route-card" onClick={()=>chooseModuleScope("upstream")}><span className="route-icon"><Landmark size={26}/></span><b>قرارداد با کارفرما</b><small>قراردادهایی که شرکت شما با کارفرما منعقد می‌کند</small><span className="route-arrow"><ArrowRight size={17}/></span></button>
               <button className="route-card" onClick={()=>chooseModuleScope("downstream")}><span className="route-icon"><Handshake size={26}/></span><b>قرارداد با پیمانکاران جزء</b><small>قراردادهایی که شرکت شما با پیمانکاران جزء، تأمین‌کنندگان یا عوامل اجرایی منعقد می‌کند</small><span className="route-arrow"><ArrowRight size={17}/></span></button>
             </>}
           </div>
@@ -958,14 +993,16 @@ export default function App() {
         ):activeModule.id==="contracts"&&moduleScope==="downstream"?(
           <ContractBuilderPanel canDelete={!!modulePermissions.contracts?.can_delete} companyId={company.id} canCreate={!!modulePermissions.contracts?.can_create} canUpdate={!!modulePermissions.contracts?.can_update} canCreateEntity={!!modulePermissions.entities?.can_create} notify={notify} onBack={()=>{setModuleScope(null);setRows([]);setQuery("");}}/>
         ):activeModule.id==="amendments"?(<AmendmentsPanel canDelete={!!modulePermissions.contracts?.can_delete} companyId={company.id} canCreate={!!modulePermissions.contracts?.can_create} canUpdate={!!modulePermissions.contracts?.can_update} isAdmin={isCompanyAdmin} notify={notify}/>
-        ):activeModule.table?<>{activeModule.id==="contracts"&&moduleScope==="upstream"&&<div className="scope-toolbar"><button type="button" className="outline-button" onClick={()=>{setModuleScope(null);setRows([]);setQuery("");}}><ChevronRight size={16}/> بازگشت به انتخاب دسته</button><span>قراردادهای بالادستی با کارفرما</span></div>}<div className="toolbar"><div className="searchbox"><Search size={16}/><input type="search" value={query} aria-label="جست‌وجو در فهرست" onChange={e=>{setQuery(e.target.value);setPage(1)}} placeholder="جست‌وجو در فهرست…"/></div><button type="button" className="list-refresh" aria-label="تازه‌سازی فهرست" title="تازه‌سازی فهرست" disabled={rowsLoading} onClick={()=>refetch(n=>n+1)}><RotateCw size={17}/></button><div className="view-switch"><button type="button" className={recordView==="table"?"active":""} aria-label="نمایش جدولی" aria-pressed={recordView==="table"} title="نمایش جدولی" onClick={()=>changeRecordView("table")}><ListIcon size={17}/></button><button type="button" className={recordView==="cards"?"active":""} aria-label="نمایش کارتی" aria-pressed={recordView==="cards"} title="نمایش کارتی" onClick={()=>changeRecordView("cards")}><Grid2X2 size={17}/></button></div>{modulePermissions[permissionKey(moduleId||"")]?.can_create&&<button className="primary" onClick={()=>openForm()}><Plus size={17}/> ثبت مورد جدید</button>}</div>
+        ):activeModule.table?<>{activeModule.id==="contracts"&&moduleScope==="upstream"&&<div className="scope-toolbar"><button type="button" className="outline-button" onClick={()=>{setModuleScope(null);setRows([]);setQuery("");}}><ChevronRight size={16}/> بازگشت به انتخاب دسته</button><span>قرارداد با کارفرما</span></div>}<div className="toolbar"><div className="searchbox"><Search size={16}/><input type="search" value={query} aria-label="جست‌وجو در فهرست" onChange={e=>{setQuery(e.target.value);setPage(1)}} placeholder="جست‌وجو در فهرست…"/></div><button type="button" className="list-refresh" aria-label="تازه‌سازی فهرست" title="تازه‌سازی فهرست" disabled={rowsLoading} onClick={()=>refetch(n=>n+1)}><RotateCw size={17}/></button><div className="view-switch"><button type="button" className={recordView==="table"?"active":""} aria-label="نمایش جدولی" aria-pressed={recordView==="table"} title="نمایش جدولی" onClick={()=>changeRecordView("table")}><ListIcon size={17}/></button><button type="button" className={recordView==="cards"?"active":""} aria-label="نمایش کارتی" aria-pressed={recordView==="cards"} title="نمایش کارتی" onClick={()=>changeRecordView("cards")}><Grid2X2 size={17}/></button></div>{modulePermissions[permissionKey(moduleId||"")]?.can_create&&<button className="primary" onClick={()=>openForm()}><Plus size={17}/> ثبت مورد جدید</button>}</div>
+          {!rowsLoading&&!rowProblem&&["subcontractors","billing","adjustment"].includes(activeModule.id)&&
+            <ContractFilter rows={rows} relation={parentField} options={lookups.contracts||[]} value={parentFilter} onChange={value=>{filterByParent(value);setPage(1)}}/>}
           {lookupsMissing&&!rowsLoading&&<div className="section-error" role="alert">برخی نام‌های مرتبط دریافت نشدند.<button className="outline-button" onClick={()=>refetch(n=>n+1)}>تلاش دوباره</button></div>}
           {!rowProblem&&!rowsLoading&&activeModule.id==="planning"&&<GanttPanel rows={filteredRows}/>}
-          {(rowsLoading||rowsLoadedKey!==[company?.id,activeModule.id,moduleScope||""].join(":"))?<div className="table-card"><div className="empty-state"><div className="spinner"/><b>در حال دریافت اطلاعات...</b></div></div>:rowProblem?<div role="alert" className="section-error"><AlertCircle size={20}/>دریافت فهرست انجام نشد.<button className="outline-button" onClick={()=>refetch(n=>n+1)}>تلاش دوباره</button></div>:<div className="records-content">{filteredRows.length?(recordView==="table"?<div className="table-card"><div className="table-scroll"><table><thead><tr>{activeModule.columns?.map(c=><th key={c} scope="col" aria-sort={sort?.field===c?(sort.dir===1?"ascending":"descending"):"none"}>
+          {(rowsLoading||rowsLoadedKey!==[company?.id,activeModule.id,moduleScope||""].join(":"))?<div className="table-card"><div className="empty-state"><div className="spinner"/><b>در حال دریافت اطلاعات...</b></div></div>:rowProblem?<div role="alert" className="section-error"><AlertCircle size={20}/>دریافت فهرست انجام نشد.<button className="outline-button" onClick={()=>refetch(n=>n+1)}>تلاش دوباره</button></div>:<div className="records-content" data-records={activeModule.id}>{filteredRows.length?(recordView==="table"?<div className="table-card"><div className="table-scroll"><table><thead><tr>{activeModule.columns?.map(c=><th key={c} scope="col" aria-sort={sort?.field===c?(sort.dir===1?"ascending":"descending"):"none"}>
       <button className="sort-cell" onClick={()=>{setSort({field:c,dir:sort?.field===c?-sort.dir:1});setPage(1)}}>
         {activeModule.fields?.find(f=>f.name===c)?fieldLabel(activeModule.fields.find(f=>f.name===c)!):c}
         {sort?.field===c?(sort.dir===1?<ArrowUp size={14}/>:<ArrowDown size={14}/>):<ChevronDown size={13}/>}
-      </button></th>)}<th>عملیات</th></tr></thead><tbody>{pageRows.map(row=><tr key={row.id}>{activeModule.columns?.map(c=><td key={c}><span className={c==="status"||c==="employment_status"?"status-pill":undefined} data-state={c==="status"||c==="employment_status"?row[c]:undefined}>{cellLabel(c,row[c],activeModule.fields?.find(f=>f.name===c))}</span></td>)}<td><div className="row-actions"><button title="مشاهده" aria-label="مشاهده" onClick={()=>openForm(row,true)}><Eye size={16}/></button>{moduleId==="documents"&&row.storage_path&&<><button onClick={()=>void downloadDocument(row)}>دریافت فایل</button><button onClick={()=>void copyReviewLink(row)}>کپی لینک ارسال برای بررسی</button></> }{moduleId==="contracts"&&modulePermissions.contracts?.can_create&&<button onClick={()=>void copyContract(row)}>کپی به قرارداد جدید</button>}{modulePermissions[permissionKey(moduleId||"")]?.can_update&&!(moduleId==="settings"&&["owner","company_admin"].includes(row.role))&&<button onClick={()=>openForm(row)}>ویرایش</button>}{modulePermissions[permissionKey(moduleId||"")]?.can_delete&&!(moduleId==="settings"&&["owner","company_admin"].includes(row.role))&&<button className="danger-text" onClick={()=>deleteRecord(row)}>حذف</button>}</div></td></tr>)}</tbody></table></div></div>:<div className="record-card-grid">{pageRows.map(row=>{const titleField=activeModule.fields?.find(f=>["name","title","display_name","subject","bill_no","contract_no","tender_no","document_no"].includes(f.name)&&row[f.name]);return <article className="record-card" key={row.id}><div className="record-card-head"><span className="record-card-icon"><activeModule.icon size={19}/></span><b>{titleField?cellLabel(titleField.name,row[titleField.name],titleField):"رکورد ثبت‌شده"}</b></div><div className="record-card-fields">{(activeModule.columns||[]).filter(c=>c!==titleField?.name).map(c=><div key={c}><small>{activeModule.fields?.find(f=>f.name===c)?fieldLabel(activeModule.fields.find(f=>f.name===c)!):c}</small><span>{cellLabel(c,row[c],activeModule.fields?.find(f=>f.name===c))}</span></div>)}</div><div className="record-card-actions"><button type="button" onClick={()=>openForm(row,true)}><Eye size={14}/> مشاهده</button><button type="button" disabled={!modulePermissions[permissionKey(moduleId||"")]?.can_update|| (moduleId==="settings"&&["owner","company_admin"].includes(row.role))} onClick={()=>openForm(row)}><Pencil size={14}/> ویرایش</button><button type="button" className="danger-text" disabled={!modulePermissions[permissionKey(moduleId||"")]?.can_delete|| (moduleId==="settings"&&["owner","company_admin"].includes(row.role))} onClick={()=>void deleteRecord(row)}><Trash2 size={14}/> حذف</button>{moduleId==="documents"&&row.storage_path&&<button type="button" onClick={()=>void downloadDocument(row)}>دریافت فایل</button>}{moduleId==="documents"&&row.storage_path&&<button type="button" onClick={()=>void copyReviewLink(row)}>کپی لینک ارسال برای بررسی</button>}{moduleId==="contracts"&&modulePermissions.contracts?.can_create&&<button type="button" onClick={()=>void copyContract(row)}>کپی به قرارداد جدید</button>}</div></article>})}</div>):<div className="table-card"><div className="empty-state"><div className="empty-icon"><activeModule.icon size={27}/></div><b>{query?"موردی مطابق جستجو پیدا نشد":"هنوز اطلاعاتی ثبت نشده است"}</b>{query?<button className="outline-button" onClick={()=>{setQuery("");setPage(1)}}>پاک کردن جست‌وجو</button>:null}{!query&&modulePermissions[permissionKey(moduleId||"")]?.can_create&&<button className="primary" onClick={()=>openForm()}><Plus size={16}/> ثبت اولین مورد</button>}</div></div>}<div className="page-bar"><span aria-live="polite">{persianCount(filteredRows.length)} مورد</span>
+      </button></th>)}<th>عملیات</th></tr></thead><tbody>{pageRows.map(row=><tr key={row.id}>{activeModule.columns?.map(c=><td key={c} data-field={c}><span className={c==="status"||c==="employment_status"?"status-pill":undefined} data-state={c==="status"||c==="employment_status"?row[c]:undefined}>{c==="contract_amount"&&row[c]==null&&row.contract_data?.sourceExcel?.amountText?row.contract_data.sourceExcel.amountText:cellLabel(c,row[c],activeModule.fields?.find(f=>f.name===c))}{c==="contract_no"&&row.internal_no&&row.internal_no!==row.contract_no&&<small className="contract-secondary" dir="ltr">{row.internal_no}</small>}</span></td>)}<td><div className="row-actions"><button title="مشاهده" aria-label="مشاهده" onClick={()=>openForm(row,true)}><Eye size={16}/></button>{moduleId==="documents"&&row.storage_path&&<><button onClick={()=>void downloadDocument(row)}>دریافت فایل</button><button onClick={()=>void copyReviewLink(row)}>کپی لینک ارسال برای بررسی</button></> }{moduleId==="contracts"&&modulePermissions.contracts?.can_create&&<button onClick={()=>void copyContract(row)}>کپی به قرارداد جدید</button>}{modulePermissions[permissionKey(moduleId||"")]?.can_update&&!(moduleId==="settings"&&["owner","company_admin"].includes(row.role))&&<button onClick={()=>openForm(row)}>ویرایش</button>}{modulePermissions[permissionKey(moduleId||"")]?.can_delete&&!(moduleId==="settings"&&["owner","company_admin"].includes(row.role))&&<button className="danger-text" onClick={()=>deleteRecord(row)}>حذف</button>}</div></td></tr>)}</tbody></table></div></div>:<div className="record-card-grid">{pageRows.map(row=>{const titleField=activeModule.fields?.find(f=>["name","title","display_name","subject","index_period","bill_no","contract_no","tender_no","document_no"].includes(f.name)&&row[f.name]);return <article className="record-card" key={row.id}><div className="record-card-head"><span className="record-card-icon"><activeModule.icon size={19}/></span><b>{titleField?cellLabel(titleField.name,row[titleField.name],titleField):"رکورد ثبت‌شده"}</b></div><div className="record-card-fields">{(activeModule.columns||[]).filter(c=>c!==titleField?.name).map(c=><div key={c}><small>{activeModule.fields?.find(f=>f.name===c)?fieldLabel(activeModule.fields.find(f=>f.name===c)!):c}</small><span>{c==="contract_amount"&&row[c]==null&&row.contract_data?.sourceExcel?.amountText?row.contract_data.sourceExcel.amountText:cellLabel(c,row[c],activeModule.fields?.find(f=>f.name===c))}{c==="contract_no"&&row.internal_no&&row.internal_no!==row.contract_no&&<small className="contract-secondary" dir="ltr">{row.internal_no}</small>}</span></div>)}</div><div className="record-card-actions"><button type="button" onClick={()=>openForm(row,true)}><Eye size={14}/> مشاهده</button><button type="button" disabled={!modulePermissions[permissionKey(moduleId||"")]?.can_update|| (moduleId==="settings"&&["owner","company_admin"].includes(row.role))} onClick={()=>openForm(row)}><Pencil size={14}/> ویرایش</button><button type="button" className="danger-text" disabled={!modulePermissions[permissionKey(moduleId||"")]?.can_delete|| (moduleId==="settings"&&["owner","company_admin"].includes(row.role))} onClick={()=>void deleteRecord(row)}><Trash2 size={14}/> حذف</button>{moduleId==="documents"&&row.storage_path&&<button type="button" onClick={()=>void downloadDocument(row)}>دریافت فایل</button>}{moduleId==="documents"&&row.storage_path&&<button type="button" onClick={()=>void copyReviewLink(row)}>کپی لینک ارسال برای بررسی</button>}{moduleId==="contracts"&&modulePermissions.contracts?.can_create&&<button type="button" onClick={()=>void copyContract(row)}>کپی به قرارداد جدید</button>}</div></article>})}</div>):<div className="table-card"><div className="empty-state"><div className="empty-icon"><activeModule.icon size={27}/></div><b>{query?"موردی مطابق جستجو پیدا نشد":"هنوز اطلاعاتی ثبت نشده است"}</b>{query?<button className="outline-button" onClick={()=>{setQuery("");setPage(1)}}>پاک کردن جست‌وجو</button>:null}{!query&&modulePermissions[permissionKey(moduleId||"")]?.can_create&&<button className="primary" onClick={()=>openForm()}><Plus size={16}/> ثبت اولین مورد</button>}</div></div>}<div className="page-bar"><span aria-live="polite">{persianCount(filteredRows.length)} مورد</span>
       {pageCount>1&&<div>
         <button disabled={pageIndex<=1} onClick={()=>{setPage(pageIndex-1);window.scrollTo(0,0)}}>قبلی</button>
         {persianCount(pageIndex)} از {persianCount(pageCount)}
@@ -974,12 +1011,13 @@ export default function App() {
         :activeModule.id==="team"?<TeamPanel companyId={company.id} isOwner={company.role==="owner"} notify={notify}/>
         :activeModule.id==="project_access"?<ProjectAccessPanel companyId={company.id} notify={notify}/>
         :activeModule.id==="reports"?<ReportsPanel companyId={company.id}/>
-        :<div className="coming-soon"><div className="empty-icon"><activeModule.icon size={30}/></div><h2>این ماژول در حال توسعه است</h2><p>ساختار اصلی نرم‌افزار و اتصال به پایگاه داده آماده شده است. امکانات تخصصی این بخش در مرحله بعد تکمیل می‌شود.</p><button className="outline-button" onClick={()=>{if(leaveLedger()){setModuleId(null);setModuleScope(null);}}}>بازگشت به صفحه اصلی</button></div>}
+        :<div className="coming-soon"><div className="empty-icon"><activeModule.icon size={30}/></div><h2>این ماژول در حال توسعه است</h2><p>ساختار اصلی نرم‌افزار و اتصال به پایگاه داده آماده شده است. امکانات تخصصی این بخش در مرحله بعد تکمیل می‌شود.</p><button className="outline-button" onClick={()=>{{setModuleId(null);setModuleScope(null);}}}>بازگشت به صفحه اصلی</button></div>}
         </Suspense></SectionBoundary>
       </section>}
     </main>
     {copyingContract&&<div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget&&!copyBusy)setCopyingContract(null);}}><div className="form-modal"><div className="modal-header"><div><div className="eyebrow">کپی قرارداد</div><h2>انتخاب قرارداد مادر مقصد</h2><p>قرارداد جدید مستقل ایجاد می‌شود؛ قرارداد مبنا تغییر نمی‌کند.</p></div><button type="button" className="icon-button" disabled={copyBusy} onClick={()=>setCopyingContract(null)}><X size={19}/></button></div><div className="form-grid"><label className="wide">قرارداد مادر مقصد *<select value={copyParentId} onChange={e=>setCopyParentId(e.target.value)}><option value="">انتخاب قرارداد مادر</option>{copyParentOptions.map(p=><option key={p.id} value={p.id}>{p.contract_no||"بدون شماره"} | {p.title}</option>)}</select></label></div><div className="modal-footer"><button type="button" className="primary" disabled={copyBusy||!copyParentId} onClick={()=>void confirmContractCopy()}>{copyBusy?"در حال ایجاد...":"ایجاد قرارداد جدید"}</button><button type="button" className="outline-button" disabled={copyBusy} onClick={()=>setCopyingContract(null)}>انصراف</button></div></div></div>}
-    {modal&&activeModule?.fields&&<dialog className="record-dialog" aria-label={activeModule.title} ref={recordDialog} onCancel={e=>{e.preventDefault();closeForm()}} onClick={e=>{if(e.target===e.currentTarget)closeForm()}}><form className={"form-modal "+(viewOnly?"record-view-only":"")} onSubmit={saveRecord}><div className="modal-header"><div><div className="eyebrow">{viewOnly?"مشاهده اطلاعات":editing?"ویرایش اطلاعات":"فرم ثبت اطلاعات"}</div><h2>{activeModule.title}</h2></div><button type="button" className="icon-button" aria-label="بستن فرم" onClick={closeForm}><X size={19}/></button></div><fieldset className="form-grid" disabled={viewOnly}>{activeModule.id==="documents"&&<label className="wide">فایل پیوست (حداکثر ۵۰ مگابایت)<input type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.doc,.docx,.xls,.xlsx,.pptx,.txt" onChange={e=>setSelectedFile(e.target.files?.[0]||null)}/>{editing?.storage_path&&!selectedFile&&<small>فایل فعلی پیوست است. برای جایگزینی فایل جدید انتخاب کن.</small>}</label>}{activeModule.fields.map(f=><Fragment key={f.name}><label className={f.type==="textarea"?"wide":""} key={f.name}>{fieldLabel(f)}{f.required?" *":""}{f.type==="textarea"?<textarea value={form[f.name]||""} onChange={e=>setForm(v=>({...v,[f.name]:e.target.value}))} rows={3}/>:f.type==="select"?<select value={form[f.name]||""} required={f.required} onChange={e=>{if(f.lookup==="entities"&&e.target.value==="__add_entity__"){setAddingEntityFor(f.name);setNewEntity({entity_type:"organization",display_name:"",phone:"",mobile:"",email:"",national_id:""});return;}if(f.lookup&&f.lookup!=="entities"&&e.target.value==="__add_lookup__"){setAddingLookupFor(f.name);setNewLookup({table:f.lookup,values:Object.fromEntries((lookupCreateConfig[f.lookup]?.fields||[]).map(x=>[x.name,x.defaultValue||""]))});return;}setForm(v=>({...v,[f.name]:e.target.value}));}}><option value="">انتخاب کنید</option>{(fieldOptions(f)||lookups[f.lookup||""]?.map(x=>({value:x.id,label:x.label}) )||[]).map(o=><option key={o.value} value={o.value}>{o.label}</option>)}{f.lookup==="entities"&&modulePermissions.entities?.can_create&&<option value="__add_entity__">＋ افزودن شخص / سازمان جدید</option>}{f.lookup&&f.lookup!=="entities"&&lookupCreateConfig[f.lookup]&&modulePermissions[lookupCreateConfig[f.lookup].permission]?.can_create&&<option value="__add_lookup__">＋ افزودن مورد جدید</option>}</select>:f.type==="date"?<PersianDatePicker value={form[f.name]||""} onChange={v=>setForm(old=>({...old,[f.name]:v}))}/>:<input type={f.type==="number"?"text":f.type||"text"} inputMode={f.type==="number"?"decimal":undefined} min={f.type==="number"?0:undefined} value={f.type==="number"?formatNumericInput(form[f.name]||""):(form[f.name]||"")} readOnly={f.readOnly} required={f.required} onChange={e=>setForm(v=>({...v,[f.name]:f.type==="number"?normalizeNumeric(e.target.value).replace(/[^0-9.-]/g,""):e.target.value}))}/>}</label>{addingEntityFor===f.name&&<div className="inline-entity-create wide"><div className="inline-entity-heading"><b>افزودن به بانک اشخاص و سازمان‌ها</b><button type="button" className="text-button" onClick={()=>setAddingEntityFor(null)}>بستن</button></div><div className="inline-entity-fields"><label>نوع موجودیت<select value={newEntity.entity_type} onChange={e=>setNewEntity(v=>({...v,entity_type:e.target.value}))}><option value="organization">سازمان / شرکت</option><option value="person">شخص حقیقی</option></select></label><label>نام شخص یا سازمان<input value={newEntity.display_name} onChange={e=>setNewEntity(v=>({...v,display_name:e.target.value}))} required placeholder="نام کارفرما، مشاور، پیمانکار و ..."/></label><label>تلفن ثابت<input value={newEntity.phone} onChange={e=>setNewEntity(v=>({...v,phone:e.target.value}))}/></label><label>تلفن همراه<input value={newEntity.mobile} onChange={e=>setNewEntity(v=>({...v,mobile:e.target.value}))}/></label><label>ایمیل<input type="email" value={newEntity.email} onChange={e=>setNewEntity(v=>({...v,email:e.target.value}))}/></label><label>کد ملی / شناسه ملی<input value={newEntity.national_id} onChange={e=>setNewEntity(v=>({...v,national_id:e.target.value}))}/></label></div><div className="inline-entity-actions"><button type="button" className="primary" disabled={entitySaving||!newEntity.display_name.trim()} onClick={()=>void saveNewEntity()}>{entitySaving?"در حال ثبت...":"ثبت و انتخاب این مورد"} <Plus size={15}/></button></div></div>}{addingLookupFor===f.name&&<div className="inline-entity-create wide"><div className="inline-entity-heading"><b>افزودن {lookupCreateConfig[f.lookup||""]?.label||"مورد جدید"}</b><button type="button" className="text-button" onClick={()=>setAddingLookupFor(null)}>بستن</button></div><div className="inline-entity-fields">{(lookupCreateConfig[f.lookup||""]?.fields||[]).map(field=><label key={field.name}>{field.label}{field.type==="select"?<select value={newLookup.values[field.name]||""} required={field.required} onChange={e=>setNewLookup(v=>({...v,values:{...v.values,[field.name]:e.target.value}}))}><option value="">انتخاب کنید</option>{(lookups[field.lookup||""]||[]).map(item=><option key={item.id} value={item.id}>{item.label}</option>)}</select>:<input type="text" inputMode={field.type==="number"?"decimal":undefined} value={field.type==="number"?formatNumericInput(newLookup.values[field.name]||""):(newLookup.values[field.name]||"")} required={field.required} onChange={e=>setNewLookup(v=>({...v,values:{...v.values,[field.name]:field.type==="number"?normalizeNumeric(e.target.value).replace(/[^0-9.-]/g,""):e.target.value}}))}/>}</label>)}</div><div className="inline-entity-actions"><button type="button" className="primary" disabled={lookupSaving||(lookupCreateConfig[f.lookup||""]?.fields||[]).some(x=>x.required&&!String(newLookup.values[x.name]||"").trim())} onClick={()=>void saveNewLookup()}>{lookupSaving?"در حال ثبت...":"ثبت و انتخاب این مورد"} <Plus size={15}/></button></div></div>}</Fragment>)}</fieldset>{toast&&<div role="status" className="form-feedback">{toast}</div>}<div className="modal-footer"><button type="button" className="outline-button" onClick={closeForm}>{viewOnly?"بستن":"انصراف"}</button>{!viewOnly&&<button className="primary" disabled={saving}>{saving?"در حال ذخیره...":"ذخیره اطلاعات"}</button>}</div></form></dialog>}
+    {modal&&activeModule?.fields&&<dialog className="record-dialog" aria-label={activeModule.title} ref={recordDialog} onCancel={e=>{e.preventDefault();closeForm()}} onClick={e=>{if(e.target===e.currentTarget)closeForm()}}><form className={"form-modal "+(viewOnly?"record-view-only":"")} onSubmit={saveRecord}><div className="modal-header"><div><div className="eyebrow">{viewOnly?"مشاهده اطلاعات":editing?"ویرایش اطلاعات":"فرم ثبت اطلاعات"}</div><h2>{activeModule.title}</h2></div><button type="button" className="icon-button" aria-label="بستن فرم" onClick={closeForm}><X size={19}/></button></div>{editing&&moduleId==="contracts"&&viewOnly&&<ParentLinks allowed={navigationModules} go={id=>openModule(id,false,editing.id)}/>}
+    {editing&&<RecordSource row={editing}/>}<fieldset className="form-grid" disabled={viewOnly}>{activeModule.id==="documents"&&<label className="wide">فایل پیوست (حداکثر ۵۰ مگابایت)<input type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.doc,.docx,.xls,.xlsx,.pptx,.txt" onChange={e=>setSelectedFile(e.target.files?.[0]||null)}/>{editing?.storage_path&&!selectedFile&&<small>فایل فعلی پیوست است. برای جایگزینی فایل جدید انتخاب کن.</small>}</label>}{activeModule.fields.filter(f=>!(moduleId==="adjustment"&&form.reported_amount?.trim()&&["base_amount","coefficient","base_index","current_index"].includes(f.name))).map(f=><Fragment key={f.name}><label className={f.type==="textarea"?"wide":""} key={f.name}>{fieldLabel(f)}{f.required?" *":""}{f.type==="textarea"?<textarea value={form[f.name]||""} onChange={e=>setForm(v=>({...v,[f.name]:e.target.value}))} rows={3}/>:f.type==="select"?<select value={form[f.name]||""} required={f.required} onChange={e=>{if(f.lookup==="entities"&&e.target.value==="__add_entity__"){setAddingEntityFor(f.name);setNewEntity({entity_type:"organization",display_name:"",phone:"",mobile:"",email:"",national_id:""});return;}if(f.lookup&&f.lookup!=="entities"&&e.target.value==="__add_lookup__"){setAddingLookupFor(f.name);setNewLookup({table:f.lookup,values:Object.fromEntries((lookupCreateConfig[f.lookup]?.fields||[]).map(x=>[x.name,x.defaultValue||""]))});return;}setForm(v=>({...v,[f.name]:e.target.value}));}}><option value="">انتخاب کنید</option>{(fieldOptions(f)||lookups[f.lookup||""]?.filter(x=>x.id===form[f.name]||(f.lookup==="progress_bills"&&form.contract_id?x.contractId===form.contract_id:f.name==="parent_contract_id"&&moduleId==="subcontractors"?x.role==="upstream":true)).map(x=>({value:x.id,label:x.label}) )||[]).map(o=><option key={o.value} value={o.value}>{o.label}</option>)}{f.lookup==="entities"&&modulePermissions.entities?.can_create&&<option value="__add_entity__">＋ افزودن شخص / سازمان جدید</option>}{f.lookup&&f.lookup!=="entities"&&lookupCreateConfig[f.lookup]&&modulePermissions[lookupCreateConfig[f.lookup].permission]?.can_create&&<option value="__add_lookup__">＋ افزودن مورد جدید</option>}</select>:f.type==="date"?<PersianDatePicker value={form[f.name]||""} onChange={v=>setForm(old=>({...old,[f.name]:v}))}/>:<input type={f.type==="number"?"text":f.type||"text"} inputMode={f.type==="number"?"decimal":undefined} min={f.type==="number"?0:undefined} value={f.type==="number"?formatNumericInput(form[f.name]||""):(form[f.name]||"")} readOnly={f.readOnly} required={f.required} onChange={e=>setForm(v=>({...v,[f.name]:f.type==="number"?normalizeNumeric(e.target.value).replace(/[^0-9.-]/g,""):e.target.value}))}/>}</label>{addingEntityFor===f.name&&<div className="inline-entity-create wide"><div className="inline-entity-heading"><b>افزودن به بانک اشخاص و سازمان‌ها</b><button type="button" className="text-button" onClick={()=>setAddingEntityFor(null)}>بستن</button></div><div className="inline-entity-fields"><label>نوع موجودیت<select value={newEntity.entity_type} onChange={e=>setNewEntity(v=>({...v,entity_type:e.target.value}))}><option value="organization">سازمان / شرکت</option><option value="person">شخص حقیقی</option></select></label><label>نام شخص یا سازمان<input value={newEntity.display_name} onChange={e=>setNewEntity(v=>({...v,display_name:e.target.value}))} required placeholder="نام کارفرما، مشاور، پیمانکار و ..."/></label><label>تلفن ثابت<input value={newEntity.phone} onChange={e=>setNewEntity(v=>({...v,phone:e.target.value}))}/></label><label>تلفن همراه<input value={newEntity.mobile} onChange={e=>setNewEntity(v=>({...v,mobile:e.target.value}))}/></label><label>ایمیل<input type="email" value={newEntity.email} onChange={e=>setNewEntity(v=>({...v,email:e.target.value}))}/></label><label>کد ملی / شناسه ملی<input value={newEntity.national_id} onChange={e=>setNewEntity(v=>({...v,national_id:e.target.value}))}/></label></div><div className="inline-entity-actions"><button type="button" className="primary" disabled={entitySaving||!newEntity.display_name.trim()} onClick={()=>void saveNewEntity()}>{entitySaving?"در حال ثبت...":"ثبت و انتخاب این مورد"} <Plus size={15}/></button></div></div>}{addingLookupFor===f.name&&<div className="inline-entity-create wide"><div className="inline-entity-heading"><b>افزودن {lookupCreateConfig[f.lookup||""]?.label||"مورد جدید"}</b><button type="button" className="text-button" onClick={()=>setAddingLookupFor(null)}>بستن</button></div><div className="inline-entity-fields">{(lookupCreateConfig[f.lookup||""]?.fields||[]).map(field=><label key={field.name}>{field.label}{field.type==="select"?<select value={newLookup.values[field.name]||""} required={field.required} onChange={e=>setNewLookup(v=>({...v,values:{...v.values,[field.name]:e.target.value}}))}><option value="">انتخاب کنید</option>{(lookups[field.lookup||""]||[]).map(item=><option key={item.id} value={item.id}>{item.label}</option>)}</select>:<input type="text" inputMode={field.type==="number"?"decimal":undefined} value={field.type==="number"?formatNumericInput(newLookup.values[field.name]||""):(newLookup.values[field.name]||"")} required={field.required} onChange={e=>setNewLookup(v=>({...v,values:{...v.values,[field.name]:field.type==="number"?normalizeNumeric(e.target.value).replace(/[^0-9.-]/g,""):e.target.value}}))}/>}</label>)}</div><div className="inline-entity-actions"><button type="button" className="primary" disabled={lookupSaving||(lookupCreateConfig[f.lookup||""]?.fields||[]).some(x=>x.required&&!String(newLookup.values[x.name]||"").trim())} onClick={()=>void saveNewLookup()}>{lookupSaving?"در حال ثبت...":"ثبت و انتخاب این مورد"} <Plus size={15}/></button></div></div>}</Fragment>)}</fieldset>{toast&&<div role="status" className="form-feedback">{toast}</div>}<div className="modal-footer"><button type="button" className="outline-button" onClick={closeForm}>{viewOnly?"بستن":"انصراف"}</button>{!viewOnly&&<button className="primary" disabled={saving}>{saving?"در حال ذخیره...":"ذخیره اطلاعات"}</button>}</div></form></dialog>}
     {toast&&!modal&&<div className="toast" role="status">{toast}<button aria-label="بستن پیام" onClick={()=>setToast("")}><X size={16}/></button></div>}
   </div>;
 }

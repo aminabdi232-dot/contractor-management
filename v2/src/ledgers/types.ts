@@ -15,8 +15,3 @@ export type BillEntry = {
  cached?:{claimedPeriod?:number;approvedPeriod?:number;paidTotal?:number;withoutTotal?:number;withoutPeriod?:number};
 };
 export type ParseResult<T>={rows:T[];warnings:string[]};
-export type LedgerProps<T>={
- rows:T[];onChange:(rows:T[])=>void|boolean;onEditing?:(value:boolean)=>void;
- canCreate:boolean;canUpdate:boolean;canDelete:boolean;
- notify:(message:string)=>void;
-};
