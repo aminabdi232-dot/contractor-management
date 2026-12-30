@@ -4,12 +4,12 @@ import {persianCount} from "./workspaceData";
 import "./native-records.css";
 
 type Item = Record<string,any>;
-type Option={id:string;label:string;contractId?:string;role?:string;projectId?:string};
+type Option={id:string;label:string;contractId?:string;role?:string;projectId?:string;number?:string};
 const labelOf=(x:Item)=>[x.contract_no||x.internal_no,x.title].filter(Boolean).join(" · ")||"بدون شماره";
 export function relationOptions(tables:Record<string,readonly Item[]>):Record<string,Option[]>{
   const contracts=new Map((tables.contracts||[]).map(x=>[x.id,labelOf(x)]));
   return Object.fromEntries(Object.entries(tables).map(([table,rows])=>[table,rows.map(x=>{
-    if(table==="contracts")return {id:x.id,label:labelOf(x),role:x.contract_role,projectId:x.project_id};
+    if(table==="contracts")return {id:x.id,label:labelOf(x),number:x.contract_no||x.internal_no,role:x.contract_role,projectId:x.project_id};
     if(table==="progress_bills")return {
       id:x.id,contractId:x.contract_id,
       label:[x.bill_no||"بدون شماره",contracts.get(x.contract_id)].filter(Boolean).join(" · ")
@@ -35,8 +35,9 @@ export function ContractFilter({rows,relation,options,value,onChange}:{
     {value&&<button type="button" onClick={()=>onChange("")}>نمایش همه</button>}
   </section>;
 }
-export function ParentLinks({allowed,go}:{allowed:{id:string}[];go:(id:string)=>void}){
-  const choices=[["subcontractors","پیمان‌های جزء"],["billing","صورت‌وضعیت‌ها"],["adjustment","تعدیل‌ها"]]
+export function ParentLinks({allowed,go,subcontract}:{allowed:{id:string}[];go:(id:string)=>void;subcontract:boolean}){
+  const choices=[["quantities","متره و برآورد"],["subcontractors","پیمان‌های جزء"],["billing","صورت‌وضعیت‌ها"],["adjustment","تعدیل‌ها"]]
+    .filter(([id])=>!subcontract||id==="quantities")
     .filter(([id])=>allowed.some(x=>x.id===id));
   return choices.length?<nav className="contract-links" aria-label="موارد مرتبط با این قرارداد">
     {choices.map(([id,text])=><button type="button" key={id} onClick={()=>go(id)}>{text}<ArrowUpLeft size={16}/></button>)}
