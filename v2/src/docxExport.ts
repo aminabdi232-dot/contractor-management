@@ -1,3 +1,4 @@
+export { saveDocx } from "./platform/documents";
 const encoder = new TextEncoder();
 const xml = (value: string) => value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
 

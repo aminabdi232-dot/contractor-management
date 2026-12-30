@@ -1,3 +1,6 @@
+import {CompanyRecords} from "./CompanyRecords";
+import {retirementRequests,setRetirement} from "./companyRepository";
+import {Recovery,callbackURL} from "./Recovery";
 import { Fragment, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import {
   Activity, Archive, ArrowRight, BadgeCheck, BookOpen, Building2, Calculator, CalendarClock,
@@ -196,6 +199,9 @@ function pretty(value: unknown) {
 
 
 export default function App() {
+  const [recovery,setRecovery]=useState<"request"|"reset"|null>(()=>new URLSearchParams(location.search).has("recover")?"request":null);
+  const [showRecords,setShowRecords]=useState(false);
+  const [pending,setPending]=useState<Record<string,string>>({});
   const [user,setUser] = useState<any>(null);
   const [profileName,setProfileName] = useState("کاربر سامانه");
   const [company,setCompany] = useState<Company|null>(null);
@@ -254,7 +260,7 @@ export default function App() {
   const leaveLedger=()=>!ledgerDirty.current||window.confirm("تغییرات دفتر ذخیره نشده است. از این بخش خارج می‌شوید؟");
   const workspaceRevision=useRef(0);
   const resetWorkspace=useCallback(()=>{
-    workspaceRevision.current++;
+    workspaceRevision.current++;setShowRecords(false);
     setModuleId(null);setModuleScope(null);setModulePermissions({});
     setRows([]);setRowsLoadedKey(null);setRowsLoading(false);setLookups({});setQuery("");
     setModal(false);setEditing(null);setViewOnly(false);setForm({});setSelectedFile(null);setSaving(false);
@@ -305,6 +311,7 @@ export default function App() {
       setUser(nextUser);
     }).finally(()=>setLoading(false));
     const {data:{subscription}}=supabase.auth.onAuthStateChange((event,session)=>{
+      if(event==="PASSWORD_RECOVERY")setRecovery("reset");
       const nextUser=session?.user??null;
       if(!nextUser||event==="SIGNED_OUT"){
         observedUserId=null;
@@ -453,7 +460,7 @@ export default function App() {
     const data=new FormData(e.currentTarget);const email=String(data.get("identifier")||"").trim().toLowerCase();const password=String(data.get("password")||"");
     if(!email.includes("@")){setAuthError("ثبت‌نام فقط با ایمیل انجام می‌شود.");setAuthBusy(false);return;}
     try{
-      const {data:result,error}=await supabase.auth.signUp({email,password,options:{emailRedirectTo:window.location.href}});
+      const {data:result,error}=await supabase.auth.signUp({email,password,options:{emailRedirectTo:callbackURL()}});
       if(error)throw error;
       if(result.session)notify("حساب ساخته شد و وارد سامانه شدی.");
       else setAuthError("حساب ساخته شد. لینک تأیید به ایمیل ارسال‌شده را باز کن و سپس وارد شو.");
@@ -470,44 +477,25 @@ export default function App() {
     }catch(error:any){setAuthError(error.message||"ورود انجام نشد.");}
     finally{setAuthBusy(false);}
   }
+  useEffect(()=>{
+    let live=true; setPending({});
+    if(user&&showDeleteCompanyPicker)retirementRequests(user.id).then(result=>{
+      if(live)setPending(result);
+    }).catch(()=>{if(live)setAuthError("بررسی درخواست‌های قبلی انجام نشد.")});
+    return ()=>{live=false};
+  },[user,showDeleteCompanyPicker]);
   async function deleteCompany(target:Company){
-    if(target.role!=="owner")return;
-    if(!window.confirm(`هشدار: تمام اطلاعات شرکت «${target.name}» شامل پروژه‌ها، قراردادها، مناقصات، صورت‌وضعیت‌ها، اعضا و سوابق آن به‌صورت دائمی حذف می‌شود و قابل بازیابی نیست. آیا ادامه می‌دهی؟`))return;
+    if(target.role!=="owner"||!user)return;
+    const cancel=!!pending[target.id];
+    if(!window.confirm(cancel?
+      "درخواست حذف شرکت «"+target.name+"» لغو شود؟":
+      "درخواست حذف شرکت «"+target.name+"» برای بررسی پس از ۳۰ روز ثبت شود؟ اطلاعات و فایل‌ها باقی می‌مانند. حذف نهایی خودکار نیست."))return;
     setAuthBusy(true);setAuthError("");
     try{
-      for(const bucket of ["project-documents","tender-documents"]){
-        const storage=supabase.storage.from(bucket);
-        const filePaths:string[]=[];
-        const collectFiles=async(folder:string):Promise<void>=>{
-          let offset=0;
-          while(true){
-            const {data,error}=await storage.list(folder,{limit:1000,offset});
-            if(error)throw error;
-            const items=data||[];
-            for(const item of items){
-              const path=folder+"/"+item.name;
-              if(item.id===null)await collectFiles(path);
-              else filePaths.push(path);
-            }
-            if(items.length<1000)break;
-            offset+=items.length;
-          }
-        };
-        await collectFiles(target.id);
-        for(let i=0;i<filePaths.length;i+=100){
-          const {error}=await storage.remove(filePaths.slice(i,i+100));
-          if(error)throw error;
-        }
-      }
-      const {error}=await supabase.rpc("delete_company_as_owner",{p_company_id:target.id});
-      if(error)throw error;
-      const remaining=companies.filter(c=>c.id!==target.id);
-      setCompanies(remaining);
-      setSelectedCompanyId(remaining[0]?.id||"");
-      setShowCreateCompany(remaining.length===0);
-      setAuthError("");
-    }catch(error:any){setAuthError("حذف شرکت انجام نشد: "+(error.message||"خطای نامشخص"));}
-    finally{setAuthBusy(false);}
+      await setRetirement(target.id,user.id,cancel);
+      setPending(await retirementRequests(user.id));
+    }catch{setAuthError("وضعیت درخواست تأیید نشد. فهرست درخواست‌ها را دوباره باز کنید.");}
+    finally{setAuthBusy(false)}
   }
   async function renameCompany(e:FormEvent<HTMLFormElement>){
     e.preventDefault();
@@ -782,10 +770,11 @@ export default function App() {
   }
   if(loading||companiesLoading)return <div className="loading-screen"><div className="spinner"/><span>در حال آماده‌سازی سامانه...</span></div>;
 
-  if(!user)return <div className="auth-screen"><div className="auth-card"><div className="brand-symbol"><Building2 size={30}/></div><div className="eyebrow">سامانه سازمانی</div><h1>{authMode==="signup"?"ایجاد حساب کاربری":"سامانه فنی و مهندسی"}</h1><p>{authMode==="signup"?"برای پیوستن به شرکت، با همان ایمیلی که دعوت‌نامه به آن ارسال شده ثبت‌نام کن.":"برای ورود به فضای کاری شرکت، اطلاعات حساب خود را وارد کن."}</p><form onSubmit={authMode==="signup"?signup:login}><label>{authMode==="signup"?"ایمیل":"شماره همراه یا ایمیل"}<input name="identifier" type={authMode==="signup"?"email":"text"} autoComplete="username" required placeholder={authMode==="signup"?"name@example.com":"شماره همراه یا ایمیل"}/></label><label>رمز عبور<input name="password" type="password" autoComplete={authMode==="signup"?"new-password":"current-password"} minLength={authMode==="signup"?8:undefined} required placeholder="رمز عبور"/></label>{authError&&<div className="error">{authError}</div>}<button className="primary full" disabled={authBusy}>{authBusy?(authMode==="signup"?"در حال ساخت حساب...":"در حال ورود..."):(authMode==="signup"?"ایجاد حساب":"ورود به سامانه")} <ArrowRight size={17}/></button></form><button className="text-button" onClick={()=>{setAuthMode(authMode==="signup"?"login":"signup");setAuthError("");}}>{authMode==="signup"?"حساب کاربری داری؟ ورود":"حساب نداری؟ ثبت‌نام با ایمیل"}</button><small>دسترسی کاربران بر اساس نقش سازمانی و عضویت در پروژه‌ها کنترل می‌شود.</small></div></div>;
+  if(recovery)return <Recovery reset={recovery==="reset"} close={()=>{setRecovery(null);if(!window.engineeringDesktop)history.replaceState(null,"",new URL(".",document.baseURI))}}/>;
+  if(!user)return <div className="auth-screen"><div className="auth-card"><div className="brand-symbol"><Building2 size={30}/></div><div className="eyebrow">سامانه سازمانی</div><h1>{authMode==="signup"?"ایجاد حساب کاربری":"سامانه فنی و مهندسی"}</h1><p>{authMode==="signup"?"برای پیوستن به شرکت، با همان ایمیلی که دعوت‌نامه به آن ارسال شده ثبت‌نام کن.":"برای ورود به فضای کاری شرکت، اطلاعات حساب خود را وارد کن."}</p><form onSubmit={authMode==="signup"?signup:login}><label>{authMode==="signup"?"ایمیل":"شماره همراه یا ایمیل"}<input name="identifier" type={authMode==="signup"?"email":"text"} autoComplete="username" required placeholder={authMode==="signup"?"name@example.com":"شماره همراه یا ایمیل"}/></label><label>رمز عبور<input name="password" type="password" autoComplete={authMode==="signup"?"new-password":"current-password"} minLength={authMode==="signup"?8:undefined} required placeholder="رمز عبور"/></label>{authError&&<div className="error">{authError}</div>}<button className="primary full" disabled={authBusy}>{authBusy?(authMode==="signup"?"در حال ساخت حساب...":"در حال ورود..."):(authMode==="signup"?"ایجاد حساب":"ورود به سامانه")} <ArrowRight size={17}/></button></form><button className="text-button" onClick={()=>{setAuthMode(authMode==="signup"?"login":"signup");setAuthError("");}}>{authMode==="signup"?"حساب کاربری داری؟ ورود":"حساب نداری؟ ثبت‌نام با ایمیل"}</button>{authMode==="login"&&<button className="text-button" onClick={()=>setRecovery("request")}>رمز عبور را فراموش کرده‌ام</button>}<small>دسترسی کاربران بر اساس نقش سازمانی و عضویت در پروژه‌ها کنترل می‌شود.</small></div></div>;
 
   if(!company)return <div className="auth-screen"><div className="auth-card company-picker-card"><div className="brand-symbol"><Building2 size={30}/></div><div className="eyebrow">فضای کاری شما</div><h1>انتخاب شرکت</h1>{authError&&<div className="error">{authError}</div>}<p>شرکت موردنظر را انتخاب کن تا وارد محیط کاری مستقل همان شرکت شوی. می‌توانی چند شرکت را با همین حساب مدیریت کنی.</p>
-    {companies.length>0&&<div className="company-picker"><label>شرکت</label><select value={selectedCompanyId} onChange={e=>setSelectedCompanyId(e.target.value)}>{companies.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select><button className="primary full" onClick={enterSelectedCompany} disabled={authBusy||!selectedCompanyId}>ورود به شرکت انتخاب‌شده <ArrowRight size={17}/></button>{companies.length>0&&!showCreateCompany&&<button type="button" className="text-button company-add-button" onClick={()=>setShowCreateCompany(true)}><Plus size={16}/> افزودن شرکت جدید</button>}{companies.length>0&&showCreateCompany&&<button type="button" className="text-button company-add-button" onClick={()=>setShowCreateCompany(false)}>بازگشت به فهرست شرکت‌ها</button>}{companies.some(c=>c.role==="owner")&&<><button type="button" className="outline-button company-rename-button" title="ویرایش نام شرکت" disabled={authBusy} onClick={()=>setShowRenameCompanyPicker(v=>!v)}><Pencil size={15}/> ویرایش نام</button>{showRenameCompanyPicker&&<div className="company-delete-picker"><label>انتخاب شرکت برای ویرایش نام</label>{companies.filter(c=>c.role==="owner").map(c=><button type="button" className="company-delete-option" key={c.id} disabled={authBusy} onClick={()=>{setRenameCompanyTarget(c);setRenameCompanyName(c.name);setAuthError("");}}>{c.name}</button>)}</div>}<button type="button" className="danger-outline company-delete-button" title="حذف شرکت" disabled={authBusy} onClick={()=>setShowDeleteCompanyPicker(v=>!v)}><X size={17}/> حذف شرکت</button>{showDeleteCompanyPicker&&<div className="company-delete-picker"><label>انتخاب شرکت برای حذف</label>{companies.filter(c=>c.role==="owner").map(c=><button type="button" className="company-delete-option" key={c.id} disabled={authBusy} onClick={()=>void deleteCompany(c)}>{c.name}</button>)}</div>}</>}</div>}
+    {companies.length>0&&<div className="company-picker"><label>شرکت</label><select value={selectedCompanyId} onChange={e=>setSelectedCompanyId(e.target.value)}>{companies.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select><button className="primary full" onClick={enterSelectedCompany} disabled={authBusy||!selectedCompanyId}>ورود به شرکت انتخاب‌شده <ArrowRight size={17}/></button>{companies.length>0&&!showCreateCompany&&<button type="button" className="text-button company-add-button" onClick={()=>setShowCreateCompany(true)}><Plus size={16}/> افزودن شرکت جدید</button>}{companies.length>0&&showCreateCompany&&<button type="button" className="text-button company-add-button" onClick={()=>setShowCreateCompany(false)}>بازگشت به فهرست شرکت‌ها</button>}{companies.some(c=>c.role==="owner")&&<><button type="button" className="outline-button company-rename-button" title="ویرایش نام شرکت" disabled={authBusy} onClick={()=>setShowRenameCompanyPicker(v=>!v)}><Pencil size={15}/> ویرایش نام</button>{showRenameCompanyPicker&&<div className="company-delete-picker"><label>انتخاب شرکت برای ویرایش نام</label>{companies.filter(c=>c.role==="owner").map(c=><button type="button" className="company-delete-option" key={c.id} disabled={authBusy} onClick={()=>{setRenameCompanyTarget(c);setRenameCompanyName(c.name);setAuthError("");}}>{c.name}</button>)}</div>}<button type="button" className="danger-outline company-delete-button" title="درخواست حذف یا لغو درخواست" disabled={authBusy} onClick={()=>setShowDeleteCompanyPicker(v=>!v)}><X size={17}/> درخواست حذف یا لغو</button>{showDeleteCompanyPicker&&<div className="company-delete-picker"><label>مدیریت درخواست حذف شرکت</label>{companies.filter(c=>c.role==="owner").map(c=><button type="button" className="company-delete-option" key={c.id} disabled={authBusy} onClick={()=>void deleteCompany(c)}>{pending[c.id]?"لغو درخواست برای "+c.name+" · بررسی از "+new Date(pending[c.id]).toLocaleDateString("fa-IR"):"درخواست حذف "+c.name}</button>)}</div>}</>}</div>}
     {showCreateCompany&&<form className="company-create-form" onSubmit={createCompany}><label>نام شرکت جدید<input value={companyName} onChange={e=>{setCompanyName(e.target.value);setAuthError("");}} required placeholder="مثلاً شرکت پیمانکاری ..." /></label><button className="primary full" disabled={authBusy}>{authBusy?"در حال ایجاد شرکت...":"ثبت شرکت جدید"} <Plus size={17}/></button></form>}
     {renameCompanyTarget&&<form className="company-create-form" onSubmit={renameCompany}><label>نام جدید شرکت<input value={renameCompanyName} onChange={e=>setRenameCompanyName(e.target.value)} minLength={2} maxLength={160} required autoFocus /></label><div className="company-rename-actions"><button type="submit" className="primary" disabled={authBusy||!renameCompanyName.trim()}>{authBusy?"در حال ذخیره...":"ذخیره نام جدید"}</button><button type="button" className="text-button" disabled={authBusy} onClick={()=>{setRenameCompanyTarget(null);setRenameCompanyName("");}}>انصراف</button></div></form>}
     <button className="text-button logout-picker" onClick={logout}>خروج از حساب کاربری</button></div></div>;
@@ -809,6 +798,11 @@ export default function App() {
         <div className="user-chip"><span className="avatar">{profileName.slice(0,1)}</span><span>{profileName}</span></div><button className="icon-button" title="خروج" onClick={logout}><LogOut size={17}/></button>
       </div></header>
       {!activeModule?<section className="home-content"><div className="welcome-line"><div><div className="eyebrow">محیط کاری شما</div><h1>{company.name}</h1><p>آیکون‌ها را با کشیدن جابه‌جا کن؛ با راست‌کلیک می‌توانی آن‌ها را از صفحه اصلی حذف کنی.</p></div><div className="home-head-actions"><button className="outline-button" onClick={()=>{setCustomizeHome(v=>!v);setContextModule(null);}}><Settings size={16}/> سفارشی‌سازی صفحه اصلی</button><div className="company-mark"><Building2 size={34}/></div></div></div>
+        <div className="company-tools">
+          {!window.engineeringDesktop&&<a className="outline-button" target="_blank" rel="noopener" href="./transactions.html"><BookOpen size={16}/> راهنمای معاملات</a>}
+          {currentCompanyRole==="owner"&&<button className="outline-button" aria-expanded={showRecords} onClick={()=>setShowRecords(v=>!v)}><Archive size={16}/> دفتر و سوابق شرکت</button>}
+        </div>
+        {currentCompanyRole==="owner"&&showRecords&&<CompanyRecords key={company.id} companyId={company.id}/>}
         {customizeHome&&<div className="home-customize-panel"><div className="home-customize-head"><div><b>نمایش آیکون‌های صفحه اصلی</b><small>با تیک زدن، آیکون‌ها را اضافه یا مخفی کن.</small></div><button className="text-button" onClick={restoreHomeModules}>بازگردانی همه</button></div><div className="home-customize-list">{permittedModules.map(m=><label key={m.id} className="home-module-check"><input type="checkbox" checked={homePrefs.visible.includes(m.id)} onChange={e=>toggleHomeModule(m.id,e.target.checked)}/><m.icon size={17}/><span>{m.title}</span></label>)}</div></div>}
         {tenderDeadlineAlerts.length>0&&<div className="tender-deadline-alerts" role="status"><div className="tender-deadline-alerts-head"><b>یادآوری مهلت مناقصات</b><span>{tenderDeadlineAlerts.length.toLocaleString("fa-IR")} مورد نیازمند پیگیری</span></div>{tenderDeadlineAlerts.map((item:any)=><div className="tender-deadline-alert" key={item.id}><div><b>{item.title}</b><small>{item.tender_no||"بدون شماره"} · {item.tender_role==="participating"?"شرکت در مناقصه":"برگزاری مناقصه"}</small></div><strong>{item.remaining===0?"مهلت امروز به پایان می‌رسد":(item.remaining.toLocaleString("fa-IR")+" روز مانده")}</strong><button className="outline-button" onClick={()=>{setModuleId("tenders");setModuleScope(item.tender_role==="participating"?"participating":"issuing");}}>مشاهده پرونده</button></div>)}</div>}<div className="module-grid">{visibleModules.map((m,index)=><div className="module-tile-wrap" key={m.id} data-module-id={m.id} data-column={index%homeColumnCount} draggable onTouchStart={()=>setDraggingModule(m.id)} onTouchEnd={e=>{const t=e.changedTouches[0];const target=document.elementFromPoint(t.clientX,t.clientY)?.closest("[data-module-id]") as HTMLElement|null;const to=target?.dataset.moduleId;if(to&&draggingModule)moveHomeModule(draggingModule,to);setDraggingModule(null);}} onDragStart={e=>{setDraggingModule(m.id);e.dataTransfer.effectAllowed="move";e.dataTransfer.setData("text/plain",m.id);}} onDragOver={e=>{e.preventDefault();e.dataTransfer.dropEffect="move";}} onDragEnter={e=>{e.preventDefault();const from=e.dataTransfer.getData("text/plain")||draggingModule;if(from&&from!==m.id)moveHomeModule(from,m.id);}} onDrop={e=>{e.preventDefault();const from=e.dataTransfer.getData("text/plain")||draggingModule;if(from)moveHomeModule(from,m.id);setDraggingModule(null);}} onDragEnd={()=>setDraggingModule(null)} onContextMenu={e=>{e.preventDefault();setContextModule(contextModule===m.id?null:m.id);}}>
           <button className={"module-tile "+(draggingModule===m.id?"is-dragging":"")} onClick={()=>openModule(m.id)}><span className="tile-icon"><m.icon size={25}/></span><b>{m.title}</b><small>{m.desc}</small><span className="tile-arrow"><ArrowRight size={16}/></span></button>

@@ -1,3 +1,4 @@
+import { printReport } from "./platform/documents";
 import bNazaninFontUrl from "./assets/BNazanin.ttf?url";
 
 export const escapePdfHtml=(value:any)=>String(value??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
@@ -15,18 +16,22 @@ export async function getBNazaninFontDataUrl(): Promise<string> {
       return "data:font/ttf;base64," + btoa(binary);
     })();
   }
-  return fontDataUrlPromise;
+  try {
+    return await fontDataUrlPromise;
+  } catch (error) {
+    fontDataUrlPromise = null;
+    throw error;
+  }
 }
 
 export async function openPdfPrintWindow(title: string, contentHtml: string): Promise<boolean> {
-  const win = window.open("", "_blank");
-  if (!win) return false;
-  try {
+  return printReport(async () => {
     const fontDataUrl = await getBNazaninFontDataUrl();
-    const html = `<!doctype html>
+    return `<!doctype html>
 <html lang="fa" dir="rtl">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; font-src data:; img-src data:; base-uri 'none'; form-action 'none'">
 <title>${escapePdfHtml(title)}</title>
 <style>
 @font-face{font-family:"B Nazanin";src:url("${fontDataUrl}") format("truetype");font-style:normal;font-weight:normal;font-display:block}
@@ -66,23 +71,7 @@ td,th{border:1px solid #d5e1dc;padding:6px 9px}
 </head>
 <body>
 ${contentHtml}
-<script>
-window.addEventListener("afterprint",()=>{try{window.close();}finally{if(window.opener&&!window.opener.closed)window.opener.focus();}});
-window.addEventListener("load",async()=>{
-  await document.fonts.load('14pt "B Nazanin"', "فارسی");
-  await document.fonts.ready;
-  window.focus();
-  window.print();
-});
-</script>
 </body>
 </html>`;
-    win.document.open();
-    win.document.write(html);
-    win.document.close();
-    return true;
-  } catch (error) {
-    win.close();
-    throw error;
-  }
+  });
 }

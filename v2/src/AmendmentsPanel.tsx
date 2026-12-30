@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Download, Eye, FileText, Plus, Save, Trash2, ChevronLeft, ChevronRight, RotateCcw, History, Search, X, Pencil } from "lucide-react";
 import { supabase } from "./supabase";
 import { PersianDatePicker, formatJalaliDate } from "./PersianDatePicker";
-import { buildContractDocx } from "./docxExport";
+import { buildContractDocx, saveDocx } from "./docxExport";
 import { openPdfPrintWindow, escapePdfHtml } from "./pdfExport";
 type Props={companyId:string;canCreate:boolean;canUpdate:boolean;canDelete:boolean;isAdmin:boolean;notify:(message:string)=>void};
 type Signer={name:string;title:string;entity_id?:string;signer_index?:number};
@@ -165,7 +165,7 @@ export function AmendmentsPanel({companyId,canCreate,canUpdate,canDelete,isAdmin
    finally{setBusy(false);}
  }
  async function downloadSigned(row:any){const {data,error}=await supabase.storage.from("contract-amendments").download(row.signed_file_path);if(error){notify(error.message);return;}const url=URL.createObjectURL(data);const a=document.createElement("a");a.href=url;a.download=row.signed_file_name||"amendment.pdf";a.click();URL.revokeObjectURL(url);}
- function word(){try{const blob=buildContractDocx(markup),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=(form.amendment_no||"پیش‌نویس")+"-الحاقیه-قرارداد.docx";document.body.appendChild(a);a.click();a.remove();window.setTimeout(()=>URL.revokeObjectURL(url),1500);}catch(e:any){notify(e?.message||"ساخت فایل Word ناموفق بود.");}}
+ async function word(){try{await saveDocx(buildContractDocx(markup),(form.amendment_no||"پیش‌نویس")+"-الحاقیه-قرارداد.docx");}catch(e:any){notify(e?.message||"ساخت فایل Word ناموفق بود.");}}
  async function pdf(){try{const ok=await openPdfPrintWindow("الحاقیه قرارداد",'<div class="page">'+markup+'</div>');if(!ok)notify("مرورگر اجازه بازشدن پنجره PDF را نداد.");}catch(e:any){notify(e?.message||"ساخت PDF ناموفق بود.");}}
  const filtered=rows.filter(x=>[x.amendment_no,x.title,x.contract_no_snapshot,x.kind].join(" ").toLowerCase().includes(filter.toLowerCase()));
  const statusOptions=form.status==="signed"?[["signed","امضاشده"]]:[["draft","پیش‌نویس"],["review","در انتظار بررسی"],["ready_to_sign","آماده امضا"],["archived","بایگانی"]];

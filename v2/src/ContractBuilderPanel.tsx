@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { Plus, Save, ChevronRight, ChevronLeft, FileText, RotateCcw, Download, Eye, Trash2, Pencil } from "lucide-react";
-import { supabase } from "./supabase";
+import {digits,rawAmount,amountOk,parentMismatch} from "./contractRules";
+import {fetchBuilder,persistContract,deleteDraftRecord,nextSubcontract,addCounterparty} from "./contractRepository";
 import { PersianDatePicker, formatJalaliDate } from "./PersianDatePicker";
 import { openPdfPrintWindow, escapePdfHtml } from "./pdfExport";
-import { buildContractDocx } from "./docxExport";
+import { buildContractDocx, saveDocx } from "./docxExport";
 
 type Props={companyId:string;canCreate:boolean;canUpdate:boolean;canDelete:boolean;canCreateEntity:boolean;notify:(message:string)=>void;onBack:()=>void};
 type ClauseSuggestion={label:string;text:string};
@@ -11,10 +12,6 @@ type Article={id:string;title:string;text:string;enabled:boolean;suggestions?:Cl
 type FormData={contract_no:string;title:string;contract_type:string;counterparty_entity_id:string;parent_contract_id:string;project_id:string;amount:string;currency:string;sign_date:string;start_date:string;end_date:string;duration:string;pricing_method:string;material_supply:string;payment_method:string;payment_days:string;advance_percent:string;retention_percent:string;insurance_percent:string;guarantee_months:string;location:string;scope:string;employer_name:string;employer_entity_id:string;contractor_name:string;description:string;vat_mode:string};
 const empty:FormData={contract_no:"",title:"",contract_type:"اجرایی",counterparty_entity_id:"",parent_contract_id:"",project_id:"",amount:"",currency:"IRR",sign_date:"",start_date:"",end_date:"",duration:"",pricing_method:"مقطوع",material_supply:"طبق توافق طرفین و شرح کار",payment_method:"صورت‌وضعیت ماهانه",payment_days:"۲۰",advance_percent:"۰",retention_percent:"۱۰",insurance_percent:"۵",guarantee_months:"۱۲",location:"",scope:"",employer_name:"",employer_entity_id:"__current_company__",contractor_name:"",description:"",vat_mode:"طبق شمول قانونی"};
 const typeOptions=["اجرایی","دستمزدی","تهیه و اجرا","تأمین تجهیزات","خرید کالا","اجاره ماشین‌آلات","خدمات","مدیریت پیمان","EPC","مشاوره","سایر"];
-const digits=(v:string)=>String(v??"").replace(/[۰-۹]/g,d=>String("۰۱۲۳۴۵۶۷۸۹".indexOf(d))).replace(/[٠-٩]/g,d=>String("٠١٢٣٤٥٦٧٨٩".indexOf(d)));
-const currentJalaliYear=()=>digits(new Intl.DateTimeFormat("fa-IR-u-ca-persian",{year:"numeric"}).format(new Date())).replace(/[^0-9]/g,"").slice(-3);
-const rawAmount=(v:string)=>digits(v).replace(/[٬,،\s]/g,"");
-const amountOk=(n:string)=>/^\d*$/.test(n)&&Number.isSafeInteger(Number(n));
 const grouped=(v:string)=>{const n=digits(v).replace(/[^0-9]/g,"");return n.replace(/\B(?=(\d{3})+(?!\d))/g,"٬").replace(/[0-9]/g,d=>"۰۱۲۳۴۵۶۷۸۹"[+d]);};
 const safe=(v:string)=>v?.trim()||"....................";
 const jalaliDateParts=(iso:string)=>{
@@ -200,13 +197,7 @@ export function ContractBuilderPanel({companyId,canCreate,canUpdate,canDelete,ca
  const [previewDraft,setPreviewDraft]=useState<any|null>(null);
  const [addingEntity,setAddingEntity]=useState(false),[newEntity,setNewEntity]=useState({entity_type:"organization",display_name:"",mobile:"",national_id:""}),[entitySaving,setEntitySaving]=useState(false);
  useEffect(()=>{try{localStorage.removeItem(workStateKey);}catch{}},[workStateKey]);
- useEffect(()=>{let live=true;(async()=>{const [co,e,p,c,d]=await Promise.all([
-  supabase.from("companies").select("id,name,legal_name,national_id,registration_no,economic_code,address").eq("id",companyId).maybeSingle(),
-  supabase.from("entities").select("id,display_name,entity_type,national_id,registration_no,economic_code,address").eq("company_id",companyId).order("display_name"),
-  supabase.from("projects").select("id,name").eq("company_id",companyId).order("name"),
-  supabase.from("contracts").select("id,contract_no,title,project_id").eq("company_id",companyId).eq("contract_role","upstream").order("contract_no"),
-  supabase.from("contracts").select("id,contract_no,title,status,contract_amount,contract_data,generated_contract_text,start_date,end_date,counterparty_entity_id,parent_contract_id,project_id,created_at,updated_at,sign_date,currency,description").eq("company_id",companyId).eq("contract_role","downstream").order("created_at",{ascending:false})
- ]);if(!live)return;setCurrentCompany(co.data||null);setEntities(e.data||[]);setProjects(p.data||[]);setParents(c.data||[]);setDrafts(d.data||[]);if(co.error||e.error||p.error||c.error||d.error)notify("در دریافت بخشی از اطلاعات قراردادساز خطا رخ داد.");})();return()=>{live=false};},[companyId]);
+ useEffect(()=>{let live=true;(async()=>{const [co,e,p,c,d]=await fetchBuilder(companyId);if(!live)return;setCurrentCompany(co.data||null);setEntities(e.data||[]);setProjects(p.data||[]);setParents(c.data||[]);setDrafts(d.data||[]);if(co.error||e.error||p.error||c.error||d.error)notify("در دریافت بخشی از اطلاعات قراردادساز خطا رخ داد.");})();return()=>{live=false};},[companyId]);
  const parent=parents.find(x=>x.id===form.parent_contract_id),project=projects.find(x=>x.id===form.project_id),contractor=entities.find(x=>x.id===form.counterparty_entity_id),employer=entities.find(x=>x.id===form.employer_entity_id);
  const text=useMemo(()=>["قرارداد پیمانکار جزء","شماره قرارداد: "+(form.contract_no||"...................."),"تاریخ انعقاد: "+jalaliContractDate(form.sign_date),"موضوع: "+(form.title||"...................."),"نوع قرارداد: "+form.contract_type,"شرکت واگذارنده کار: "+(form.employer_name||currentCompany?.legal_name||currentCompany?.name||"...................."),"پیمانکار جزء: "+(contractor?.display_name||form.contractor_name||"...................."),"قرارداد مادر: "+(parent?((parent.contract_no||"بدون شماره")+" - "+parent.title):"...................."),"پروژه: "+(project?.name||"...................."),"مبلغ: "+(grouped(form.amount)||"....................")+" "+(form.currency==="IRR"?"ریال":form.currency==="IRT"?"تومان":form.currency),"مدت: "+(form.duration||"....................")+" | شروع: "+jalaliContractDate(form.start_date)+" | پایان: "+jalaliContractDate(form.end_date),...articles.filter(a=>a.enabled).flatMap(a=>[a.title,a.text])].join("\n\n"),[form,contractor,parent,project,articles,currentCompany]);
  const documentMarkup=useMemo(()=>buildContractMarkup({...form,employer_name:form.employer_name||currentCompany?.legal_name||currentCompany?.name||""},articles,parent?((parent.contract_no||"بدون شماره")+" - "+parent.title):"",project?.name||"",contractor?.display_name||""),[form,articles,parent,project,contractor,currentCompany]);
@@ -225,30 +216,21 @@ export function ContractBuilderPanel({companyId,canCreate,canUpdate,canDelete,ca
  function beginArticles(){if(!ensureArticles())return;setArticleIndex(0);setStage("articles");}
  function navigateStage(target:"base"|"articles"|"review"){if(target==="base"){setStage("base");return;}if(!ensureArticles())return;if(target==="articles"&&stage!=="articles")setArticleIndex(0);setStage(target);}
  function applyDefaultContract(){if(articles.some(a=>a.text!==a.defaultText||!a.enabled)&&!window.confirm("مواد ویرایش‌شده با متن پیشنهادی جایگزین شوند؟"))return;if(!ensureArticles())return;const defaults=makeArticles(form,projects.find(x=>x.id===form.project_id)?.name||"").map(a=>({...a,text:a.defaultText||a.text,enabled:true}));setArticles(defaults);setArticleIndex(0);setShowSuggestions(false);setStage("review");notify("متن پیشنهادی همه مواد اعمال شد؛ قرارداد برای بازبینی آماده است.");}
- async function deleteDraft(row:any){if(!canDelete){notify("دسترسی حذف پیش‌نویس نداری.");return;}if(row.status!=="draft"||row.contract_data?.signed_file_path){notify("فقط پیش‌نویس‌های ذخیره‌شده قابل حذف هستند.");return;}if(!window.confirm("پیش‌نویس «"+(row.title||"بدون عنوان")+"» حذف شود؟ این کار قابل بازگشت نیست."))return;const {error}=await supabase.from("contracts").delete().eq("id",row.id).eq("company_id",companyId).eq("status","draft").select("id").single();if(error){notify("حذف پیش‌نویس ناموفق بود: "+error.message);return;}setDrafts(v=>v.filter(x=>x.id!==row.id));if(savedId===row.id){setSavedId("");setForm({...empty});setArticles([]);setStage("home");}notify("پیش‌نویس حذف شد.");}
+ async function deleteDraft(row:any){if(!canDelete){notify("دسترسی حذف پیش‌نویس نداری.");return;}if(row.status!=="draft"||row.contract_data?.signed_file_path){notify("فقط پیش‌نویس‌های ذخیره‌شده قابل حذف هستند.");return;}if(!window.confirm("پیش‌نویس «"+(row.title||"بدون عنوان")+"» حذف شود؟ این کار قابل بازگشت نیست."))return;const {error}=await deleteDraftRecord(companyId,row.id);if(error){notify("حذف پیش‌نویس ناموفق بود: "+error.message);return;}setDrafts(v=>v.filter(x=>x.id!==row.id));if(savedId===row.id){setSavedId("");setForm({...empty});setArticles([]);setStage("home");}notify("پیش‌نویس حذف شد.");}
  function loadDraft(row:any){if(!canUpdate||row.status==="signed"||row.contract_data?.signed_file_path){setPreviewDraft(row);return;}const data=row.contract_data||{},f={...empty,...(data.form||{}),employer_name:data.form?.employer_name||currentCompany?.legal_name||currentCompany?.name||"",employer_entity_id:data.form?.employer_entity_id||"__current_company__",contract_no:row.contract_no||data.form?.contract_no||"",title:data.form?.title??row.title??"",currency:row.currency||data.form?.currency||"IRR",description:row.description??data.form?.description??"",sign_date:row.sign_date||data.form?.sign_date||"",amount:String(row.contract_amount??data.form?.amount??""),start_date:row.start_date||data.form?.start_date||"",end_date:row.end_date||data.form?.end_date||"",counterparty_entity_id:row.counterparty_entity_id||data.form?.counterparty_entity_id||"",parent_contract_id:row.parent_contract_id||data.form?.parent_contract_id||"",project_id:row.project_id||data.form?.project_id||""} as FormData;const normalizedForm={...f,duration:calculateContractDuration(f.start_date,f.end_date)||f.duration};setForm(normalizedForm);const defaults=makeArticles(normalizedForm,projects.find(x=>x.id===f.project_id)?.name||"");if(Array.isArray(data.articles)&&data.articles.length)setArticles(data.articles.map((a:Article)=>({...a,defaultText:a.defaultText??defaults.find(d=>d.id===a.id)?.defaultText??""})));else{const converted=defaults,oldValues=data.values||{},oldDetails=data.details||{};setArticles(converted.map((a,i)=>{const k="clause_"+(i+1),labels=oldValues[k]||[];return {...a,text:a.text+(labels.length?"\n\nگزینه‌های انتخاب‌شده در نسخه قبلی:\n"+labels.map((x:string)=>"• "+x).join("\n"):"")+(oldDetails[k]?"\n\nتوضیحات قبلی: "+oldDetails[k]:"")};}));}setNumberMode(data.numberMode==="manual"||(!data.numberMode&&row.contract_no)?"manual":"auto");setSavedId(row.id);setArticleIndex(Math.max(0,Math.min(Number(data.articleIndex)||0,(Array.isArray(data.articles)?data.articles.length:defaults.length)-1)));setShowSuggestions(data.showSuggestions!==false);setStage("base");}
- async function addEntity(){if(!canCreateEntity||!newEntity.display_name.trim())return;setEntitySaving(true);const {data,error}=await supabase.from("entities").insert({company_id:companyId,entity_type:newEntity.entity_type,display_name:newEntity.display_name.trim(),mobile:newEntity.mobile.trim()||null,national_id:newEntity.national_id.trim()||null}).select("id,display_name").single();if(error)notify("ثبت پیمانکار ناموفق بود: "+error.message);else{setEntities(v=>[...v,data].sort((a,b)=>a.display_name.localeCompare(b.display_name,"fa")));setForm(v=>({...v,counterparty_entity_id:data.id,contractor_name:data.display_name}));setAddingEntity(false);setNewEntity({entity_type:"organization",display_name:"",mobile:"",national_id:""});notify("پیمانکار جزء به بانک اشخاص اضافه شد.");}setEntitySaving(false);}
+ async function addEntity(){if(!canCreateEntity||!newEntity.display_name.trim())return;setEntitySaving(true);const {data,error}=await addCounterparty(companyId,newEntity);if(error)notify("ثبت پیمانکار ناموفق بود: "+error.message);else{setEntities(v=>[...v,data].sort((a,b)=>a.display_name.localeCompare(b.display_name,"fa")));setForm(v=>({...v,counterparty_entity_id:data.id,contractor_name:data.display_name}));setAddingEntity(false);setNewEntity({entity_type:"organization",display_name:"",mobile:"",national_id:""});notify("پیمانکار جزء به بانک اشخاص اضافه شد.");}setEntitySaving(false);}
  async function saveContract(){if(savedId?!canUpdate:!canCreate){notify(savedId?"دسترسی ویرایش قرارداد نداری.":"دسترسی ثبت قرارداد نداری.");return;}setSaving(true);let nextForm={...form};
  const existing=drafts.find(x=>x.id===savedId);
  if(savedId&&(!existing||existing.status==="signed"||existing.contract_data?.signed_file_path)){notify("قرارداد قابل ویرایش نیست.");setSaving(false);return;}
+ if(parentMismatch(nextForm.project_id,parent)){notify("پروژهٔ پیمان جزء باید با پروژهٔ قرارداد اصلی یکسان باشد.");setSaving(false);return;}
  const amount=rawAmount(nextForm.amount);
  if(!amountOk(amount)){notify("مبلغ قرارداد باید عدد صحیح و در محدوده مجاز باشد.");setSaving(false);return;}
  let numberWarning="";
  if(numberMode==="auto"&&!nextForm.contract_no.trim()&&nextForm.parent_contract_id&&nextForm.title.trim()&&nextForm.counterparty_entity_id){
-   const args={p_company_id:companyId,p_parent_contract_id:nextForm.parent_contract_id};
-   let generated=await supabase.rpc("next_subcontract_no",args);
-   // Hosted installations can still have the older three-argument function.
-   // Only retry a missing signature, never an ambiguous network failure.
-   if(generated.error?.code==="PGRST202"){
-     const year=parent?.contract_no?.split("-")[1]||currentJalaliYear();
-     generated=await supabase.rpc("next_subcontract_no",{...args,p_year:year});
-   }
+   const generated=await nextSubcontract(companyId,nextForm.parent_contract_id,parent?.contract_no);
    if(!generated.error&&generated.data){nextForm={...nextForm,contract_no:String(generated.data)};setForm(nextForm);}else{numberWarning=" شماره خودکار هنوز صادر نشد و در ذخیره بعدی دوباره تلاش می‌شود.";}}
  const payload={company_id:companyId,contract_no:nextForm.contract_no.trim()||null,title:nextForm.title.trim()||"پیش‌نویس قرارداد پیمانکار جزء",contract_kind:"subcontract",contract_role:"downstream",counterparty_entity_id:nextForm.counterparty_entity_id||null,parent_contract_id:nextForm.parent_contract_id||null,project_id:nextForm.project_id||parent?.project_id||null,contract_amount:Number(amount),currency:nextForm.currency||"IRR",sign_date:nextForm.sign_date||null,start_date:nextForm.start_date||null,end_date:nextForm.end_date||null,status:existing?.status||"draft",description:nextForm.description||null,contract_data:{...existing?.contract_data,builderVersion:2,form:nextForm,articles,stage,articleIndex,numberMode,showSuggestions},generated_contract_text:text.replace("شماره قرارداد: "+(form.contract_no||"...................."),"شماره قرارداد: "+(nextForm.contract_no||"...................."))};
- const table=supabase.from("contracts");
- const request=savedId ? table.update(payload).eq("id",savedId).eq("company_id",companyId) : table.insert(payload);
- if(savedId&&existing?.updated_at)request.eq("updated_at",existing.updated_at);
- const {data,error}=await request.select("*").single();
+ const {data,error}=await persistContract(companyId,savedId,existing?.updated_at,payload);
  if(error||!data?.id){
    notify(error?.code==="PGRST116"?"نسخه رکورد یا دسترسی تغییر کرده است. قرارداد را دوباره باز کن.":"ذخیره پیش‌نویس ناموفق بود. "+(error?.message||""));
  }else{
@@ -257,7 +239,7 @@ export function ContractBuilderPanel({companyId,canCreate,canUpdate,canDelete,ca
    notify("پیش‌نویس این مرحله ذخیره شد."+numberWarning);
  }
  setSaving(false);}
- function saveContractDocx(markup:string,contractNo:string){try{const blob=buildContractDocx(markup),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=(contractNo||"پیش‌نویس")+"-قرارداد-پیمانکار-جزء.docx";document.body.appendChild(a);a.click();a.remove();window.setTimeout(()=>URL.revokeObjectURL(url),1500);}catch(e:any){notify(e?.message||"ساخت فایل DOCX ناموفق بود.");}}
+ async function saveContractDocx(markup:string,contractNo:string){try{await saveDocx(buildContractDocx(markup),(contractNo||"پیش‌نویس")+"-قرارداد-پیمانکار-جزء.docx");}catch(e:any){notify(e?.message||"ساخت فایل DOCX ناموفق بود.");}}
  function downloadWord(){saveContractDocx(documentMarkup,form.contract_no);}
  async function downloadPdf(){try{const ok=await openPdfPrintWindow("قرارداد پیمانکار جزء",'<div class="page">'+documentMarkup+'</div>');if(!ok)notify("مرورگر اجازه بازشدن پنجره PDF را نداد.");}catch(e:any){notify(e?.message||"ساخت PDF ناموفق بود.");}}
  function downloadPreviewWord(){if(!previewDraft)return;saveContractDocx(previewMarkup,previewDraft.contract_no||"پیش‌نویس");}
