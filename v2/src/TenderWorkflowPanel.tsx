@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type ChangeEvent } from "react";
 import { ArrowRight, CheckCircle2, ChevronDown, ChevronUp, Download, FileText, FolderOpen, Pencil, Plus, Save, Trash2, Upload } from "lucide-react";
 import { supabase } from "./supabase";
 import { PersianDatePicker, formatJalaliDate } from "./PersianDatePicker";
+import {PdfOffer} from "./NativeRecords";
 import { TenderDocumentsPanel } from "./TenderDocumentsPanel";
 import { openPdfPrintWindow } from "./pdfExport";
 
@@ -375,6 +376,7 @@ export function TenderWorkflowPanel({userId,companyId,companyName,mode,archiveOn
           </section>;
         })}</div>
       </>:<div className="tender-summary-grid">
+        <PdfOffer doc={selected?.workflow_data?.sourcePdf}/>
         <label>شماره مناقصه<input value={form.tender_no} onChange={e=>setForm(v=>({...v,tender_no:e.target.value}))}/></label>
         <label>عنوان مناقصه<input value={form.title} onChange={e=>setForm(v=>({...v,title:e.target.value}))}/></label>
         <label>پروژه مرتبط<select value={form.project_id} onChange={e=>setForm(v=>({...v,project_id:e.target.value}))}><option value="">بدون پروژه</option>{projects.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>

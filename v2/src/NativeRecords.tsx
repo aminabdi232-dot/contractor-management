@@ -1,3 +1,4 @@
+import {type SourcePdf,sourceFacts,displayInteger} from "./sourceFacts";
 import {ArrowUpLeft, ListFilter} from "lucide-react";
 import {persianCount} from "./workspaceData";
 import "./native-records.css";
@@ -41,7 +42,7 @@ export function ParentLinks({allowed,go}:{allowed:{id:string}[];go:(id:string)=>
     {choices.map(([id,text])=><button type="button" key={id} onClick={()=>go(id)}>{text}<ArrowUpLeft size={16}/></button>)}
   </nav>:null;
 }
-export function RecordSource({row}:{row:Item}){
+function SpreadsheetSource({row}:{row:Item}){
   const data=row.contract_data?.sourceExcel||row.import_data;
   if(!data||typeof data!=="object")return null;
   const facts: [string,unknown][] = row.import_data?[
@@ -62,4 +63,38 @@ export function RecordSource({row}:{row:Item}){
       <div key={label}><dt>{label}</dt><dd>{typeof v==="number"?persianCount(v):String(v)}</dd></div>)}</dl>
     {data.source&&<small>{String(data.source)}</small>}
   </details>;
+}
+
+function DocumentFacts({doc,offer=false}:{doc:SourcePdf;offer?:boolean}){
+  const facts=sourceFacts(doc);
+  if(!facts.length)return null;
+  return <details className="record-source pdf-source" open={offer}>
+    <summary>{offer?"مشخصات پیشنهاد قیمت":"مشخصات و شرایط سند قرارداد"}
+      {Array.isArray(doc.warnings)&&!!doc.warnings.length&&<span className="source-flag">نیازمند تطبیق</span>}
+    </summary>
+    <dl>{facts.map(([k,v])=><div key={k} className={k==="موارد نیازمند تطبیق"?"source-warning":""}>
+      <dt>{k}</dt><dd><bdi>{v}</bdi></dd></div>)}</dl>
+  </details>;
+}
+
+export function RecordSource({row}:{row:Item}){
+  const doc=row.contract_data?.sourcePdf;
+  return <>
+    {doc&&<DocumentFacts doc={doc}/>}
+    <SpreadsheetSource row={row}/>
+  </>;
+}
+
+export function PdfOffer({doc}:{doc?:SourcePdf}){
+  if(!doc||typeof doc!=="object")return null;
+  const items=Array.isArray(doc.items)?doc.items.filter(item=>item&&typeof item.title==="string"):[];
+  return <section className="wide pdf-offer" aria-label="پیشنهاد قیمت">
+    <strong>مبلغ پیشنهادی شرکت · {displayInteger(doc.amount)} ریال</strong>
+    <DocumentFacts doc={doc} offer/>
+    {items.length>0&&<div className="offer-lines" tabIndex={0} role="region" aria-label="ریز قیمت‌های پیشنهادی">
+      <table><thead><tr>{["شرح ردیف","مقدار","واحد","بهای واحد (ریال)","مبلغ (ریال)"].map(k=><th key={k}>{k}</th>)}</tr></thead>
+      <tbody>{items.map((item,index)=><tr key={index}><td>{item.title}</td><td>{displayInteger(item.quantity)}</td>
+        <td>{typeof item.unit==="string"?item.unit:""}</td><td>{displayInteger(item.unitPrice)}</td><td>{displayInteger(item.total)}</td></tr>)}</tbody></table>
+    </div>}
+  </section>;
 }

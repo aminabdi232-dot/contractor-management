@@ -47,3 +47,24 @@ console.log("PASS Persian lookup, phone, ordering, pagination across server caps
 await import("./forms.test.mjs");
 await import("./src/ledgers/ledger.test.mjs");
 await import("./invite.test.mjs");
+
+const {moduleColors,moduleTheme}=await tested("moduleTheme");
+const moduleIDs=[...app.matchAll(/\{\s*id:\s*"([a-z_]+)",\s*title:\s*"[^"]+",\s*desc:/g)].map(m=>m[1]);
+assert.deepEqual(Object.keys(moduleColors).sort(),[...moduleIDs].sort());
+assert.equal(new Set(Object.values(moduleColors)).size,moduleIDs.length);
+for (const id of moduleIDs) {
+  const color=moduleTheme(id)["--accent"];
+  const [r,g,b]=color.slice(1).match(/../g).map(hex=>{
+    const v=parseInt(hex,16)/255;
+    return v<=.04045?v/12.92:((v+.055)/1.055)**2.4;
+  });
+  assert(1.05/(.05+.2126*r+.7152*g+.0722*b)>=4.5,id+" has low contrast on module cards");
+}
+console.log("PASS stable module colors and white text contrast for "+moduleIDs.length+" modules");
+const {sourceFacts,displayInteger}=await tested("sourceFacts");
+assert.deepEqual(sourceFacts(undefined),[]);
+assert.deepEqual(sourceFacts({terms:[null,{}],warnings:"broken"}),[]);
+assert.equal(sourceFacts({terms:["الف","ب"]})[0][1],"الف\nب");
+assert.equal(displayInteger(1234),"۱٬۲۳۴");
+assert.equal(displayInteger(null),"—");
+assert(app.includes("delete sourceData.sourcePdf"));

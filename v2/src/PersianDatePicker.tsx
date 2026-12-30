@@ -26,6 +26,8 @@ export function PersianDatePicker({ value, onChange }: { value:string; onChange:
   useLayoutEffect(()=>{
     const node=dialog.current;
     if(!node||!open)return;
+    // The calendar is mounted under body, outside the active workspace.
+    if(field.current) node.style.setProperty("--accent",getComputedStyle(field.current).getPropertyValue("--accent"));
     node.showModal();
     return ()=>node.close();
   },[open]);
