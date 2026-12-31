@@ -383,3 +383,7 @@ assert.equal(pbRepair.defaultCandidate([{row:catalog[0],score:100,reason:"شما
 assert.equal(pbRepair.defaultCandidate([{row:catalog[0],score:100,reason:"شماره ردیف و واحد یکسان"},{row:catalog[1],score:100,reason:"شماره ردیف و واحد یکسان"}]),undefined);
 assert(readFileSync("src/EstimateRowEditor.tsx","utf8").includes("line.selected?[]:line.candidates"));
 console.log("PASS single confident match; alternatives only for unresolved estimates");
+const ticksUi=readFileSync("src/EstimateReview.tsx","utf8"),pickerUi=readFileSync("src/EstimateRowEditor.tsx","utf8");
+assert(ticksUi.includes("candidateTicks")&&ticksUi.includes("اعمال پیشنهادهای تیک‌خورده")&&ticksUi.includes("تأیید نهایی جداگانه"));
+assert(pickerUi.includes('aria-label="فهرست بها"')&&pickerUi.includes('aria-label="فصل فهرست بها"')&&pickerUi.includes('aria-label="ردیف فهرست بها"')&&pickerUi.includes("اعمال ردیف انتخابی"));
+console.log("PASS recommendation ticks and separate book/chapter/row selectors");
