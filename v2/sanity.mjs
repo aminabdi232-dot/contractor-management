@@ -316,3 +316,21 @@ assert(strFromU8(testBook["xl/workbook.xml"]).includes('name="مالی"'));
 assert(strFromU8(testBook["xl/worksheets/sheet1.xml"]).includes("000001"));
 assert(strFromU8(testBook["xl/worksheets/sheet2.xml"]).includes("150"));
 console.log("PASS 1080 regional rows; exact quantity grouping, chapter factor exceptions, equipment added once, floor formula and multi-sheet workbook");
+
+// Explicitly referenced extra rates and mobilization rows are handled separately.
+const equipmentRow={...priceRow,code:"990101",description:"تجهیز کارگاه",unit:"مقطوع",price:null};
+const eqCandidates=eb.measurementCandidates({id:"e",code:"990101",description:"تجهیز کارگاه",unit:"مقطوع",quantity:"1",rate:"1000000"},[equipmentRow],["11"]);
+assert.equal(eqCandidates[0].row.price,"1000000");
+const eqLine={id:"e",code:"990101",description:"تجهیز کارگاه",unit:"مقطوع",quantity:"1",selected:eqCandidates[0].row,accepted:true,candidates:eqCandidates};
+assert(eb.eligible(eqLine));assert(!eb.eligible({...eqLine,selected:equipmentRow}));
+const eqBook=eb.buildEstimate(eb.summarize([...demoLines,eqLine]),cfg);
+assert.equal(eqBook.equipment,1000000n);assert.equal(eqBook.withCoefficients,6235388n);assert.equal(eqBook.total,7235388n);assert(eqBook.disciplines[0].fromRows);
+const related={...priceRow,code:"020201",description:"اضافه‌بها به ردیف ۰۲۰۱۰۱ تا ۰۲۰۱۰۳، در صورت تحقق شرط",unit:"درصد",price:"10"};
+const extras=eb.proposeAddons([demoLines[0]],[priceRow,related,equipmentRow]);
+assert.equal(extras.length,1);assert.equal(extras[0].rate,"177400");
+const extraLine=eb.addonLine(extras[0],"2.5");
+assert(extraLine&&eb.eligible(extraLine));assert.equal(eb.summarize([extraLine])[0].total,"443500");
+assert.equal(eb.proposeAddons([demoLines[0],extraLine],[priceRow,related]).length,0);
+assert.equal(eb.proposeAddons([demoLines[0]],[{...related,description:"اضافه‌بها به ردیف ۰۳۰۱۰۱"}]).length,0);
+assert.equal(eb.measurementCandidates({id:"e",code:"990101",description:"تجهیز کارگاه",unit:"مقطوع",quantity:"1"},[equipmentRow],["11"])[0].row.price,null);
+console.log("PASS explicit addon references and percentages; unpriced mobilization requires rate, imported mobilization replaces percent/amount without double counting");
