@@ -209,3 +209,22 @@ const tasks=tp.issuingPolicySteps(pub,6000).flatMap(s=>s.tasks.map(t=>t.id));ass
 assert.deepEqual(tp.policyErrors(tp.blankPolicy("free"),{tender_type:"limited"},"issuing"),[]);
 assert.equal(tp.regimeFor({workflow_data:{}}),"legacy");
 console.log("PASS tender policy thresholds, mandatory intake, ordered gates, status gates, free and legacy paths");
+
+const ts=await tested("tenderSettings");
+const configured=ts.normalizeSettings({thresholds:{basis:"approved",small:100,medium:1000,major:5000},transaction_policy_confirmed:true,regulation_text:"stored policy",signatories:[{name:"A",title:"CEO",authority:"joint"}],commission_members:[{name:"B",title:"Chair",voting:true,present:true}],other_existing:"keep"},"revision-1");
+assert(ts.settingsReady(configured));
+const snap=ts.fillCompanyPolicy(tp.blankPolicy("regulated"),configured);
+assert.equal(snap.configuration.revision,"revision-1");
+assert.equal(snap.configuration.regulation_text,"stored policy");
+assert.equal(snap.configuration.commission_members[0].present,false);
+assert.equal(snap.configuration.signatories[0].name,"A");
+assert.equal(tp.recommendedMethod(tp.classify("1,001",snap.thresholds)),"public");
+assert.equal(tp.recommendedMethod(tp.classify("۱۵۰",snap.thresholds)),"quotes");
+assert.equal(tp.recommendedMethod(tp.classify("100",snap.thresholds)),"invoice");
+assert(!ts.settingsReady(ts.normalizeSettings({thresholds:configured.thresholds})));
+const changed=ts.serializeSettings({...configured,regulation_text:"new policy"},{old_field:true},"revision-2");
+assert(changed.old_field);
+assert.equal(changed.regulation_text,"new policy");
+assert.equal(snap.configuration.regulation_text,"stored policy");
+assert.equal(ts.normalizeSettings(changed).signatories[0].name,"A");
+console.log("PASS persistent tender company settings, amount-based method recommendation, historical policy snapshot and preservation of existing settings");

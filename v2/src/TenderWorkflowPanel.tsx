@@ -8,6 +8,7 @@ import {PdfOffer} from "./NativeRecords";
 import { TenderDocumentsPanel } from "./TenderDocumentsPanel";
 import { openPdfPrintWindow } from "./pdfExport";
 import {TenderPolicyIntake} from "./TenderPolicyIntake";
+import {signerSummary} from "./tenderSettings";
 import {blankPolicy,policyFor,regimeFor,regimeLabel,policyErrors,tenderTypeFor,issuingPolicySteps,stageUnlocked,taskUnlocked,statusAllowed,classify,authorityFor,methodLabels,transactionLabels,type TenderPolicy,type PolicyStep,type Regime} from "./tenderPolicy";
 
 type TenderMode = "participating" | "issuing";
@@ -25,6 +26,7 @@ type Props = {
   canManageDefaults: boolean;
   notify: (message: string) => void;
   onBack: () => void;
+  onSettings: () => void;
 };
 
 type StepDef = PolicyStep;
@@ -141,12 +143,12 @@ function progressFor(steps: StepDef[], checklist: Record<string, boolean>) {
   return {done,total:all.length,percent:all.length?Math.round(done*100/all.length):0};
 }
 
-export function TenderWorkflowPanel({userId,companyId,companyName,mode,regime="all",archiveOnly=false,canCreate,canUpdate,canDelete,canManageDefaults,notify,onBack}:Props) {
+export function TenderWorkflowPanel({userId,companyId,companyName,mode,regime="all",archiveOnly=false,canCreate,canUpdate,canDelete,canManageDefaults,notify,onBack,onSettings}:Props) {
   const ordinarySteps=mode==="participating"?participatingSteps:issuingSteps;
-  const newPolicy=()=>regime==="all"?null:blankPolicy(regime);
+  const newPolicy=()=>regime==="all"?(mode==="participating"&&!archiveOnly?blankPolicy("free"):null):blankPolicy(regime);
   // Leave older shared drafts untouched. Only restore drafts scoped to this user.
   const workStateKey="eng-v2-tender-work:"+userId+":"+companyId+":"+mode+":"+(archiveOnly?"archive":"live")+(regime==="all"?"":":"+regime);
-  const [restoredWork]=useState(()=>{try{const raw=localStorage.getItem(workStateKey);return raw?JSON.parse(raw):null;}catch{return null;}});
+  const [restoredWork]=useState(()=>{try{const raw=localStorage.getItem(workStateKey);if(raw)return JSON.parse(raw);if(mode==="participating"&&regime==="all"&&!archiveOnly){const old=["regulated","free"].map(x=>localStorage.getItem(workStateKey+":"+x)).filter(Boolean).map(x=>JSON.parse(x!)).filter(x=>x.editorOpen).sort((a,b)=>Number(b.updatedAt||0)-Number(a.updatedAt||0));return old[0]||null;}return null;}catch{return null;}});
   const [records,setRecords]=useState<TenderRow[]>([]);
   const [loading,setLoading]=useState(true);
   const [selected,setSelected]=useState<TenderRow|null>(null);
@@ -154,6 +156,7 @@ export function TenderWorkflowPanel({userId,companyId,companyName,mode,regime="a
   const [form,setForm]=useState<Record<string,string>>(()=>restoredWork?.form&&typeof restoredWork.form==="object"?{...emptyForm,...restoredWork.form}:{...emptyForm});
   const [policy,setPolicy]=useState<TenderPolicy|null>(()=>restoredWork?.policy?.version===1?restoredWork.policy:newPolicy());
   const [routeEditing,setRouteEditing]=useState(false);
+  const [intakePhase,setIntakePhase]=useState<"route"|"details">(()=>restoredWork?.intakePhase==="details"?"details":"route");
   const [evidenceInput,setEvidenceInput]=useState<Record<string,string>>({});
   const governed=policy?.mode==="regulated";
   const stepsFor=(p:TenderPolicy|null,amount:any):StepDef[]=>p?.mode==="regulated"&&mode==="issuing"?issuingPolicySteps(p,amount):p?.mode==="free"&&mode==="issuing"?freeIssuingSteps:ordinarySteps;
@@ -175,11 +178,11 @@ export function TenderWorkflowPanel({userId,companyId,companyName,mode,regime="a
     if(!recoveryReady)return;
     try{
       localStorage.setItem(workStateKey,JSON.stringify({
-        selectedId:selected?.id, version:selected?.updated_at, editorOpen,form,routeEditing,
+        selectedId:selected?.id, version:selected?.updated_at, editorOpen,form,routeEditing,intakePhase,
         checklist:selected?undefined:checklist,policy,expanded,search,detailTab,updatedAt:Date.now()
       }));
     }catch{/* Draft recovery must never block normal use. */}
-  },[workStateKey,recoveryReady,selected,editorOpen,form,checklist,policy,routeEditing,expanded,search,detailTab]);
+  },[workStateKey,recoveryReady,selected,editorOpen,form,checklist,policy,routeEditing,intakePhase,expanded,search,detailTab]);
 
   // Use the acknowledged database row both in the editor and when reopening from the list.
   const acceptRow=(row:TenderRow)=>{
@@ -237,15 +240,15 @@ export function TenderWorkflowPanel({userId,companyId,companyName,mode,regime="a
 
   const scopedRecords=useMemo(()=>records.filter(r=>regime==="all"||regimeFor(r)===regime),[records,regime]);
   const filtered=useMemo(()=>scopedRecords.filter(r=>JSON.stringify(r).toLowerCase().includes(search.toLowerCase())),[scopedRecords,search]);
-  const canStart=canCreate&&regime!=="all";
+  const canStart=canCreate&&(regime!=="all"||mode==="participating"&&!archiveOnly);
   const resetEditor=()=>{
-    setSelected(null);setEditorOpen(false);setForm({...emptyForm,tender_type:regime==="all"?emptyForm.tender_type:""});setPolicy(newPolicy());setRouteEditing(false);setEvidenceInput({});setChecklist({});setFiles([]);setPendingFiles({});setExpanded("");setDetailTab("summary");
+    setSelected(null);setEditorOpen(false);setForm({...emptyForm,tender_type:""});setPolicy(newPolicy());setRouteEditing(false);setIntakePhase("route");setEvidenceInput({});setChecklist({});setFiles([]);setPendingFiles({});setExpanded("");setDetailTab("summary");
   };
   const openEditor=(row:TenderRow|null)=>{
     if(!row){if(!canStart)return;resetEditor();setEditorOpen(true);return;}
     setEditorOpen(true);setSelected(row);
     const d=row.workflow_data||{};
-    setPolicy(policyFor(row));setRouteEditing(false);setEvidenceInput({});
+    setPolicy(policyFor(row));setRouteEditing(false);setIntakePhase("details");setEvidenceInput({});
     setForm({
       tender_no:row.tender_no||"",title:row.title||"",project_id:row.project_id||"",employer_entity_id:row.employer_entity_id||"",
       tender_type:row.tender_type||"public_single_stage",submission_deadline:row.submission_deadline||"",
@@ -262,7 +265,7 @@ export function TenderWorkflowPanel({userId,companyId,companyName,mode,regime="a
     const normalizedAmount=normalizeTenderNumber(form.estimated_amount);
     const estimatedAmount=normalizedAmount===""?0:Number(normalizedAmount);
     if(!Number.isFinite(estimatedAmount)||estimatedAmount<0){notify("مبلغ برآورد باید یک عدد معتبر و غیرمنفی باشد.");return;}
-    if(!(selected?canUpdate:canCreate)||!selected&&regime==="all"){notify("برای پرونده جدید ابتدا یکی از دو مسیر معامله را انتخاب کن.");return;}
+    if(!(selected?canUpdate:canCreate)||!selected&&!canStart){notify("برای پرونده جدید ابتدا یکی از دو مسیر معامله را انتخاب کن.");return;}
     const problems=policy?policyErrors(policy,form,mode):[];
     if(problems.length){notify("ابتدا تکمیل کن: "+problems.join("، "));setDetailTab("summary");return;}
     if(governed&&!statusAllowed(form.status,mode,steps,checklist)){notify("برای این وضعیت، مرحله‌های الزامی قبلی را تکمیل کن.");return;}
@@ -284,7 +287,7 @@ export function TenderWorkflowPanel({userId,companyId,companyName,mode,regime="a
         acceptRow(result.data as TenderRow);
       }
       if(governed&&policy)setForm(old=>({...old,tender_type:tenderTypeFor(policy)}));
-      setRouteEditing(false);setExpanded(steps[0]?.id||"");
+      setRouteEditing(false);setIntakePhase("details");setExpanded(steps[0]?.id||"");
       setDetailTab(editingExisting&&!routeEditing?"summary":"workflow");
       notify(editingExisting?"اطلاعات پایه مناقصه با موفقیت ویرایش و ذخیره شد.":"پرونده مناقصه ایجاد شد. اکنون می‌توانی مراحل و مدارک آن را تکمیل کنی.");
     }catch(error:any){notify("ذخیره پرونده ناموفق بود: "+(error.message||"خطای نامشخص"));}
@@ -393,6 +396,8 @@ export function TenderWorkflowPanel({userId,companyId,companyName,mode,regime="a
   const openedStage=(idx:number)=>!governed||!!selected&&!routeEditing&&stageUnlocked(steps,idx,checklist);
   const workflowAvailable=!governed||!!selected&&!routeEditing;
   const routeLocked=!!selected&&governed&&!routeEditing;
+  const routeOnly=!!governed&&!routeLocked&&intakePhase==="route";
+  const policyProps=policy?{companyId,policy,change:setPolicy,form,role:mode,disabled:busy||!(selected?canUpdate:canCreate),locked:routeLocked,refreshCompany:!selected,onAmountChange:(value:string)=>setForm(v=>({...v,estimated_amount:value})),onContinue:()=>setIntakePhase("details"),onSettings,onDeadlineChange:(value:string)=>setForm(v=>({...v,submission_deadline:value})),notify}:null;
   const completedSteps=steps.filter(s=>s.tasks.every(t=>checklist[t.id])).length;
 
   if(loading)return <div className="tender-empty">در حال دریافت پرونده‌ها...</div>;
@@ -400,12 +405,12 @@ export function TenderWorkflowPanel({userId,companyId,companyName,mode,regime="a
   if(editorOpen){
     return <div className="tender-workspace" dir="rtl">
       <div className="tender-workspace-head">
-        <div><div className="eyebrow">{regimeLabel(policy?.mode||"legacy")} · {mode==="participating"?"شرکت در مناقصه":"برگزاری / انجام معامله"}</div><h2>{selected?.title||"پرونده جدید مناقصه"}</h2><p>{selected?.tender_no||"شماره پس از ثبت تعیین می‌شود"} · {p.done.toLocaleString("fa-IR")} از {p.total.toLocaleString("fa-IR")} اقدام انجام‌شده</p></div>
-        <div className="tender-head-actions">{selected&&<button className="outline-button" onClick={exportReport}><Download size={15}/> دریافت گزارش پرونده</button>}<button className="outline-button" disabled={busy} onClick={()=>{resetEditor();}}><ArrowRight size={16}/> فهرست پرونده‌ها</button><button className="primary" onClick={()=>void save()} disabled={busy||!(selected?canUpdate:canCreate)}><Save size={16}/> ذخیره اطلاعات پایه</button></div>
+        <div><div className="eyebrow">{mode==="participating"&&policy?.mode==="free"?"شرکت در مناقصه":regimeLabel(policy?.mode||"legacy")} · {mode==="participating"?"شرکت در مناقصه":"برگزاری / انجام معامله"}</div><h2>{selected?.title||"پرونده جدید مناقصه"}</h2><p>{selected?.tender_no||"شماره پس از ثبت تعیین می‌شود"} · {p.done.toLocaleString("fa-IR")} از {p.total.toLocaleString("fa-IR")} اقدام انجام‌شده</p></div>
+        <div className="tender-head-actions">{selected&&<button className="outline-button" onClick={exportReport}><Download size={15}/> دریافت گزارش پرونده</button>}<button className="outline-button" disabled={busy} onClick={()=>{resetEditor();}}><ArrowRight size={16}/> فهرست پرونده‌ها</button><button className="primary" onClick={()=>void save()} disabled={busy||routeOnly||!(selected?canUpdate:canCreate)}><Save size={16}/> ذخیره اطلاعات پایه</button></div>
       </div>
       <div className="tender-progress"><div><span>پیشرفت چک‌لیست</span><b>{p.percent.toLocaleString("fa-IR")}٪</b></div><div className="tender-progress-track"><span style={{width:p.percent+"%"}}/></div></div>
       <div className="tender-tabs"><button className={detailTab==="summary"?"active":""} disabled={busy} onClick={()=>setDetailTab("summary")}>{governed?"۱. اطلاعات و تعیین مسیر الزامی":"۱. اطلاعات پایه مناقصه"}</button><button className={detailTab==="workflow"?"active":""} disabled={busy||!workflowAvailable} onClick={()=>setDetailTab("workflow")}>{governed?"۲. مراحل الزامی و مدارک":"۲. مراحل و مدارک"}</button>{mode==="issuing"&&<button className={detailTab==="documents"?"active":""} onClick={()=>setDetailTab("documents")} disabled={!selected||busy||!workflowAvailable}>{policy?.mode==="free"?"۳. اسناد و نتیجه معامله":"۳. اسناد و تأییدهای معامله"}</button>}</div>
-      {detailTab==="documents"&&selected&&mode==="issuing"?<TenderDocumentsPanel regime={policy?.mode||"legacy"} companyId={companyId} companyName={companyName} tender={{...selected,project_name:projects.find(x=>x.id===form.project_id)?.name||""}} base={{...form,tender_type:governed&&policy?tenderTypeFor(policy):form.tender_type,project_name:projects.find(x=>x.id===form.project_id)?.name||""}} canUpdate={canUpdate} canManageDefaults={canManageDefaults} notify={notify} busy={busy} onSave={async workflowData=>{
+      {detailTab==="documents"&&selected&&mode==="issuing"?<TenderDocumentsPanel regime={policy?.mode||"legacy"} companyId={companyId} companyName={companyName} tender={{...selected,project_name:projects.find(x=>x.id===form.project_id)?.name||""}} base={{...form,tender_type:governed&&policy?tenderTypeFor(policy):form.tender_type,project_name:projects.find(x=>x.id===form.project_id)?.name||""}} canUpdate={canUpdate} canManageDefaults={canManageDefaults} notify={notify} busy={busy} onSettings={onSettings} onSave={async workflowData=>{
         setSaving(true);
         try{await updateTender(selected,{workflow_data:workflowData});}
         finally{setSaving(false);}
@@ -423,7 +428,7 @@ export function TenderWorkflowPanel({userId,companyId,companyName,mode,regime="a
             </button>
             {isOpen&&<div className="tender-step-body"><p>{step.description}</p>
               {step.tasks.map((task,taskIndex)=><div className="tender-task" key={task.id}>
-                {governed?<div className="policy-task"><div className="policy-task-title"><span>{checklist[task.id]?"✓":"○"}</span><b>{task.label}</b></div>{task.responsible&&<small>مسئول: {task.responsible}</small>}{taskUnlocked(steps,index,taskIndex,checklist)?<><label>مستند، نتیجه یا شماره تأیید *<textarea rows={2} value={evidenceInput[task.id]??policy?.evidence[task.id]?.reference??""} disabled={busy||!canUpdate||!!checklist[task.id]} onChange={e=>setEvidenceInput(old=>({...old,[task.id]:e.target.value}))}/></label>{checklist[task.id]?<button type="button" className="text-button" disabled={busy||!canUpdate||!["draft","preparing"].includes(selected?.status)} onClick={()=>void reopenEvidence(index,taskIndex)}>بازگشایی برای اصلاح</button>:<button className="primary" type="button" disabled={busy||!canUpdate||!(evidenceInput[task.id]??policy?.evidence[task.id]?.reference??"").trim()} onClick={()=>void saveEvidence(index,taskIndex)}><CheckCircle2 size={15}/> ثبت انجام و مستند</button>}</>:<small>ابتدا اقدام قبلی را تکمیل کن.</small>}</div>:<label className="tender-task-check"><input type="checkbox" checked={!!checklist[task.id]} disabled={!canUpdate||busy} onChange={e=>void saveChecklist({...checklist,[task.id]:e.target.checked})}/><span>{task.label}</span></label>}
+                {governed?<div className="policy-task"><div className="policy-task-title"><span>{checklist[task.id]?"✓":"○"}</span><b>{task.label}</b></div>{task.responsible&&<small>مسئول: {task.responsible}</small>}{task.id==="policy_contract_sign"&&signerSummary(policy?.configuration)&&<small className="tender-config-hint">صاحبان امضای ثبت‌شده: {signerSummary(policy?.configuration)}</small>}{task.id==="policy_commission"&&!!policy?.configuration?.commission_members.length&&<small className="tender-config-hint">اعضای کمیسیون: {policy.configuration.commission_members.map(m=>[m.name,m.title].filter(Boolean).join(" — ")).join("؛ ")}</small>}{taskUnlocked(steps,index,taskIndex,checklist)?<><label>مستند، نتیجه یا شماره تأیید *<textarea rows={2} value={evidenceInput[task.id]??policy?.evidence[task.id]?.reference??""} disabled={busy||!canUpdate||!!checklist[task.id]} onChange={e=>setEvidenceInput(old=>({...old,[task.id]:e.target.value}))}/></label>{checklist[task.id]?<button type="button" className="text-button" disabled={busy||!canUpdate||!["draft","preparing"].includes(selected?.status)} onClick={()=>void reopenEvidence(index,taskIndex)}>بازگشایی برای اصلاح</button>:<button className="primary" type="button" disabled={busy||!canUpdate||!(evidenceInput[task.id]??policy?.evidence[task.id]?.reference??"").trim()} onClick={()=>void saveEvidence(index,taskIndex)}><CheckCircle2 size={15}/> ثبت انجام و مستند</button>}</>:<small>ابتدا اقدام قبلی را تکمیل کن.</small>}</div>:<label className="tender-task-check"><input type="checkbox" checked={!!checklist[task.id]} disabled={!canUpdate||busy} onChange={e=>void saveChecklist({...checklist,[task.id]:e.target.checked})}/><span>{task.label}</span></label>}
                 <div className="tender-task-files">
                   {files.filter(f=>f.step_id===step.id&&(!f.task_id||f.task_id===task.id)).map(file=><div className="tender-file" key={file.id}><FileText size={15}/><span>{file.name}</span><button type="button" onClick={()=>void downloadFile(file)} title="دریافت"><Download size={14}/></button>{canDelete&&<button type="button" disabled={busy||!canUpdate} onClick={()=>void removeFile(file)} title="حذف"><Trash2 size={14}/></button>}</div>)}
                   {canUpdate&&<label className="tender-upload"><Upload size={14}/>{uploading===task.id?"در حال بارگذاری...":task.fileHint?"بارگذاری: "+task.fileHint:"افزودن فایل"}<input type="file" hidden disabled={!selected||busy||(governed&&!taskUnlocked(steps,index,taskIndex,checklist))} onChange={(e:ChangeEvent<HTMLInputElement>)=>{const f=e.target.files?.[0];if(f)void uploadFile(step.id,task.id,f);e.target.value="";}}/></label>}
@@ -432,34 +437,36 @@ export function TenderWorkflowPanel({userId,companyId,companyName,mode,regime="a
             </div>}
           </section>;
         })}</div>
-      </>:<div className="tender-summary-grid">
+      </>:routeOnly&&policyProps?<TenderPolicyIntake {...policyProps} phase="route"/>:<div className="tender-summary-grid tender-details-grid">
+        {governed&&policy&&<div className="tender-route-summary wide"><div><small>برآورد اولیه</small><b>{formatTenderNumber(form.estimated_amount)} ریال</b></div><div><small>طبقه معامله</small><b>{transactionLabels[classify(form.estimated_amount,policy.thresholds)]||"—"}</b></div><div><small>روش معامله</small><b>{policy.method?methodLabels[policy.method]:"—"}</b></div>{!routeLocked&&<button type="button" className="outline-button" onClick={()=>setIntakePhase("route")}>اصلاح مبلغ و روش</button>}{routeLocked&&canUpdate&&!Object.values(checklist).some(Boolean)&&["draft","preparing"].includes(selected?.status)&&<button className="outline-button" type="button" disabled={busy} onClick={()=>{setRouteEditing(true);setIntakePhase("route")}}>اصلاح مسیر قبل از شروع مراحل</button>}</div>}
+        {governed&&<h3 className="wide tender-detail-heading">۲. اطلاعات پایه معامله</h3>}
         <PdfOffer doc={selected?.workflow_data?.sourcePdf}/>
         <label>شماره مناقصه<input value={form.tender_no} onChange={e=>setForm(v=>({...v,tender_no:e.target.value}))}/></label>
         <label>عنوان مناقصه<input value={form.title} onChange={e=>setForm(v=>({...v,title:e.target.value}))}/></label>
         <label>پروژه مرتبط<select value={form.project_id} onChange={e=>setForm(v=>({...v,project_id:e.target.value}))}><option value="">بدون پروژه</option>{projects.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
         {mode==="participating"?<label>کارفرما<select value={form.employer_entity_id} onChange={e=>setForm(v=>({...v,employer_entity_id:e.target.value}))}><option value="">انتخاب کنید</option>{entities.map(x=><option key={x.id} value={x.id}>{x.display_name}</option>)}</select></label>:<label>شرکت برگزارکننده<input value={companyName} readOnly/></label>}
-        {governed&&policy?<label>روش معامله (از مسیر آیین‌نامه)<input readOnly value={policy.method?methodLabels[policy.method]:"پس از انتخاب روش مجاز"}/></label>:<label>نوع مناقصه<select aria-label="نوع مناقصه" value={form.tender_type} onChange={e=>setForm(v=>({...v,tender_type:e.target.value}))}><option value="">انتخاب نوع مناقصه</option><option value="public_single_stage">عمومی تک‌مرحله‌ای</option><option value="public_two_stage">عمومی دو‌مرحله‌ای</option><option value="limited">محدود</option><option value="price_inquiry">استعلام قیمت</option><option value="negotiated">{policy?.mode==="free"?"مذاکره مستقیم / توافقی":"ترک تشریفات"}</option><option value="other">سایر</option></select></label>}
-        <label>زمان تحویل اسناد مناقصه<PersianDatePicker value={form.documents_delivery_deadline||""} onChange={value=>setForm(v=>({...v,documents_delivery_deadline:value}))}/></label>
-        <label>مهلت نهایی ارائه / دریافت پیشنهاد{routeLocked?<input readOnly value={formatJalaliDate(form.submission_deadline)}/>:<PersianDatePicker value={form.submission_deadline||""} onChange={value=>setForm(v=>({...v,submission_deadline:value}))}/>}</label>
-        <label>هشدار صفحه اصلی<select value={form.deadline_reminder_days||""} onChange={e=>setForm(v=>({...v,deadline_reminder_days:e.target.value}))}><option value="">بدون هشدار</option><option value="1">۱ روز مانده</option><option value="2">۲ روز مانده</option><option value="3">۳ روز مانده</option><option value="5">۵ روز مانده</option><option value="7">۷ روز مانده</option><option value="10">۱۰ روز مانده</option><option value="14">۱۴ روز مانده</option></select></label>
-        <label>برآورد اولیه (ریال)<input type="text" inputMode="decimal" readOnly={routeLocked} value={formatTenderNumber((form.estimated_amount||"").replace(/\.0+$/,""))} onChange={e=>setForm(v=>({...v,estimated_amount:normalizeTenderNumber(e.target.value).replace(/[^0-9.-]/g,"")}))}/></label>
+        {!governed&&<label>نوع مناقصه<select aria-label="نوع مناقصه" value={form.tender_type} onChange={e=>setForm(v=>({...v,tender_type:e.target.value}))}><option value="">انتخاب نوع مناقصه</option><option value="public_single_stage">عمومی تک‌مرحله‌ای</option><option value="public_two_stage">عمومی دو‌مرحله‌ای</option><option value="limited">محدود</option><option value="price_inquiry">استعلام قیمت</option><option value="negotiated">{policy?.mode==="free"?"مذاکره مستقیم / توافقی":"ترک تشریفات"}</option><option value="other">سایر</option></select></label>}
+        {(!governed||["public","limited"].includes(policy?.method||""))&&<><label>زمان تحویل اسناد مناقصه<PersianDatePicker value={form.documents_delivery_deadline||""} onChange={value=>setForm(v=>({...v,documents_delivery_deadline:value}))}/></label>
+        {!governed&&<label>مهلت نهایی ارائه / دریافت پیشنهاد{routeLocked?<input readOnly value={formatJalaliDate(form.submission_deadline)}/>:<PersianDatePicker value={form.submission_deadline||""} onChange={value=>setForm(v=>({...v,submission_deadline:value}))}/>}</label>}
+        <label>هشدار صفحه اصلی<select value={form.deadline_reminder_days||""} onChange={e=>setForm(v=>({...v,deadline_reminder_days:e.target.value}))}><option value="">بدون هشدار</option><option value="1">۱ روز مانده</option><option value="2">۲ روز مانده</option><option value="3">۳ روز مانده</option><option value="5">۵ روز مانده</option><option value="7">۷ روز مانده</option><option value="10">۱۰ روز مانده</option><option value="14">۱۴ روز مانده</option></select></label></>}
+        {!governed&&<label>برآورد اولیه (ریال)<input type="text" inputMode="decimal" readOnly={routeLocked} value={formatTenderNumber((form.estimated_amount||"").replace(/\.0+$/,""))} onChange={e=>setForm(v=>({...v,estimated_amount:normalizeTenderNumber(e.target.value).replace(/[^0-9.-]/g,"")}))}/></label>}
         <label>وضعیت<select aria-label="وضعیت" value={form.status} onChange={e=>setForm(v=>({...v,status:e.target.value}))}>{(mode==="participating"?[{value:"draft",label:"پیش‌نویس"},{value:"preparing",label:"در حال تهیه پیشنهاد"},{value:"submitted",label:"پیشنهاد ارائه‌شده"},{value:"won",label:"برنده"},{value:"lost",label:"عدم انتخاب"},{value:"cancelled",label:"لغوشده"}]:[{value:"draft",label:"پیش‌نویس"},{value:"preparing",label:"در حال تهیه اسناد"},{value:"receiving_offers",label:"دریافت پیشنهادها"},{value:"evaluation",label:"در حال ارزیابی"},{value:"awarded",label:"انتخاب پیمانکار"},{value:"cancelled",label:"لغوشده"}]).map(x=><option key={x.value} value={x.value} disabled={governed&&!statusAllowed(x.value,mode,steps,checklist)}>{x.label}</option>)}</select></label>
         <label className="wide">شرح محدوده کار / توضیحات<textarea rows={3} readOnly={routeLocked} value={form.scope_summary} onChange={e=>setForm(v=>({...v,scope_summary:e.target.value}))}/></label>
-        {policy&&<>{routeLocked&&canUpdate&&!Object.values(checklist).some(Boolean)&&["draft","preparing"].includes(selected?.status)&&<button className="outline-button wide" type="button" disabled={busy} onClick={()=>setRouteEditing(true)}>اصلاح مسیر و اطلاعات اولیه (قبل از شروع مراحل)</button>}<TenderPolicyIntake companyId={companyId} policy={policy} change={setPolicy} form={form} role={mode} canManageDefaults={canManageDefaults} disabled={busy||!(selected?canUpdate:canCreate)} locked={routeLocked} notify={notify}/></>}
+        {policyProps&&(governed||mode==="issuing")&&<TenderPolicyIntake {...policyProps} phase="requirements"/>}
         <label className="wide">یادداشت پرونده<textarea rows={2} value={form.notes} onChange={e=>setForm(v=>({...v,notes:e.target.value}))}/></label>
       </div>}
-      <div className="tender-workspace-foot"><span>مراحل تکمیل‌شده: {completedSteps.toLocaleString("fa-IR")} از {steps.length.toLocaleString("fa-IR")}</span><button className="primary" onClick={()=>void save()} disabled={busy||!(selected?canUpdate:canCreate)}><Save size={16}/>{saving?"در حال ذخیره...":"ذخیره اطلاعات پایه"}</button></div>
+      <div className="tender-workspace-foot"><span>مراحل تکمیل‌شده: {completedSteps.toLocaleString("fa-IR")} از {steps.length.toLocaleString("fa-IR")}</span><button className="primary" onClick={()=>void save()} disabled={busy||routeOnly||!(selected?canUpdate:canCreate)}><Save size={16}/>{saving?"در حال ذخیره...":"ذخیره اطلاعات پایه"}</button></div>
     </div>;
   }
 
   return <div className="tender-workspace" dir="rtl">
     <div className="tender-workspace-head">
-      <div><div className="eyebrow">{regime==="all"?"سوابق همه پرونده‌ها":regimeLabel(regime)}</div><h2>{mode==="participating"?"شرکت در مناقصه کارفرما":"برگزاری مناقصه برای انتخاب پیمانکار جزء"}</h2><p>{mode==="participating"?"از دریافت اسناد تا تحویل پیشنهاد فنی و مالی، تمام اقدامات و مدارک در یک پرونده.":"از متره و برآورد تا ارزیابی پیشنهادها و کمیسیون معاملات، همه مراحل در یک پرونده."}</p></div>
+      <div><div className="eyebrow">{regime==="all"?(mode==="participating"&&!archiveOnly?"شرکت در مناقصه":"سوابق همه پرونده‌ها"):regimeLabel(regime)}</div><h2>{mode==="participating"?"شرکت در مناقصه کارفرما":"برگزاری مناقصه برای انتخاب پیمانکار جزء"}</h2><p>{mode==="participating"?"از دریافت اسناد تا تحویل پیشنهاد فنی و مالی، تمام اقدامات و مدارک در یک پرونده.":"از متره و برآورد تا ارزیابی پیشنهادها و کمیسیون معاملات، همه مراحل در یک پرونده."}</p></div>
       <div className="tender-head-actions"><button className="outline-button" onClick={onBack}><ArrowRight size={16}/> بازگشت به مناقصات</button>{canStart&&<button className="primary" onClick={()=>openEditor(null)}><Plus size={16}/> {archiveOnly?"افزودن دستی مناقصه":"شروع پرونده جدید"}</button>}</div>
     </div>
     <div className="tender-list-toolbar"><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="جستجو در شماره، عنوان و اطلاعات پرونده..."/><span>{filtered.length.toLocaleString("fa-IR")} پرونده</span></div>
     {!loading&&!listError&&<ReportList reportKey={userId+":"+companyId+":tenders:"+mode+":"+regime} title="فهرست مناقصات" companyName={companyName} all={scopedRecords} filtered={filtered} defaults={["tender_no","title","regime","method","status","submission_deadline","estimated_amount","checklist_progress"]} columns={[
-    simpleColumn("tender_no","شماره مناقصه"),simpleColumn("title","موضوع"),{key:"regime",label:"مسیر معامله",value:r=>regimeLabel(regimeFor(r))},{key:"method",label:"روش معامله",value:r=>{const p=policyFor(r);return p?.mode==="regulated"&&p.method?methodLabels[p.method]:({public_single_stage:"عمومی تک‌مرحله‌ای",public_two_stage:"عمومی دو‌مرحله‌ای",limited:"محدود",price_inquiry:"استعلام",negotiated:p?.mode==="free"?"مذاکره مستقیم":"ترک تشریفات",other:"سایر"} as Record<string,string>)[r.tender_type]||"—";}},simpleColumn("status","وضعیت",v=>({draft:"پیش‌نویس",preparing:mode==="participating"?"در حال تهیه پیشنهاد":"در حال تهیه اسناد",submitted:"پیشنهاد ارائه‌شده",receiving_offers:"در حال دریافت پیشنهادها",evaluation:"در حال ارزیابی",awarded:"انتخاب پیمانکار",won:"برنده",lost:"عدم انتخاب",cancelled:"لغوشده",converted:"متصل به قرارداد",completed:"تکمیل‌شده",terminated:"متوقف‌شده"} as Record<string,string>)[v]||v),simpleColumn("submission_deadline","مهلت",v=>formatJalaliDate(v)),simpleColumn("estimated_amount","مبلغ برآورد",undefined,true),simpleColumn("project_id","پروژه",v=>projects.find(p=>p.id===v)?.name||"—"),simpleColumn("employer_entity_id","کارفرما",v=>entities.find(p=>p.id===v)?.display_name||"—"),simpleColumn("notes","توضیحات")
+    simpleColumn("tender_no","شماره مناقصه"),simpleColumn("title","موضوع"),{key:"regime",label:"مسیر معامله",value:r=>mode==="participating"&&regimeFor(r)==="free"?"شرکت در مناقصه":regimeLabel(regimeFor(r))},{key:"method",label:"روش معامله",value:r=>{const p=policyFor(r);return p?.mode==="regulated"&&p.method?methodLabels[p.method]:({public_single_stage:"عمومی تک‌مرحله‌ای",public_two_stage:"عمومی دو‌مرحله‌ای",limited:"محدود",price_inquiry:"استعلام",negotiated:p?.mode==="free"?"مذاکره مستقیم":"ترک تشریفات",other:"سایر"} as Record<string,string>)[r.tender_type]||"—";}},simpleColumn("status","وضعیت",v=>({draft:"پیش‌نویس",preparing:mode==="participating"?"در حال تهیه پیشنهاد":"در حال تهیه اسناد",submitted:"پیشنهاد ارائه‌شده",receiving_offers:"در حال دریافت پیشنهادها",evaluation:"در حال ارزیابی",awarded:"انتخاب پیمانکار",won:"برنده",lost:"عدم انتخاب",cancelled:"لغوشده",converted:"متصل به قرارداد",completed:"تکمیل‌شده",terminated:"متوقف‌شده"} as Record<string,string>)[v]||v),simpleColumn("submission_deadline","مهلت",v=>formatJalaliDate(v)),simpleColumn("estimated_amount","مبلغ برآورد",undefined,true),simpleColumn("project_id","پروژه",v=>projects.find(p=>p.id===v)?.name||"—"),simpleColumn("employer_entity_id","کارفرما",v=>entities.find(p=>p.id===v)?.display_name||"—"),simpleColumn("notes","توضیحات")
     ,{key:"checklist_progress",label:"تکمیل چک‌لیست",value:r=>progressFor(stepsFor(policyFor(r),r.estimated_amount),r.workflow_checklist||{}).percent.toLocaleString("fa-IR")+"٪"}]} externalSearch actions={row=><>{<button className="outline-button" onClick={()=>openEditor(row)}><Pencil size={14}/> {canUpdate?"ویرایش اطلاعات پایه و پرونده":"مشاهده پرونده"}</button>}{canDelete&&<button className="danger-outline" onClick={()=>void deleteRecord(row)}><Trash2 size={14}/> حذف</button>}</>} empty={<div className="tender-empty"><FolderOpen size={30}/><b>پرونده‌ای پیدا نشد</b>{canStart&&<button className="primary" onClick={()=>openEditor(null)}><Plus size={16}/> ایجاد پرونده</button>}</div>}/>}
 
   </div>;
