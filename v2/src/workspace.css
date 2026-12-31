@@ -493,3 +493,9 @@ th[aria-sort]:not([aria-sort=none]) .sort-cell{color:var(--accent)}
 .legal-template-banner>div{display:grid;gap:4px}.legal-template-banner small{font-weight:500}.legal-template-banner>span{white-space:nowrap;font-size:12px}
 .legal-review-note{border:1px solid #e4d6b1;border-radius:10px;background:#fffbf0;padding:12px 15px;margin:12px 0;color:#6b5429;font-size:13px;line-height:1.75}.legal-review-note p{margin:5px 0}
 @media(max-width:500px){.legal-template-banner{align-items:flex-start;flex-direction:column}}
+.template-preview-controls{display:grid;grid-template-columns:minmax(180px,1fr) minmax(180px,1fr);align-items:end;gap:12px;margin:12px 0 16px}
+.template-preview-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.template-preview-controls>.template-preview-actions{grid-column:1/-1}
+.template-document-preview{width:100%;max-width:900px;min-width:0;margin:0 auto;padding:clamp(12px,3vw,32px);background:#fff;border:1px solid #dce5e8;border-radius:5px;box-shadow:0 2px 12px rgba(20,40,50,.06);overflow-x:auto;box-sizing:border-box;overflow-wrap:anywhere}
+.template-document-preview :is(.article,.appendix){scroll-margin-top:100px}
+@media(max-width:600px){.template-preview-controls{grid-template-columns:minmax(0,1fr)}.template-preview-actions{width:100%}.template-preview-actions button{flex:1}}
