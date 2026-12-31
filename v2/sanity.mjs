@@ -371,3 +371,15 @@ assert(wizardReview.includes('lines.filter(l=>!eligible(l))')&&wizardReview.incl
 assert(wizardEditor.includes("slice(0,2)")&&wizardEditor.includes('aria-label="فصل فهرست بها"')&&wizardEditor.includes("تأیید مقدار و انتخاب ردیف"));
 assert(wizardTable.includes("GripVertical")&&wizardTable.includes("عرض ستون "));
 console.log("PASS estimate wizard stages, unresolved queue, discipline/chapter editor, explicit widths");
+const persistence=await tested("estimatePersistence");
+const areaState={ground:"100",basement:"100",upper:"100؛100",lower:"100",upperCount:2,lowerCount:2};
+assert.deepEqual(persistence.floorCounts(areaState),{upper:2,lower:2});
+assert.equal(eb.floorFactor(areaState.ground,areaState.basement,persistence.floorValues(areaState.upper,2),persistence.floorValues(areaState.lower,1)),"1.0080");
+const state={version:1,priceYear:1404,disciplines:["11"],catalogVersions:{"11":"test"},inputs:[priceSample],lines:[{...priceSample,candidates:[],accepted:true,selected:catalog[0]}],review:{...persistence.initialReviewState(),area:areaState},importSource:"synthetic.xlsx",entryMode:"file",stage:"results",manuallySelected:true};
+assert.deepEqual(persistence.restoreEstimate(JSON.parse(persistence.snapshotText(state))),state);
+assert.throws(()=>persistence.restoreEstimate({version:2}));
+console.log("PASS estimate snapshot roundtrip and dynamic floor areas");
+assert.equal(pbRepair.defaultCandidate([{row:catalog[0],score:100,reason:"شماره ردیف و واحد یکسان"},{row:catalog[1],score:99,reason:"شباهت شرح و واحد"}]).code,catalog[0].code);
+assert.equal(pbRepair.defaultCandidate([{row:catalog[0],score:100,reason:"شماره ردیف و واحد یکسان"},{row:catalog[1],score:100,reason:"شماره ردیف و واحد یکسان"}]),undefined);
+assert(readFileSync("src/EstimateRowEditor.tsx","utf8").includes("line.selected?[]:line.candidates"));
+console.log("PASS single confident match; alternatives only for unresolved estimates");

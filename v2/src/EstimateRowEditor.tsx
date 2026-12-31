@@ -3,7 +3,7 @@ import {X} from "lucide-react";
 import {amount,matchesCode,money,normal,sourceRef,unitKey,type EstimateLine,type PriceBook,type PriceRow} from "./priceBooks";
 import {chapterTitle,isEstimateRow,isEquipmentRow} from "./estimateBook";
 import {disciplineHint,equipmentInput} from "./measurementRouting";
-export const closeCandidates=(line:EstimateLine)=>line.candidates.filter(c=>c.score>=45&&!/مشخصات عددی متفاوت/.test(c.reason)).slice(0,2);
+export const closeCandidates=(line:EstimateLine)=>line.selected?[]:line.candidates.filter(c=>c.score>=45&&!/مشخصات عددی متفاوت/.test(c.reason)).slice(0,2);
 export function rowHint(line:EstimateLine,disciplines:string[]){
  const hint=disciplineHint(line),candidate=closeCandidates(line)[0]?.row;
  if(line.selected)return {discipline:line.selected.discipline,chapters:[line.selected.code.slice(0,2)]};
@@ -26,6 +26,7 @@ export function EstimateRowEditor({line,books,disciplines,loadCatalog,onSelect,o
  const near=closeCandidates(line);
  return <div className="estimate-edit-panel"><div className="estimate-review-title"><b>اصلاح ردیف — {line.description}</b><button type="button" className="outline-button" aria-label="بستن اصلاح" onClick={onClose}><X size={16}/></button></div>
  <p className="estimate-note">مقدار اولیه: {money(line.quantity)} {line.unit}. انتخاب جدید، تأیید قبلی را لغو می‌کند.</p>
+ {line.selected&&<section className="estimate-near"><b>ردیف فعلی انتخاب‌شده</b>{item(line.selected)}</section>}
  {near.length>0&&<section className="estimate-near"><b>نزدیک‌ترین ردیف‌های پیشنهادی</b>{near.map(c=>item(c.row,c.reason))}</section>}
  {hint&&<p className="estimate-note"><b>مسیر پیشنهادی:</b> {label(hint.discipline)} — {hint.chapters.map(c=>chapterTitle(hint.discipline,c)).join(" / ")}</p>}
  <div className="estimate-form"><label>فهرست بها<select aria-label="فهرست بها" value={book} onChange={e=>{setBook(e.target.value);setChapter("");setQuery("");setPage(1);setPending(undefined)}}><option value="">انتخاب رشته فهرست بها</option>{books.filter(b=>b.status==="available").map(b=><option key={b.code} value={b.code}>{b.name}</option>)}</select></label><label>فصل<select aria-label="فصل فهرست بها" value={chapter} disabled={!book||busy} onChange={e=>{setChapter(e.target.value);setPage(1);setPending(undefined)}}><option value="">همه فصل‌ها</option>{[...new Set([...(chapter&&!chapters.includes(chapter)?[chapter]:[]),...chapters])].map(c=><option key={c} value={c}>{c} — {chapterTitle(book,c)}</option>)}</select></label></div>

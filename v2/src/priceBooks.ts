@@ -27,7 +27,7 @@ export function suggest(input:Measurement,rows:PriceRow[]):Candidate[]{
    const rt=terms(row.description),rSet=new Set(rt),rNums=specs(row.description);
    const overlap=[...tSet].filter(t=>rSet.has(t)).length;
    const conflict=[...nums].some(n=>!rNums.has(n));
-   const same=normal(input.description)===normal(row.description);
+   const same=normal(input.description)===normal(row.description)||lexical(input.description)===lexical(row.description);
    const technical=/(کابل|لوله|میلگرد|قالببندی|فنکویل|پمپ|شیر|چراغ|دوربین|دیوارچینی|سرامیک|عایق|بتن)/.test(lexical(input.description));
    const missing=technical&&!same&&([...rNums].some(n=>!nums.has(n))||/قالببندی|میلگرد|فنکویل|پمپ|کابل|لوله|چراغ|دوربین/.test(lexical(input.description))&&(!nums.size||/قالببندی/.test(lexical(input.description))&&!/فولادی|چوبی|فلزی|نراد/.test(lexical(input.description))));
    const specialized=/(شیلد|شیلدار|زره|زره دار)/.test(normal(row.description))&&!/(شیلد|شیلدار|زره)/.test(normal(input.description));
@@ -38,7 +38,7 @@ export function suggest(input:Measurement,rows:PriceRow[]):Candidate[]{
  }).sort((a,b)=>b.score-a.score||a.row.code.localeCompare(b.row.code)).slice(0,8);
 }
 // Only a unique, strong match becomes the default; ambiguous/incomplete descriptions stay for manual review.
-export function defaultCandidate(candidates:Candidate[]){const [first,second]=candidates;if(!first)return undefined;return first.score>=70&&(!second||first.score-second.score>=12)?first.row:undefined}
+export function defaultCandidate(candidates:Candidate[]){const [first,second]=candidates;if(!first)return undefined;if(first.score===100&&second?.score!==100)return first.row;if(first.reason==="شرح و واحد یکسان"&&second?.reason!=="شرح و واحد یکسان")return first.row;return first.score>=70&&(!second||first.score-second.score>=12)?first.row:undefined}
 // Fixed-point multiplication and rounding to the last rial; no binary floating point in totals.
 function fraction(s:unknown){const t=numberText(s);if(!/^-?\d{1,22}(?:\.\d{1,9})?$/.test(t))return null;const neg=t.startsWith("-"),[a,b=""]=t.replace("-","").split(".");return {n:BigInt(a+b)*(neg?-1n:1n),d:10n**BigInt(b.length)}}
 export function amount(quantity:unknown,rate:unknown):bigint|null{const q=fraction(quantity),p=fraction(rate);if(!q||!p||q.n<=0n)return null;const n=q.n*p.n,d=q.d*p.d,abs=n<0n?-n:n;return ((abs+d/2n)/d)*(n<0n?-1n:1n)}
