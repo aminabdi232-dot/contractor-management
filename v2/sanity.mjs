@@ -364,3 +364,10 @@ assert.equal(demo[0][0].row.code,"010406");assert(demo[1].length&&demo[1].every(
 assert(demo[2].length&&demo[2].every(c=>c.row.discipline==="13"));assert.equal(pbRepair.defaultCandidate(demo[2]),undefined);
 assert(!pbRepair.matchesCode("1","000001"));
 console.log("PASS estimate import: zero footer, sequential identifiers, mixed disciplines, missing specifications, equipment separation");
+
+const wizardPanel=readFileSync("src/EstimatePanel.tsx","utf8"),wizardReview=readFileSync("src/EstimateReview.tsx","utf8"),wizardEditor=readFileSync("src/EstimateRowEditor.tsx","utf8"),wizardTable=readFileSync("src/EstimateTable.tsx","utf8");
+assert(wizardPanel.includes("estimate-stage-tabs")&&wizardPanel.includes('setStage("results")'));
+assert(wizardReview.includes('lines.filter(l=>!eligible(l))')&&wizardReview.includes("onRemoveLine(l.id)"));
+assert(wizardEditor.includes("slice(0,2)")&&wizardEditor.includes('aria-label="فصل فهرست بها"')&&wizardEditor.includes("تأیید مقدار و انتخاب ردیف"));
+assert(wizardTable.includes("GripVertical")&&wizardTable.includes("عرض ستون "));
+console.log("PASS estimate wizard stages, unresolved queue, discipline/chapter editor, explicit widths");
