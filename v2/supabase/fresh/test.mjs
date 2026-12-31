@@ -7,9 +7,9 @@ const scalar = async (sql,args=[]) => (await db.query(sql,args)).rows[0].v;
 const sql=freshSQL();
 try {
   await db.exec(sql);
-  assert.equal(await scalar("select count(*)::int v from pg_tables where schemaname='public' and rowsecurity"),35);
+  assert.equal(await scalar("select count(*)::int v from pg_tables where schemaname='public' and rowsecurity"),36);
   assert.equal(await scalar("select count(*)::int v from storage.buckets where not public"),3);
-  console.log("PASS clean install, 35 RLS tables, 3 private buckets");
+  console.log("PASS clean install, 36 RLS tables, 3 private buckets");
   const uid = n => "00000000-0000-4000-8000-"+String(n).padStart(12,"0");
   const [owner,viewer,external] = [1,2,3].map(uid);
   const asUser = async id => {
@@ -24,6 +24,7 @@ try {
   await db.exec("set role anon");
   await denied(db.query("select * from public.companies"));
   await denied(db.query("select * from public.company_contract_templates"));
+  await denied(db.query("select * from public.saved_estimates"));
   await denied(db.query("select public.create_company_with_owner('anon')"));
   await asUser(owner);
   const company = await scalar("select public.create_company_with_owner('QA') v");
@@ -46,6 +47,13 @@ try {
   const project = name => scalar("insert into public.projects(company_id,name) values($1,$2) returning id v",[company,name]);
   const [one,two] = [await project("One"),await project("Two")];
   const parent = await scalar("insert into public.contracts(company_id,project_id,contract_no,title) values($1,$2,'GHP-405-018','Sample') returning id v",[company,two]);
+  const makeEstimate=(project,contract,title)=>scalar("insert into public.saved_estimates(company_id,project_id,contract_id,title,snapshot) values($1,$2,$3,$4,$5) returning id v",[company,project,contract,title,JSON.stringify({version:1})]);
+  const estimate=await makeEstimate(one,null,"accessible");await makeEstimate(two,parent,"restricted");await makeEstimate(null,null,"private");
+  await denied(makeEstimate(one,parent,"invalid link"));
+  assert.equal(await scalar("update public.saved_estimates set title='saved' where id=$1 and revision=1 returning revision v",[estimate]),2);
+  assert.equal((await db.query("update public.saved_estimates set title='stale' where id=$1 and revision=1 returning revision",[estimate])).rows.length,0);
+  await denied(db.query("update public.saved_estimates set revision=99 where id=$1",[estimate]));
+  await denied(db.query("delete from public.saved_estimates where id=$1",[estimate]));
   await db.query("update public.contracts set status='active' where id=$1",[parent]);
   await db.query("update public.contracts set status='active' where id=$1",[parent]);
   await db.query("update public.contracts set status='temporary_handover' where id=$1",[parent]);
@@ -114,6 +122,11 @@ try {
   await db.query("insert into public.project_members(company_id,project_id,user_id) values($1,$2,$3)",[company,one,viewer]);
   await db.query("insert into storage.objects(bucket_id,name) values('contract-amendments',$1),('project-documents',$2),('project-documents',$3)",[company+"/"+amendment+"/signed.pdf",company+"/"+one+"/a/ok.pdf",company+"/"+two+"/b/other.pdf"]);
   await asUser(viewer);
+  assert.equal(await count("public.saved_estimates"),1);
+  assert.equal(await scalar("select title v from public.saved_estimates"),"saved");
+  assert.equal((await db.query("update public.saved_estimates set title='forbidden' returning id")).rows.length,0);
+  await denied(makeEstimate(one,null,"forbidden"));
+  console.log("PASS estimate scope, link validation, revision conflict, and viewer write denial");
   assert.equal(await count("public.company_contract_templates"),1);
   assert.equal((await db.query("update public.company_contract_templates set clauses=null returning revision")).rows.length,0);
   await denied(db.query("insert into public.company_contract_templates(company_id,contract_type,clauses) values($1,'مشاوره',null)",[company]));
@@ -128,6 +141,7 @@ try {
   }
   await denied(db.query("insert into public.projects(company_id,name) values($1,'forbidden')",[company]));
   await asUser(external);
+  assert.equal(await count("public.saved_estimates"),0);
   assert.equal(await count("public.company_contract_templates"),0);
   await denied(db.query("insert into public.company_contract_templates(company_id,contract_type,clauses) values($1,'مشاوره',null)",[company]));
   assert.equal(await count("public.companies"),0);

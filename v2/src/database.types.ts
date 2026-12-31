@@ -1547,6 +1547,52 @@ export type Database = {
           {"foreignKeyName":"quality_records_project_id_company_id_fkey","columns":["project_id","company_id"],"isOneToOne":false,"referencedRelation":"projects","referencedColumns":["id","company_id"]},
         ]
       }
+      saved_estimates: {
+        Row: {
+          id: string
+          company_id: string
+          project_id: string | null
+          contract_id: string | null
+          title: string
+          price_year: number
+          snapshot: Json
+          created_by: string | null
+          revision: number
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          company_id: string
+          project_id?: string | null
+          contract_id?: string | null
+          title: string
+          price_year?: number
+          snapshot: Json
+          created_by?: string | null
+          revision?: number
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          company_id?: string
+          project_id?: string | null
+          contract_id?: string | null
+          title?: string
+          price_year?: number
+          snapshot?: Json
+          created_by?: string | null
+          revision?: number
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {"foreignKeyName":"saved_estimates_company_id_fkey","columns":["company_id"],"isOneToOne":false,"referencedRelation":"companies","referencedColumns":["id"]},
+          {"foreignKeyName":"saved_estimates_contract_id_fkey","columns":["contract_id"],"isOneToOne":false,"referencedRelation":"contracts","referencedColumns":["id"]},
+          {"foreignKeyName":"saved_estimates_project_id_fkey","columns":["project_id"],"isOneToOne":false,"referencedRelation":"projects","referencedColumns":["id"]},
+        ]
+      }
       subcontract_contract_sequences: {
         Row: {
           company_id: string

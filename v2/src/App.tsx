@@ -1029,7 +1029,7 @@ export default function App() {
         ):activeModule.id==="quantities"&&!moduleScope?(
           <div className="route-grid"><button className="route-card" onClick={()=>chooseModuleScope("measurement")}><span className="route-icon"><ClipboardList size={26}/></span><b>متره</b><small>ردیف‌ها و مقادیر قراردادها</small><span className="route-arrow"><ArrowRight size={16}/></span></button><button className="route-card" onClick={()=>chooseModuleScope("estimate")}><span className="route-icon"><Calculator size={26}/></span><b>برآورد</b><small>تهیه برآورد از متره و دفترچه مالی</small><span className="route-arrow"><ArrowRight size={16}/></span></button></div>
         ):activeModule.id==="quantities"&&moduleScope==="estimate"?(
-          <EstimatePanel companyId={company.id} companyName={company.name} onBack={()=>chooseModuleScope("")}/>
+          <EstimatePanel key={company.id} companyId={company.id} companyName={company.name} canCreate={!!modulePermissions.quantities?.can_create} canUpdate={!!modulePermissions.quantities?.can_update} onBack={()=>chooseModuleScope("")}/>
         ):activeModule.table&&(activeModule.id==="tenders"||activeModule.id==="contracts")&&!moduleScope?(
           <div className="route-grid">
             {activeModule.id==="tenders"?<>
