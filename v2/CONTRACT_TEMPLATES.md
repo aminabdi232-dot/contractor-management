@@ -48,3 +48,9 @@ Official publication verification: consult the [national integrated technical/ex
 ### Word export revision
 
 All contracts, their blank templates, and amendments share the DOCX exporter: native editable paragraphs with explicit RTL/bidi and right alignment, Windows Tahoma complex-script font, mixed Latin/numeric runs, A4 page settings, RTL fixed-width tables, repeat header/footer with page fields, structured annex tables, and separated signatures. New documents have proper property order and avoid duplicated first-page header or standalone blank-page breaks. Existing downloaded Word files are not modified; download again.
+
+## Revision 3 — plain Persian
+
+All eleven current defaults use direct, practical Persian instead of legal classifications and dense legal phrasing. The subject article is now «موضوع و محدوده قرارداد», without the legal-nature classification. General and subject-specific performer obligations, editable private conditions, applicable law/circular references, financial and technical requirements, and the three annexes remain. This is a readability revision of the previous legal review, not a fresh determination of law or applicability.
+
+The generator preserves revisions 1 and 2 for old saved contracts. Default company templates are upgraded in memory by matching unchanged clause fields against both previous revisions; company edits and order are preserved. The generated legal-nature clause is removed from an edited old subject article while preserving its custom additions. A company can explicitly save the updated default; no existing contract or company data is rewritten.

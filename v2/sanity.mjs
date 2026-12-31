@@ -120,7 +120,7 @@ assert.equal(wholeRial("999999999999999999.50"),"1000000000000000000");
 assert.equal(reportCell(money,sample[0]),"۱٬۲۳۴");
 console.log("PASS styled RTL workbook, safe data, totals, integer rial and raw variant");
 
-const {contractTypes,legalProfile,newLegalTerms,generateLegalArticles,legalTemplateValues,renderTemplateClauses,upgradeCompanyTemplate,validTemplateClauses,isLegalArticle,legalReviewMissing}=await tested("contractLegalTemplates");
+const {contractTypes,legalProfile,newLegalTerms,generateLegalArticles,legalTemplateValues,renderTemplateClauses,upgradeCompanyTemplate,storedLegalRevision,validTemplateClauses,isLegalArticle,legalReviewMissing}=await tested("contractLegalTemplates");
 assert.equal(contractTypes.length,11);
 const templateBodies=new Set();
 for(const type of contractTypes){
@@ -141,6 +141,8 @@ for(const type of contractTypes){
  assert(articles.find(a=>a.id==="legal_v1_seller").title.startsWith("تعهدات عمومی"));
  assert(articles.find(a=>a.id==="legal_v1_seller_specific").title.startsWith("تعهدات اختصاصی"));
  assert(articles.find(a=>a.id==="legal_v1_private").text.includes("شرایط خصوصی"));
+ assert.equal(articles.find(a=>a.id==="legal_v1_subject").title,"موضوع و محدوده قرارداد");
+ assert(!articles.some(a=>a.title.includes("ماهیت")||a.text.includes("ماهیت حقوقی")));
  const old=generateLegalArticles(f,ctx,fmt,true,1).map(({id,title,text,enabled})=>({id,title,text,enabled}));
  assert.equal(old.length,26);
  const customized=old.map(a=>a.id==="legal_v1_subject"?{...a,title:"عنوان شخصی",text:a.text+"\nشرط شخصی قبلی"}:a);
@@ -149,6 +151,19 @@ for(const type of contractTypes){
  assert(upgraded.find(a=>a.id==="legal_v1_subject").text.includes("شرط شخصی قبلی"));
  assert.equal(upgraded.find(a=>a.id==="legal_v1_subject").title,"عنوان شخصی");
  assert.deepEqual(upgradeCompanyTemplate(f,fmt,upgraded),upgraded);
+ const old2=generateLegalArticles(f,ctx,fmt,true,2).map(({id,title,text,enabled})=>({id,title,text,enabled}));
+ assert(old2.find(a=>a.id==="legal_v1_subject").text.includes("ماهیت حقوقی"));
+ const revised2=upgradeCompanyTemplate(f,fmt,old2);
+ assert.deepEqual(revised2,editable);
+ const changed2=old2.map(a=>a.id==="legal_v1_subject"?{...a,text:a.text+"\nشرح اختصاصی شرکت"}:a.id==="legal_v1_seller"?{...a,text:a.text+"\nتعهد ویژه شرکت",enabled:false}:a);
+ const updated2=upgradeCompanyTemplate(f,fmt,changed2);
+ assert(!updated2.find(a=>a.id==="legal_v1_subject").text.includes("ماهیت حقوقی"));
+ assert(updated2.find(a=>a.id==="legal_v1_subject").text.includes("شرح اختصاصی شرکت"));
+ assert(updated2.find(a=>a.id==="legal_v1_seller").text.includes("تعهد ویژه شرکت"));
+ assert.equal(updated2.find(a=>a.id==="legal_v1_seller").enabled,false);
+ assert.equal(storedLegalRevision({legalContentRevision:2}),2);
+ assert.equal(storedLegalRevision({legalContentRevision:3}),3);
+ assert.equal(storedLegalRevision({articles:old2}),2);
  if(["اجرایی","دستمزدی","تهیه و اجرا"].includes(type)){
   const priv=articles.find(a=>a.id==="legal_v1_private").text;
   assert(priv.includes("ماده ۱۸")&&priv.includes("ماده ۲۹")&&priv.includes("ماده ۴۷")&&priv.includes("ماده ۵۰"));
@@ -166,13 +181,13 @@ for(const type of contractTypes){
  const text=articles.map(a=>a.title+"\n"+a.text).join("\n");
  templateBodies.add(text);
  assert(text.includes("شرکت نمونه")&&text.includes("12345678901")&&text.includes("پروژه نمونه")&&text.includes("۱٬۲۳۴"));
- assert(text.includes("ماده ۳۸")&&text.includes("در صورت شمول")&&text.includes("وجه التزام")&&text.includes("تضمین")&&text.includes("پیوست 3"));
+ assert(text.includes("ماده ۳۸")&&text.includes("در موارد مشمول")&&text.includes("وجه التزام")&&text.includes("تضمین")&&text.includes("پیوست 3"));
  assert(!newLegalTerms(type).advance_percent&&!newLegalTerms(type).retention_percent&&!newLegalTerms(type).insurance_percent);
  assert(legalReviewMissing(f).includes("وجه التزام (یا عدم توافق)"));
- if(type==="خرید کالا"){assert.equal(legalProfile(type).seller,"فروشنده");assert.equal(legalProfile(type).buyer,"خریدار");assert(text.includes("ثمن")&&text.includes("مرجوعی")&&!text.includes("تجهیز و جمع‌آوری کارگاه"));}
+ if(type==="خرید کالا"){assert.equal(legalProfile(type).seller,"فروشنده");assert.equal(legalProfile(type).buyer,"خریدار");assert(text.includes("قیمت کالا")&&text.includes("مرجوعی")&&!text.includes("تجهیز و جمع‌آوری کارگاه"));}
  if(type==="اجاره ماشین‌آلات")assert(text.includes("موجر")&&text.includes("ساعت‌شمار")&&text.includes("مدت معین"));
- if(type==="مدیریت پیمان")assert(text.includes("وجوه امانی")&&text.includes("ماتریس اختیار"));
- if(type==="EPC")assert(text.includes("آزمون عملکرد")&&text.includes("مسئولیت طراحی"));
+ if(type==="مدیریت پیمان")assert(text.includes("وجوه امانی")&&text.includes("حدود اختیار"));
+ if(type==="EPC")assert(text.includes("آزمون عملکرد")&&text.includes("طراحی پیمانکار"));
 }
 assert.equal(templateBodies.size,11);assert(!isLegalArticle({id:"article_1"}));assert(!isLegalArticle(null));
-console.log("PASS 11 distinct original contract templates, role labels, 25–26 articles + 3 annexes, scope-specific obligations, private terms, preserving old customized templates");
+console.log("PASS 11 plain-language templates without legal-nature classification; role-specific obligations, private terms, preserved revision 1/2 and custom edits");
