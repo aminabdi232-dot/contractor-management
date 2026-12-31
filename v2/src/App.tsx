@@ -1025,9 +1025,9 @@ export default function App() {
         </div>
         <SectionBoundary key={company.id+":"+activeModule.id+":"+moduleScope}>
         <Suspense key={activeModule.id} fallback={<div className="panel-loading">در حال بارگذاری بخش انتخاب‌شده…</div>}>
-        {activeModule.id==="references"?(<ReferencePanel key={company.id} companyId={company.id} userId={user.id} canCreate={!!modulePermissions.documents?.can_create} canUpdate={!!modulePermissions.documents?.can_update} notify={notify}/>
+        {activeModule.id==="references"?(<ReferencePanel key={company.id} companyId={company.id} companyName={company.name} userId={user.id} canCreate={!!modulePermissions.documents?.can_create} canUpdate={!!modulePermissions.documents?.can_update} notify={notify}/>
         ):activeModule.id==="quantities"&&!moduleScope?(
-          <div className="route-grid"><button className="route-card" onClick={()=>chooseModuleScope("measurement")}><span className="route-icon"><ClipboardList size={26}/></span><b>متره</b><small>ردیف‌ها و مقادیر قراردادها</small><span className="route-arrow"><ArrowRight size={16}/></span></button><button className="route-card" onClick={()=>chooseModuleScope("estimate")}><span className="route-icon"><Calculator size={26}/></span><b>برآورد</b><small>فهارس بها و تهیه برآورد از متره</small><span className="route-arrow"><ArrowRight size={16}/></span></button></div>
+          <div className="route-grid"><button className="route-card" onClick={()=>chooseModuleScope("measurement")}><span className="route-icon"><ClipboardList size={26}/></span><b>متره</b><small>ردیف‌ها و مقادیر قراردادها</small><span className="route-arrow"><ArrowRight size={16}/></span></button><button className="route-card" onClick={()=>chooseModuleScope("estimate")}><span className="route-icon"><Calculator size={26}/></span><b>برآورد</b><small>تهیه برآورد از متره و دفترچه مالی</small><span className="route-arrow"><ArrowRight size={16}/></span></button></div>
         ):activeModule.id==="quantities"&&moduleScope==="estimate"?(
           <EstimatePanel companyId={company.id} companyName={company.name} onBack={()=>chooseModuleScope("")}/>
         ):activeModule.table&&(activeModule.id==="tenders"||activeModule.id==="contracts")&&!moduleScope?(

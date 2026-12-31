@@ -344,3 +344,7 @@ assert.throws(()=>refs.referenceFileType("test.pdf",52428801));
 assert.equal(refs.referencePath("co","id","../unsafe.pdf","uuid"),"co/general/id/uuid-.._unsafe.pdf");
 assert(app.includes('id==="references"?"documents"'));
 console.log("PASS reference categories, private document permission reuse, safe file paths and file limits");
+
+assert(!readFileSync("src/EstimatePanel.tsx","utf8").includes("setView"));
+assert(readFileSync("src/ReferencePanel.tsx","utf8").includes("ReferencePriceRows"));
+console.log("PASS standalone catalog moved to references; estimate input and data remain");
