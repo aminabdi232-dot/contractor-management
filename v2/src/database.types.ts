@@ -1754,6 +1754,10 @@ export type Database = {
         Args: { document_id: string; storage_path: string }
         Returns: undefined
       }
+      correct_learning_memory: {
+        Args: { m: string; k: string; old_choice: string; action: string; replacement: string; label: string; note: string }
+        Returns: undefined
+      }
       create_company_with_owner: {
         Args: { company_name: string }
         Returns: string
@@ -1761,6 +1765,18 @@ export type Database = {
       delete_company_as_owner: {
         Args: { p_company_id: string }
         Returns: undefined
+      }
+      is_learning_admin: {
+        Args: never
+        Returns: boolean
+      }
+      learning_memory_detail: {
+        Args: { m: string; k: string }
+        Returns: Json
+      }
+      list_learning_memory: {
+        Args: { m: string; q: string; p: number }
+        Returns: Json
       }
       next_contract_amendment_no: {
         Args: { p_company_id: string; p_contract_id: string }

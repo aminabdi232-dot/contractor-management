@@ -174,6 +174,36 @@ try {
   assert.equal(await scalar("select count(*)::int v from pg_constraint where contype='f' and conrelid in ('private.suggestion_memory'::regclass,'private.suggestion_memory_history'::regclass)"),0);
   await db.exec("set role anon");await denied(votes(company));
   console.log("PASS cross-company suggestion rankings, idempotency, withdrawal, viewer/anonymous denial, permanent history");
+  await db.exec("reset role");
+  await db.query("insert into private.learning_admins(user_id) values($1)",[owner]);
+  await asUser(external);
+  assert.equal(await scalar("select public.is_learning_admin() v"),false);
+  await denied(db.query("select public.list_learning_memory('','',0)"));
+  await denied(db.query("select public.correct_learning_memory('quantities',$1,$2,'disable',null,null,'QA')",[context,choice]));
+  await asUser(owner);
+  assert.equal(await scalar("select public.is_learning_admin() v"),true);
+  const modules=["projects","entities","tenders","contracts","amendments","employees","references","documents","technical","quantities","planning","billing","bill_items","adjustment","correspondence","claims","subcontractors","quality","handover","finance","team","project_access","reports","settings"];
+  const ctx2="b".repeat(64),options=[{key:"pref:table",label:"Table"},{key:"pref:cards",label:"Cards"}];
+  const pref=(c,m,event,value)=>db.query("select public.record_suggestion_choices($1,$2,$3)",[c,m,JSON.stringify([{event:"pref:"+event,context:ctx2,choice:value,contextLabel:"Layout",choiceLabel:value,options}])]);
+  for(const m of modules){await pref(company,m,"qa","pref:table");assert.equal(await scalar("select votes::int v from public.rank_suggestion_choices($1,$2,array[$3]::text[])",[company,m,ctx2]),1)}
+  const adminRows=await scalar("select public.list_learning_memory('','',0) v");
+  assert(adminRows.total>=modules.length);
+  const detail=await scalar("select public.learning_memory_detail('projects',$1) v",[ctx2]);
+  assert.equal(detail.options.length,2);assert.equal(detail.observations.length,1);
+  await db.query("select public.correct_learning_memory('projects',$1,'pref:table','replace','pref:cards','Cards','QA correction')",[ctx2]);
+  assert.equal(await scalar("select choice_key v from public.rank_suggestion_choices($1,'projects',array[$2]::text[])",[company,ctx2]),"pref:cards");
+  await asUser(external);await pref(company2,"projects","external","pref:table");
+  assert.equal(await scalar("select votes::int v from public.rank_suggestion_choices($1,'projects',array[$2]::text[])",[company2,ctx2]),2);
+  await asUser(owner);
+  await db.query("select public.correct_learning_memory('projects',$1,'pref:table','disable',null,null,'QA disable')",[ctx2]);
+  assert.equal(await scalar("select count(*)::int v from public.rank_suggestion_choices($1,'projects',array[$2]::text[])",[company,ctx2]),0);
+  await db.query("select public.correct_learning_memory('projects',$1,'pref:table','restore',null,null,'QA restore')",[ctx2]);
+  assert.equal(await scalar("select votes::int v from public.rank_suggestion_choices($1,'projects',array[$2]::text[])",[company,ctx2]),2);
+  await asUser(viewer);await pref(company,"projects","viewer","pref:cards");await denied(db.query("select public.list_learning_memory('','',0)"));
+  await db.exec("reset role");
+  assert.equal(await count("private.suggestion_correction_history"),3);
+  console.log("PASS all 24 module learning, system admin isolation, cross-company correction, disable/restore, display-only viewer feedback");
+
 
   await db.exec("reset role");
   await assert.rejects(db.exec(sql), /Fresh install refused/);
