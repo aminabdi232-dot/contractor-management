@@ -1770,6 +1770,14 @@ export type Database = {
         Args: { p_company_id: string; p_parent_contract_id: string; p_year: string }
         Returns: string
       }
+      rank_suggestion_choices: {
+        Args: { c: string; m: string; keys: string[] }
+        Returns: { context_key: string; choice_key: string; votes: number }[]
+      }
+      record_suggestion_choices: {
+        Args: { c: string; m: string; items: Json }
+        Returns: undefined
+      }
       rename_company_as_owner: {
         Args: { p_company_id: string; p_new_name: string }
         Returns: undefined
