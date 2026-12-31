@@ -1,4 +1,4 @@
-import {equipmentInput,focusCatalog} from "./measurementRouting";
+import {equipmentInput,focusCatalog,disciplineHint} from "./measurementRouting";
 import {amount, directRate, numberText, unitKey, normal, digits, suggest, matchesCode, type Measurement, type EstimateLine, type PriceRow} from "./priceBooks";
 import names from "./estimateChapters.json";
 import regionData from "./estimateRegions.json";
@@ -139,7 +139,7 @@ export function buildEstimate(rows:SummaryRow[],s:EstimateSettings){
 export function measurementCandidates(input:Measurement,pool:PriceRow[],disciplines:string[]){
  const eq=equipmentInput(input);
  const direct=pool.filter(isExecutionRow),equipment=pool.filter(isEquipmentRow);
- if(!eq){const exact=input.code?suggest(input,direct.filter(r=>matchesCode(input.code,r.code))).filter(c=>c.score===100):[];return exact.length?exact:suggest(input,focusCatalog(input,direct,disciplines))}
+ if(!eq){const exact=input.code?suggest(input,direct.filter(r=>matchesCode(input.code,r.code))).filter(c=>c.score===100):[];if(exact.length>1){const hint=disciplineHint(input),sameDiscipline=exact.filter(c=>c.row.discipline===hint?.discipline);if(sameDiscipline.length===1)return sameDiscipline}return exact.length?exact:suggest(input,focusCatalog(input,direct,disciplines))}
  const candidates=suggest(input,equipment.map(r=>({...r,price:"0"}))).map(c=>({...c,row:equipmentPrice(c.row,input.rate)}));
  const generic=disciplines.map(d=>({row:equipmentPrice({discipline:d,code:"990000",description:"هزینه تجهیز و برچیدن کارگاه - برآورد اختصاصی",unit:input.unit,price:null,page:null,sheetRow:null},input.rate),score:30,reason:"مبلغ اختصاصی؛ نیازمند نرخ مصوب کاربر"}));
  return candidates.length?candidates.filter((c,i,a)=>a.findIndex(x=>x.row.code===c.row.code&&normal(x.row.description)===normal(c.row.description))===i):[...generic];

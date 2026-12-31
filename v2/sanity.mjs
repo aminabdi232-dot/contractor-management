@@ -379,3 +379,7 @@ const state={version:1,priceYear:1404,disciplines:["11"],catalogVersions:{"11":"
 assert.deepEqual(persistence.restoreEstimate(JSON.parse(persistence.snapshotText(state))),state);
 assert.throws(()=>persistence.restoreEstimate({version:2}));
 console.log("PASS estimate snapshot roundtrip and dynamic floor areas");
+assert.equal(pbRepair.defaultCandidate([{row:catalog[0],score:100,reason:"شماره ردیف و واحد یکسان"},{row:catalog[1],score:99,reason:"شباهت شرح و واحد"}]).code,catalog[0].code);
+assert.equal(pbRepair.defaultCandidate([{row:catalog[0],score:100,reason:"شماره ردیف و واحد یکسان"},{row:catalog[1],score:100,reason:"شماره ردیف و واحد یکسان"}]),undefined);
+assert(readFileSync("src/EstimateRowEditor.tsx","utf8").includes("line.selected?[]:line.candidates"));
+console.log("PASS single confident match; alternatives only for unresolved estimates");
