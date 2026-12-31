@@ -1,9 +1,9 @@
 import {gunzipSync,unzipSync,strFromU8} from "fflate";
 export type PriceRow={code:string;description:string;unit:string;price:string|null;page:number|null;sheetRow:number|null;discipline:string};
 export type PriceBook={code:string;name:string;file?:string;sha256?:string;count?:number;priced?:number;issues?:number;pages?:number;crossChecked?:number;pdfFile?:string;pdfKind?:"official"|"catalog";xlsxFile?:string;sourceType?:"xlsx"|"pdf";status:"available"|"missing"};
-export type Measurement={id:string;code:string;description:string;unit:string;quantity:string};
+export type Measurement={id:string;code:string;description:string;unit:string;quantity:string;rate?:string};
 export type Candidate={row:PriceRow;score:number;reason:string};
-export type EstimateLine=Measurement&{selected?:PriceRow;accepted:boolean;candidates:Candidate[]};
+export type EstimateLine=Measurement&{selected?:PriceRow;accepted:boolean;candidates:Candidate[];addonOf?:string;addonSource?:string};
 export const digits=(s:unknown)=>String(s??"").replace(/[۰-۹٠-٩]/g,c=>String(c.charCodeAt(0)-(c>="۰"?1776:1632)));
 export const normal=(s:unknown)=>digits(s).replace(/٫/g,".").toLowerCase().replace(/[يك]/g,c=>c==="ي"?"ی":"ک").replace(/[\u200c\u200d\u200e\u200f]/g," ").replace(/[ًٌٍَُِّْـ]/g,"").replace(/[^\p{L}\p{N}.]+/gu," ").trim();
 export const numberText=(s:unknown)=>digits(s).replace(/[٬,\s]/g,"").replace("٫",".").trim();
@@ -46,7 +46,7 @@ export function localPriceDocument(book:PriceBook,kind:"pdf"|"xlsx"):string|null
 }
 export async function getBooks():Promise<PriceBook[]>{const r=await fetch(import.meta.env.BASE_URL+"price-books/1404/index.json");if(!r.ok)throw Error("دریافت فهرست رشته‌ها ناموفق بود.");const data=await r.json();if(!Array.isArray(data))throw Error("ساختار فهرست رشته‌ها معتبر نیست.");return data}
 export async function getBook(book:PriceBook):Promise<PriceRow[]>{if(book.status!=="available"||!book.file)throw Error("داده این رشته هنوز دریافت نشده است.");const r=await fetch(import.meta.env.BASE_URL+"price-books/1404/"+book.file);if(!r.ok)throw Error("دریافت ردیف‌های رشته ناموفق بود.");const raw=await r.text();const decoded=strFromU8(gunzipSync(Uint8Array.from(atob(raw.trim()),c=>c.charCodeAt(0))));const rows=JSON.parse(decoded);if(!Array.isArray(rows)||rows.length!==book.count)throw Error("تعداد ردیف‌ها با نسخه بانک مطابقت ندارد.");return rows.map(([code,description,unit,price,page,sheetRow]:[string,string,string,string|null,number|null,number|null])=>({code,description,unit,price,page,sheetRow,discipline:book.code}))}
-export const newMeasurement=():Measurement=>({id:crypto.randomUUID(),code:"",description:"",unit:"",quantity:""});
+export const newMeasurement=():Measurement=>({id:crypto.randomUUID(),code:"",description:"",unit:"",quantity:"",rate:""});
 export function parseDelimited(text:string):string[][]{
  const clean=text.replace(/^\uFEFF/,""),sep=clean.includes("\t")?"\t":clean.split(/\r?\n/)[0].includes(";")?";":",";
  const result:string[][]=[];let row:string[]=[],v="",quoted=false;
@@ -54,11 +54,11 @@ export function parseDelimited(text:string):string[][]{
  if(quoted)throw Error("علامت نقل‌قول فایل CSV بسته نشده است.");row.push(v);result.push(row);return result;
 }
 export function measurementRows(grid:string[][]):Measurement[]{
- const headers={description:["شرح","شرح کار","شرح عملیات","شرح ردیف","شرح آیتم","description","item description"],unit:["واحد","واحد اندازه گیری","واحد سنجش","unit"],quantity:["مقدار","مقدار کل","مقدار متره","مقدار کار","تعداد","حجم","quantity","qty"],code:["شماره ردیف","کد ردیف","ردیف فهرست بها","کد","item code","code","شماره آیتم"]};
+ const headers={description:["شرح","شرح کار","شرح عملیات","شرح ردیف","شرح آیتم","description","item description"],unit:["واحد","واحد اندازه گیری","واحد سنجش","unit"],quantity:["مقدار","مقدار کل","مقدار متره","مقدار کار","تعداد","حجم","quantity","qty"],rate:["بهای واحد","قیمت واحد","نرخ واحد","unit price","rate"],code:["شماره ردیف","کد ردیف","ردیف فهرست بها","کد","item code","code","شماره آیتم"]};
  let header=-1;let cols:Record<string,number>={};
  for(let i=0;i<Math.min(grid.length,35);i++){const vals=Array.from(grid[i],normal);const c=Object.fromEntries(Object.entries(headers).map(([k,v])=>[k,vals.findIndex(x=>v.some(y=>normal(y)===x))]));if(c.description>=0&&c.unit>=0&&c.quantity>=0){header=i;cols=c;break}}
  if(header<0)throw Error("ستون‌های شرح، واحد و مقدار پیدا نشدند؛ از عنوان‌های «شرح»، «واحد» و «مقدار» استفاده کنید.");
- const rows=grid.slice(header+1).map(r=>({...newMeasurement(),code:String(r[cols.code]||"").trim(),description:String(r[cols.description]||"").trim(),unit:String(r[cols.unit]||"").trim(),quantity:numberText(r[cols.quantity]||"")})).filter(r=>r.description&& (r.unit||r.quantity));
+ const rows=grid.slice(header+1).map(r=>({...newMeasurement(),code:String(r[cols.code]||"").trim(),description:String(r[cols.description]||"").trim(),unit:String(r[cols.unit]||"").trim(),quantity:numberText(r[cols.quantity]||""),rate:numberText(r[cols.rate]||"")})).filter(r=>r.description&& (r.unit||r.quantity));
  if(!rows.length)throw Error("ردیف متره‌ای پیدا نشد.");if(rows.length>1000)throw Error("حداکثر ۱۰۰۰ ردیف در هر برآورد قابل بررسی است.");return rows;
 }
 function parseXml(data:Uint8Array){const x=new DOMParser().parseFromString(strFromU8(data),"application/xml");if(x.querySelector("parsererror"))throw Error("فایل اکسل معتبر نیست.");return x}
