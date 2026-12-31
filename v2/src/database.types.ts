@@ -228,6 +228,32 @@ export type Database = {
         Relationships: [
         ]
       }
+      company_contract_templates: {
+        Row: {
+          company_id: string
+          contract_type: string
+          clauses: Json
+          revision: number
+          updated_at: string
+        }
+        Insert: {
+          company_id: string
+          contract_type: string
+          clauses?: Json
+          revision?: number
+          updated_at?: string
+        }
+        Update: {
+          company_id?: string
+          contract_type?: string
+          clauses?: Json
+          revision?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {"foreignKeyName":"company_contract_templates_company_id_fkey","columns":["company_id"],"isOneToOne":false,"referencedRelation":"companies","referencedColumns":["id"]},
+        ]
+      }
       company_history: {
         Row: {
           company_id: string

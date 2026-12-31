@@ -17,3 +17,9 @@ Legal reference texts reviewed for drafting (public reproductions of the laws, n
 ## Read-only template preview
 
 From Contracts → «الگوهای پیش‌فرض قرارداد», choose any of the eleven types without choosing a company counterparty, parent contract or project, or entering any contract fields. The preview calls the same article generator and document renderer as the actual contract builder, with intentionally blank values. Navigation to the preview is also available from the main and downstream contract lists. Word and print/PDF exports contain the blank template, not a saved contract. No contract is created, loaded by the gallery itself, or modified.
+
+## Company-specific editable defaults
+
+Owners and company administrators with contract viewing access can edit the selected contract type in the template gallery, including article titles/text, annexes, order, and enabled state, or restore the built-in template. The company-scoped, revisioned `company_contract_templates` table enforces read/view and admin write permissions through RLS. Other users with contract viewing permission can use the defaults, but cannot edit them. A save changes the default for that company and type only.
+
+The editor uses named double-brace placeholders (for instance `{{موضوع}}`, `{{مبلغ}}`, and `{{طرف اول}}`). These resolve to the actual contract data when generating a draft. The preview and exports resolve the same fields with blank inputs. A newly started downstream contract snapshots its selected default in `contract_data.templateSnapshot`; previously stored contract articles and snapshots are not rewritten by a template save or restore. Legal review remains required prior to signing. Company database backups include the defaults.

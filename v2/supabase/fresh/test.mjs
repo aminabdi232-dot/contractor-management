@@ -7,9 +7,9 @@ const scalar = async (sql,args=[]) => (await db.query(sql,args)).rows[0].v;
 const sql=freshSQL();
 try {
   await db.exec(sql);
-  assert.equal(await scalar("select count(*)::int v from pg_tables where schemaname='public' and rowsecurity"),34);
+  assert.equal(await scalar("select count(*)::int v from pg_tables where schemaname='public' and rowsecurity"),35);
   assert.equal(await scalar("select count(*)::int v from storage.buckets where not public"),3);
-  console.log("PASS clean install, 34 RLS tables, 3 private buckets");
+  console.log("PASS clean install, 35 RLS tables, 3 private buckets");
   const uid = n => "00000000-0000-4000-8000-"+String(n).padStart(12,"0");
   const [owner,viewer,external] = [1,2,3].map(uid);
   const asUser = async id => {
@@ -23,6 +23,7 @@ try {
   }
   await db.exec("set role anon");
   await denied(db.query("select * from public.companies"));
+  await denied(db.query("select * from public.company_contract_templates"));
   await denied(db.query("select public.create_company_with_owner('anon')"));
   await asUser(owner);
   const company = await scalar("select public.create_company_with_owner('QA') v");
@@ -35,6 +36,13 @@ try {
   await denied(db.query("select * from private.import_restore_points"));
   await denied(db.query("update public.companies set name='outside rpc'"));
   await db.query("update public.companies set project_access_mode='assigned' where id=$1",[company]);
+  const templateRows = JSON.stringify([{id:"legal_v1_test",title:"QA",text:"{{موضوع}}",enabled:true}]);
+  await db.query("insert into public.company_contract_templates(company_id,contract_type,clauses) values($1,'خرید کالا',$2)",[company,templateRows]);
+  await db.query("update public.company_contract_templates set clauses=$2 where company_id=$1 and revision=1",[company,templateRows]);
+  assert.equal(await scalar("select revision v from public.company_contract_templates"),2);
+  assert.equal(await scalar("select count(*)::int v from public.company_contract_templates"),1);
+  await denied(db.query("update public.company_contract_templates set revision=10"));
+  await denied(db.query("delete from public.company_contract_templates"));
   const project = name => scalar("insert into public.projects(company_id,name) values($1,$2) returning id v",[company,name]);
   const [one,two] = [await project("One"),await project("Two")];
   const parent = await scalar("insert into public.contracts(company_id,project_id,contract_no,title) values($1,$2,'GHP-405-018','Sample') returning id v",[company,two]);
@@ -106,6 +114,9 @@ try {
   await db.query("insert into public.project_members(company_id,project_id,user_id) values($1,$2,$3)",[company,one,viewer]);
   await db.query("insert into storage.objects(bucket_id,name) values('contract-amendments',$1),('project-documents',$2),('project-documents',$3)",[company+"/"+amendment+"/signed.pdf",company+"/"+one+"/a/ok.pdf",company+"/"+two+"/b/other.pdf"]);
   await asUser(viewer);
+  assert.equal(await count("public.company_contract_templates"),1);
+  assert.equal((await db.query("update public.company_contract_templates set clauses=null returning revision")).rows.length,0);
+  await denied(db.query("insert into public.company_contract_templates(company_id,contract_type,clauses) values($1,'مشاوره',null)",[company]));
   assert.equal(await count("public.adjustments"),0);
   assert.equal(await count("public.projects"),1);
   assert.equal(await scalar("select name v from public.projects"),"One");
@@ -117,6 +128,8 @@ try {
   }
   await denied(db.query("insert into public.projects(company_id,name) values($1,'forbidden')",[company]));
   await asUser(external);
+  assert.equal(await count("public.company_contract_templates"),0);
+  await denied(db.query("insert into public.company_contract_templates(company_id,contract_type,clauses) values($1,'مشاوره',null)",[company]));
   assert.equal(await count("public.companies"),0);
   assert.equal(await count("public.projects"),0);
   assert.equal(await count("storage.objects"),0);

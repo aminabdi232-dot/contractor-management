@@ -120,13 +120,22 @@ assert.equal(wholeRial("999999999999999999.50"),"1000000000000000000");
 assert.equal(reportCell(money,sample[0]),"۱٬۲۳۴");
 console.log("PASS styled RTL workbook, safe data, totals, integer rial and raw variant");
 
-const {contractTypes,legalProfile,newLegalTerms,generateLegalArticles,isLegalArticle,legalReviewMissing}=await tested("contractLegalTemplates");
+const {contractTypes,legalProfile,newLegalTerms,generateLegalArticles,legalTemplateValues,renderTemplateClauses,validTemplateClauses,isLegalArticle,legalReviewMissing}=await tested("contractLegalTemplates");
 assert.equal(contractTypes.length,11);
 const templateBodies=new Set();
 for(const type of contractTypes){
  const f={contract_type:type,title:"عنوان آزمایشی",scope:"شرح آزمایشی",location:"کارگاه نمونه",amount:"1234",currency:"IRR",sign_date:"2026-01-01",start_date:"2026-01-02",end_date:"2026-01-03",duration:"۲ روز",vat_mode:"طبق شمول قانونی",description:"",employer_name:"شرکت نمونه",contractor_name:"طرف نمونه",...newLegalTerms(type)};
  const fmt={amount:"۱٬۲۳۴",currency:"ریال",sign:"۱۴۰۴/۱۰/۱۱",start:"۱۴۰۴/۱۰/۱۲",end:"۱۴۰۴/۱۰/۱۳"};
- const articles=generateLegalArticles(f,{projectName:"پروژه نمونه",employer:{national_id:"12345678901"},counterparty:{national_id:"0123456789"}},fmt);
+ const ctx={projectName:"پروژه نمونه",employer:{national_id:"12345678901"},counterparty:{national_id:"0123456789"}};
+ const articles=generateLegalArticles(f,ctx,fmt);
+ const editable=generateLegalArticles(f,ctx,fmt,true).map(({id,title,text,enabled})=>({id,title,text,enabled}));
+ assert(validTemplateClauses(editable));
+ assert.deepEqual(renderTemplateClauses(editable,legalTemplateValues(f,ctx,fmt)).map(x=>x.text),articles.map(x=>x.text));
+ const tailored=editable.map(a=>a.id==="legal_v1_subject"?{...a,text:a.text+"\nشرط شرکت: {{موضوع}} — {{مبلغ}}"}:a);
+ const rendered=renderTemplateClauses(tailored,legalTemplateValues({...f,title:"موضوع تازه"},ctx,{...fmt,amount:"۹٬۹۹۹"}));
+ assert(rendered.find(a=>a.id==="legal_v1_subject").text.includes("شرط شرکت: موضوع تازه — ۹٬۹۹۹"));
+ assert(!validTemplateClauses(editable.map(a=>({...a,enabled:false}))));
+ assert(!validTemplateClauses([...editable,editable[0]]));
  assert.equal(articles.length,26,type);
  assert.equal(new Set(articles.map(a=>a.id)).size,articles.length);
  assert(articles.every(a=>a.enabled&&isLegalArticle(a)&&a.defaultText===a.text&&a.text.length>50));
