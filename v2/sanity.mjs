@@ -228,3 +228,29 @@ assert.equal(changed.regulation_text,"new policy");
 assert.equal(snap.configuration.regulation_text,"stored policy");
 assert.equal(ts.normalizeSettings(changed).signatories[0].name,"A");
 console.log("PASS persistent tender company settings, amount-based method recommendation, historical policy snapshot and preservation of existing settings");
+
+const {digits,unitKey,matchesCode,amount,suggest,directRate,parseDelimited,measurementRows}=await tested("priceBooks");
+const {gunzipSync}=await import("node:zlib");
+const bookIndex=JSON.parse(readFileSync("public/price-books/1404/index.json","utf8"));
+assert.equal(bookIndex.length,33);
+let checkedRows=0,checkedPrices=0;
+for(const b of bookIndex){
+ assert.equal(b.status,"available");
+ const rows=JSON.parse(gunzipSync(Buffer.from(readFileSync("public/price-books/1404/"+b.file,"utf8"),"base64")));
+ assert.equal(rows.length,b.count);assert.equal(rows.filter(r=>r[3]!=null).length,b.priced);
+ assert.equal(new Set(rows.map(r=>r[0])).size,b.count);
+ for(const r of rows){assert(/^\d{6}$/.test(r[0]));assert(r[1]);assert(r[3]===null||/^-?\d+(?:\.\d+)?$/.test(r[3]));assert(r[4]||r[5]);}
+ checkedRows+=rows.length;checkedPrices+=b.priced;
+}
+assert.equal(checkedRows,23545);assert.equal(checkedPrices,19963);
+const building=bookIndex.find(b=>b.code==="11"),catalog=JSON.parse(gunzipSync(Buffer.from(readFileSync("public/price-books/1404/"+building.file,"utf8"),"base64"))).map(([code,description,unit,price,page,sheetRow])=>({code,description,unit,price,page,sheetRow,discipline:"11"}));
+assert.equal(digits("۰۲۰۱۰۱"),"020101");assert(matchesCode("۲۰۱۰۱","020101"));assert.equal(unitKey("m³"),"مترمکعب");
+assert.equal(catalog.find(r=>r.code==="020101").price,"1774000");
+assert.equal(catalog.find(r=>r.code==="020105").price,null);
+assert.equal(amount("۲٫۵","1774000"),4435000n);
+assert.equal(amount("0.5","-3"),-2n);assert.equal(amount("0","100"),null);
+const priceSample={id:"m1",code:"۰۲۰۱۰۱",description:"لجن‌برداری",unit:"متر مکعب",quantity:"۲٫۵"};
+assert.equal(suggest(priceSample,catalog)[0].row.code,"020101");assert.equal(suggest({...priceSample,unit:"کیلوگرم"},catalog).some(c=>c.row.code==="020101"),false);
+assert.equal(directRate({...catalog[0],unit:"درصد",price:"1.2"}),false);
+assert.equal(measurementRows(parseDelimited("شرح\tواحد\tمقدار\tشماره ردیف\nلجن برداری\tمتر مکعب\t۲٫۵\t۰۲۰۱۰۱"))[0].quantity,"2.5");
+console.log("PASS 33 price books, 23,545 unique rows, exact priceSample, Persian units/row code, signed fixed-point totals, no unpriced/percentage estimation");

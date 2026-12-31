@@ -1,0 +1,63 @@
+import {gunzipSync,unzipSync,strFromU8} from "fflate";
+export type PriceRow={code:string;description:string;unit:string;price:string|null;page:number|null;sheetRow:number|null;discipline:string};
+export type PriceBook={code:string;name:string;source:string;file?:string;sha256?:string;count?:number;priced?:number;issues?:number;pages?:number;crossChecked?:number;pdfSource?:string;sourceType?:"xlsx"|"pdf";status:"available"|"missing"};
+export type Measurement={id:string;code:string;description:string;unit:string;quantity:string};
+export type Candidate={row:PriceRow;score:number;reason:string};
+export type EstimateLine=Measurement&{selected?:PriceRow;accepted:boolean;candidates:Candidate[]};
+export const digits=(s:unknown)=>String(s??"").replace(/[۰-۹٠-٩]/g,c=>String(c.charCodeAt(0)-(c>="۰"?1776:1632)));
+export const normal=(s:unknown)=>digits(s).replace(/٫/g,".").toLowerCase().replace(/[يك]/g,c=>c==="ي"?"ی":"ک").replace(/[\u200c\u200d\u200e\u200f]/g," ").replace(/[ًٌٍَُِّْـ]/g,"").replace(/[^\p{L}\p{N}.]+/gu," ").trim();
+export const numberText=(s:unknown)=>digits(s).replace(/[٬,\s]/g,"").replace("٫",".").trim();
+export function unitKey(s:unknown){const v=normal(String(s??"").replace(/[²³]/g,c=>c==="²"?"2":"3")).replace(/\s/g,"");const aliases:Record<string,string>={"m2":"مترمربع","م2":"مترمربع","متر2":"مترمربع","مترمربع":"مترمربع","مربع":"مترمربع","m3":"مترمکعب","م3":"مترمکعب","متر3":"مترمکعب","مترمکعب":"مترمکعب","m":"متر","مترطول":"متر","مترطولی":"متر","متر":"متر","kg":"کیلوگرم","کیلو":"کیلوگرم","کیلوگرم":"کیلوگرم","t":"تن","ton":"تن","طن":"تن","عدد":"عدد","دستگاه":"دستگاه"};return aliases[v]||v}
+const codeKey=(s:unknown)=>digits(s).replace(/[\s\-]/g,"");
+export const directRate=(r:PriceRow)=>r.price!==null&&!/^(درصد|%|percent|percentage)$/.test(unitKey(r.unit))&&!/%|درصد/.test(r.unit);
+export const matchesCode=(a:unknown,b:unknown)=>{const x=codeKey(a),y=codeKey(b);return !!x&&/^\d+$/.test(x)&& (x===y||x.replace(/^0+/,"")===y.replace(/^0+/,""))};
+const omit=new Set("از به با و یا در برای تا که این آن هر مورد انجام تهیه اجرای مربوط شامل شده شود است ها های نوع یک بر حسب عملیات".split(" "));
+const terms=(s:unknown)=>normal(s).split(/\s+/).filter(t=>t.length>1&&!omit.has(t));
+const specs=(s:unknown)=>new Set(normal(s).match(/\b\d+(?:\.\d+)?\b/g)||[]);
+export function suggest(input:Measurement,rows:PriceRow[]):Candidate[]{
+ const tokens=terms(input.description),tSet=new Set(tokens),nums=specs(input.description);const u=unitKey(input.unit);
+ return rows.flatMap(row=>{
+   if(!u||u!==unitKey(row.unit)||!directRate(row))return [];
+   const exact=matchesCode(input.code,row.code);
+   if(!exact&&/^(اضافه ?بها|کسر ?بها)/.test(normal(row.description))&&!/اضافه ?بها|کسر ?بها/.test(normal(input.description)))return [];
+   const rt=terms(row.description),rSet=new Set(rt),rNums=specs(row.description);
+   const overlap=[...tSet].filter(t=>rSet.has(t)).length;
+   const conflict=[...nums].some(n=>!rNums.has(n));
+   const same=normal(input.description)===normal(row.description);
+   const base=exact?100:same?95:Math.round(100*(.75*overlap/Math.max(tSet.size,1)+.25*overlap/Math.max(rSet.size,1)));
+   const score=conflict&&!exact?Math.min(base,39):base;
+   if(!exact&&(score<25||(!same&&overlap===0)))return [];
+   return [{row,score,reason:exact?"شماره ردیف و واحد یکسان":same?"شرح و واحد یکسان":conflict?"مشخصات عددی متفاوت؛ نیازمند بررسی":"شباهت شرح و واحد"}];
+ }).sort((a,b)=>b.score-a.score||a.row.code.localeCompare(b.row.code)).slice(0,5);
+}
+// Fixed-point multiplication and rounding to the last rial; no binary floating point in totals.
+function fraction(s:unknown){const t=numberText(s);if(!/^-?\d{1,22}(?:\.\d{1,9})?$/.test(t))return null;const neg=t.startsWith("-"),[a,b=""]=t.replace("-","").split(".");return {n:BigInt(a+b)*(neg?-1n:1n),d:10n**BigInt(b.length)}}
+export function amount(quantity:unknown,rate:unknown):bigint|null{const q=fraction(quantity),p=fraction(rate);if(!q||!p||q.n<=0n)return null;const n=q.n*p.n,d=q.d*p.d,abs=n<0n?-n:n;return ((abs+d/2n)/d)*(n<0n?-1n:1n)}
+export const sourceRef=(r:PriceRow)=>r.page?"PDF، صفحه "+r.page:r.sheetRow?"اکسل، سطر "+r.sheetRow:"—";
+export const money=(n:unknown)=>{if(n==null||n==="")return "فاقد نرخ پایه";const t=numberText(n);if(!/^-?\d+(\.\d+)?$/.test(t))return t;const [a,b]=t.split(".");return BigInt(a).toLocaleString("fa-IR")+(b?"٫"+b.replace(/\d/g,d=>"۰۱۲۳۴۵۶۷۸۹"[+d]):"")};
+export async function getBooks():Promise<PriceBook[]>{const r=await fetch(import.meta.env.BASE_URL+"price-books/1404/index.json");if(!r.ok)throw Error("دریافت فهرست رشته‌ها ناموفق بود.");const data=await r.json();if(!Array.isArray(data))throw Error("ساختار فهرست رشته‌ها معتبر نیست.");return data}
+export async function getBook(book:PriceBook):Promise<PriceRow[]>{if(book.status!=="available"||!book.file)throw Error("داده این رشته هنوز دریافت نشده است.");const r=await fetch(import.meta.env.BASE_URL+"price-books/1404/"+book.file);if(!r.ok)throw Error("دریافت ردیف‌های رشته ناموفق بود.");const raw=await r.text();const decoded=strFromU8(gunzipSync(Uint8Array.from(atob(raw.trim()),c=>c.charCodeAt(0))));const rows=JSON.parse(decoded);if(!Array.isArray(rows)||rows.length!==book.count)throw Error("تعداد ردیف‌ها با نسخه بانک مطابقت ندارد.");return rows.map(([code,description,unit,price,page,sheetRow]:[string,string,string,string|null,number|null,number|null])=>({code,description,unit,price,page,sheetRow,discipline:book.code}))}
+export const newMeasurement=():Measurement=>({id:crypto.randomUUID(),code:"",description:"",unit:"",quantity:""});
+export function parseDelimited(text:string):string[][]{
+ const clean=text.replace(/^\uFEFF/,""),sep=clean.includes("\t")?"\t":clean.split(/\r?\n/)[0].includes(";")?";":",";
+ const result:string[][]=[];let row:string[]=[],v="",quoted=false;
+ for(let i=0;i<clean.length;i++){const c=clean[i];if(c==='"'){if(quoted&&clean[i+1]==='"'){v+='"';i++}else quoted=!quoted}else if(c===sep&&!quoted){row.push(v);v=""}else if((c==="\n"||c==="\r")&&!quoted){if(c==="\r"&&clean[i+1]==="\n")i++;row.push(v);result.push(row);row=[];v=""}else v+=c}
+ if(quoted)throw Error("علامت نقل‌قول فایل CSV بسته نشده است.");row.push(v);result.push(row);return result;
+}
+export function measurementRows(grid:string[][]):Measurement[]{
+ const headers={description:["شرح","شرح کار","شرح عملیات","شرح ردیف","شرح آیتم","description","item description"],unit:["واحد","واحد اندازه گیری","واحد سنجش","unit"],quantity:["مقدار","مقدار کل","مقدار متره","مقدار کار","تعداد","حجم","quantity","qty"],code:["شماره ردیف","کد ردیف","ردیف فهرست بها","کد","item code","code","شماره آیتم"]};
+ let header=-1;let cols:Record<string,number>={};
+ for(let i=0;i<Math.min(grid.length,35);i++){const vals=Array.from(grid[i],normal);const c=Object.fromEntries(Object.entries(headers).map(([k,v])=>[k,vals.findIndex(x=>v.some(y=>normal(y)===x))]));if(c.description>=0&&c.unit>=0&&c.quantity>=0){header=i;cols=c;break}}
+ if(header<0)throw Error("ستون‌های شرح، واحد و مقدار پیدا نشدند؛ از عنوان‌های «شرح»، «واحد» و «مقدار» استفاده کنید.");
+ const rows=grid.slice(header+1).map(r=>({...newMeasurement(),code:String(r[cols.code]||"").trim(),description:String(r[cols.description]||"").trim(),unit:String(r[cols.unit]||"").trim(),quantity:numberText(r[cols.quantity]||"")})).filter(r=>r.description&& (r.unit||r.quantity));
+ if(!rows.length)throw Error("ردیف متره‌ای پیدا نشد.");if(rows.length>1000)throw Error("حداکثر ۱۰۰۰ ردیف در هر برآورد قابل بررسی است.");return rows;
+}
+function parseXml(data:Uint8Array){const x=new DOMParser().parseFromString(strFromU8(data),"application/xml");if(x.querySelector("parsererror"))throw Error("فایل اکسل معتبر نیست.");return x}
+export async function readMeasurement(file:File){if(file.size>12*1024*1024)throw Error("حجم فایل باید کمتر از ۱۲ مگابایت باشد.");if(/\.(csv|tsv|txt)$/i.test(file.name))return measurementRows(parseDelimited(await file.text()));if(!/\.xlsx$/i.test(file.name))throw Error("فرمت مجاز XLSX، CSV و TSV است.");
+ const zip=unzipSync(new Uint8Array(await file.arrayBuffer()),{filter:f=>f.originalSize<=25*1024*1024&&(/^xl\/worksheets\/sheet\d+\.xml$/.test(f.name)||f.name==="xl/sharedStrings.xml")});
+ const shared=zip["xl/sharedStrings.xml"]?Array.from(parseXml(zip["xl/sharedStrings.xml"]).getElementsByTagName("si"),n=>Array.from(n.getElementsByTagName("t"),t=>t.textContent||"").join("")):[];
+ let err:unknown;for(const name of Object.keys(zip).filter(k=>/^xl\/worksheets\/sheet\d+\.xml$/.test(k)).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}))){try{
+ const grid=Array.from(parseXml(zip[name]).getElementsByTagName("row"),r=>{const row:string[]=[];for(const c of Array.from(r.getElementsByTagName("c"))){const ref=c.getAttribute("r")||"",chars=ref.match(/^[A-Z]+/)?.[0]||"A";const col=[...chars].reduce((a,v)=>a*26+v.charCodeAt(0)-64,0)-1;if(col>199)continue;const t=c.getAttribute("t"),v=c.getElementsByTagName("v")[0]?.textContent||"";row[col]=t==="s"?shared[Number(v)]||"":t==="inlineStr"?Array.from(c.getElementsByTagName("t"),x=>x.textContent||"").join(""):v}return row});return measurementRows(grid)
+ }catch(e){err=e}}
+ throw err||Error("کاربرگ دارای متره پیدا نشد.");
+}
