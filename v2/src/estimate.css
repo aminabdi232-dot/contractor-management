@@ -51,20 +51,24 @@
 .estimate-save-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.estimate-save-heading>div:first-child{display:grid;gap:3px}.estimate-save-heading small,.estimate-saved-item small{color:#526c7c;font-size:.8rem;display:block}
 .estimate-save-fields{grid-template-columns:repeat(3,minmax(0,1fr))}.estimate-saved-list{border-top:1px solid #bacbd5;display:grid;gap:10px;padding-top:10px}.estimate-saved-items{display:grid;gap:8px;max-height:420px;overflow:auto}.estimate-saved-item{background:#fff;border:1px solid #b9cbd7;border-radius:8px;padding:10px;display:flex;align-items:center;justify-content:space-between;gap:10px;box-shadow:0 2px 4px #526e8310}.estimate-saved-item>div{min-width:0;overflow-wrap:anywhere}
 @media(max-width:700px){.estimate-save-fields{grid-template-columns:1fr}.estimate-saved-item{align-items:flex-start;flex-direction:column}}
-/* Colored satin gradients keep the boundaries and resize grips distinct. */
-.estimate-panel .estimate-config-table [data-tone="0"]{--col-light:#e0f0fb;--col-mid:#a8cbe5;--col-dark:#78a9ce;--col-body:#f4f9fd;--col-edge:#89acc5}
-.estimate-panel .estimate-config-table [data-tone="1"]{--col-light:#e0f3ed;--col-mid:#a9d4c5;--col-dark:#78b5a2;--col-body:#f3faf7;--col-edge:#82ad9e}
-.estimate-panel .estimate-config-table [data-tone="2"]{--col-light:#e9e8fa;--col-mid:#bcbce7;--col-dark:#9296cf;--col-body:#f8f7fd;--col-edge:#a1a3c7}
-.estimate-panel .estimate-config-table [data-tone="3"]{--col-light:#fff1db;--col-mid:#ebce9e;--col-dark:#d1ab6f;--col-body:#fdf9f0;--col-edge:#c4a777}
-.estimate-panel .estimate-config-table [data-tone="4"]{--col-light:#e0f2f3;--col-mid:#abd2d6;--col-dark:#75aeb5;--col-body:#f3fafb;--col-edge:#86adb3}
-.estimate-panel .estimate-config-table [data-tone="5"]{--col-light:#f6e6ec;--col-mid:#dfb5c7;--col-dark:#c58ca9;--col-body:#fcf6f8;--col-edge:#bd94aa}
-.estimate-panel .estimate-config-table th[data-tone]{background:linear-gradient(165deg,var(--col-light) 0%,var(--col-mid) 52%,var(--col-dark) 100%)!important;border-inline-end:1px solid var(--col-edge)!important;box-shadow:inset 0 1px 0 #fff9,inset 1px 0 0 #fff9,inset -1px 0 0 #36505d40,inset 0 -2px 0 #3854634d;color:#203747!important}
-.estimate-panel .estimate-config-table tbody tr:not(.approved-row) td[data-tone]{background:linear-gradient(180deg,#fff,var(--col-body))!important;border-inline-end-color:var(--col-edge)!important}
-.estimate-panel .estimate-config-table tbody tr:nth-child(even):not(.approved-row) td[data-tone]{background:var(--col-body)!important}
+/* Uniform muted satin header; strong dividers remain visible. */
+.estimate-panel .estimate-config-table th{background:linear-gradient(180deg,#eef3f6 0%,#cedbe3 100%)!important;color:#2b4455!important;border-inline-end:1px solid #91a5b4!important}
+.estimate-panel .estimate-config-table td[data-money=true]{font-size:1rem;font-weight:600;font-variant-numeric:tabular-nums}
+.estimate-panel .estimate-config-table td[data-money=true] input{font-size:1rem;font-weight:600}
 .estimate-panel .estimate-resize-handle{background:linear-gradient(90deg,#ffffff26,#ffffff69);border-inline-end-color:#4d667a!important;color:#365268}
+.estimate-factor-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:5px;background:#e4ebef;border:1px solid #b8c9d3;border-radius:9px}
+.estimate-factor-tabs button{border:1px solid #a9bdca;border-radius:7px;padding:10px;background:#f7f9fa;color:#314c5d;font-weight:600;cursor:pointer}
+.estimate-factor-tabs button.active{background:linear-gradient(#5c798b,#3f5c6d);color:white;box-shadow:inset 0 1px 0 #ffffff50}
+.estimate-factor-group{display:grid;gap:12px;min-width:0}.estimate-factor-group h3{margin:0;font-size:1rem;color:#314c5d}
+.estimate-factor-exceptions{display:grid;gap:9px;max-height:420px;overflow:auto;padding:6px}.estimate-special-factor{display:grid;grid-template-columns:minmax(180px,1fr) repeat(2,minmax(90px,130px));align-items:center;gap:8px;padding:8px;border-bottom:1px solid #cbd5db}.estimate-special-factor small{display:block;color:#536b7b}
+.estimate-equip-settings{display:grid;gap:12px}.estimate-equip-setting{padding:12px;border:1px solid #bacbd5;border-radius:8px;background:#f8fafb;display:grid;gap:8px}.estimate-equip-setting .estimate-form{grid-template-columns:repeat(3,minmax(0,1fr))}
+.estimate-candidate-rate{font-size:.94rem!important;font-weight:600}.estimate-best-label{font-weight:600;color:#365b70}
+@media(max-width:700px){.estimate-factor-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}.estimate-special-factor{grid-template-columns:1fr 1fr}.estimate-special-factor>div:first-child{grid-column:1/-1}.estimate-equip-setting .estimate-form{grid-template-columns:1fr}.estimate-panel .estimate-config-table td[data-money=true]{font-size:.95rem}}
 .estimate-floor-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:9px;margin:12px 0}.estimate-floor-cell{display:grid;background:linear-gradient(145deg,#edf3f9,#d7e5f0);border:1px solid #a8becf;padding:12px;border-radius:8px;box-shadow:inset 0 1px 0 #fff,0 2px 3px #243f4e15}.estimate-floor-cell.upper{background:linear-gradient(145deg,#edf8f3,#cce6da);border-color:#9fc5b4}.estimate-floor-cell.lower{background:linear-gradient(145deg,#f8f0e5,#e9d5b6);border-color:#cdb48a}
 .estimate-candidate-tick{cursor:pointer;display:grid!important;gap:5px;text-align:right;position:relative;padding:9px!important;border:1px solid #abc2d3!important;border-radius:8px;background:linear-gradient(160deg,#fff,#eef5fa)!important;color:#29485a!important}
 .estimate-candidate-tick.is-ticked{border:2px solid #388165!important;background:linear-gradient(150deg,#f0fbf4,#d6f0df)!important;box-shadow:0 0 0 2px #38816528}
 .estimate-candidate-title{display:flex;align-items:center;gap:7px;flex-wrap:wrap}.estimate-candidate-title input[type=checkbox]{width:18px!important;height:18px!important;min-width:18px!important;accent-color:#357b61;cursor:pointer;flex:none}
 .estimate-candidate-tick>span,.estimate-candidate-tick small{overflow-wrap:anywhere}.estimate-manual-selected{display:grid;gap:4px;border:1px solid #b2c6d6;background:#edf5fa;border-radius:8px;padding:10px}.estimate-current-row{cursor:default!important}
 .estimate-review-table .estimate-cell-candidate{font-size:.82rem}.estimate-bulk small{color:#4c6979}
+
+.estimate-card input.estimate-money{font-size:1.05rem;font-weight:600;font-variant-numeric:tabular-nums}.estimate-total-line strong,.estimate-book-total b{font-size:1.18rem;font-variant-numeric:tabular-nums}

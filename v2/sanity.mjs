@@ -387,3 +387,16 @@ const ticksUi=readFileSync("src/EstimateReview.tsx","utf8"),pickerUi=readFileSyn
 assert(ticksUi.includes("candidateTicks")&&ticksUi.includes("اعمال پیشنهادهای تیک‌خورده")&&ticksUi.includes("تأیید نهایی جداگانه"));
 assert(pickerUi.includes('aria-label="فهرست بها"')&&pickerUi.includes('aria-label="فصل فهرست بها"')&&pickerUi.includes('aria-label="ردیف فهرست بها"')&&pickerUi.includes("اعمال ردیف انتخابی"));
 console.log("PASS recommendation ticks and separate book/chapter/row selectors");
+
+// Settings tab defaults use the exact chapter calculation rules; explicit equipment override never doubles the row sum.
+assert.equal(eb.regions[eb.findRegion("محمدیه قزوین").i][2],"محمدیه");
+assert.equal(eb.regions[eb.findRegion("محمدیه","قزوین").i][0],"قزوین");
+assert(eb.specialChapters(["13"]).some(x=>x.id==="13:34:purchase"));
+assert.equal(eb.chapterFactors("13","34","purchase",cfg).overhead,"1.14");
+assert.equal(eb.chapterFactors("13","34","purchase",{...cfg,chapterOverrides:{"13:34:purchase":{overhead:"1.15"}}}).overhead,"1.15");
+assert.equal(eb.buildEstimate(eb.summarize([...demoLines,eqLine]),{...cfg,equipment:{"11":{mode:"amount",value:"1234",note:"",useRows:false}}}).equipment,1234n);
+assert.equal(eb.buildEstimate(eb.summarize([...demoLines,eqLine]),{...cfg,equipment:{"11":{mode:"percent",value:"4",note:"",useRows:true}}}).equipment,1000000n);
+assert.equal(pbRepair.draftCandidate([{row:catalog[0],score:62,reason:"شباهت شرح و واحد"},{row:catalog[1],score:61,reason:"شباهت شرح و واحد"}]).code,catalog[0].code);
+assert.equal(pbRepair.draftCandidate([{row:catalog[0],score:39,reason:"مشخصات عددی متفاوت"}]),undefined);
+assert(ticksUi.includes("approveUnresolved")&&ticksUi.includes("estimate-factor-tabs")&&ticksUi.includes("تأیید آیتم‌های صفحه"));
+console.log("PASS factor tabs, searchable regions, special chapter defaults and explicit equipment precedence, draft and bulk approval protections");
