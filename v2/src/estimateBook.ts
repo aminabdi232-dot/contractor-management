@@ -5,6 +5,15 @@ import regionData from "./estimateRegions.json";
 
 export type Region=[string,string,string,string,string,string,string,string,string,number];
 export const regions=regionData as Region[];
+const placeKey=(v:unknown)=>normal(v).replace(/آ/g,"ا").replace(/\s+/g,"");
+function editDistance(a:string,b:string){let prev=Array.from({length:b.length+1},(_,i)=>i);for(let i=1;i<=a.length;i++){const next=[i];for(let j=1;j<=b.length;j++)next[j]=Math.min(prev[j]+1,next[j-1]+1,prev[j-1]+(a[i-1]===b[j-1]?0:1));prev=next}return prev[b.length]}
+export function findRegion(query:string,province=""){
+ const q=placeKey(query),tokens=normal(query).replace(/آ/g,"ا").split(/\s+/).filter(Boolean);if(q.length<2)return undefined;
+ const scored=regions.map((r,i)=>{const names=r.slice(0,3).map(placeKey),joined=names.join("");let score=names.includes(q)?100:joined===q?99:tokens.length>1&&tokens.every(t=>joined.includes(t))?98:names.some(n=>n.includes(q))?85:joined.includes(q)?80:Math.max(...names.map(n=>Math.round(70*(1-editDistance(q,n)/Math.max(q.length,n.length)))));
+ return {i,score:score+(r[0]===province?1:0)} }).sort((a,b)=>b.score-a.score||a.i-b.i);
+ return scored[0]?.score>=46?scored[0]:undefined;
+}
+
 const chapterNames=names as Record<string,Record<string,string>>;
 export const chapterTitle=(discipline:string,chapter:string)=>chapterNames[discipline]?.[chapter]||"فصل "+chapter;
 export const chap=(r:PriceRow)=>r.code.slice(0,2);
@@ -82,12 +91,12 @@ export function defaultFactors(code:string,funding:Funding,award:Award,region:Re
  return {overhead:r.rates?.[i]||"",region:r.regionGroup!==undefined&&region?region[3+r.regionGroup] as string:"1",floor:r.floor?buildingFloor:"1",difficulty:"1",other:"1"};
 }
 export type FactorOverrides=Record<string,Partial<Factors>>;
-export type Equipment={mode:"amount"|"percent";value:string;note:string};
+export type Equipment={mode:"amount"|"percent";value:string;note:string;useRows?:boolean};
 export type EstimateSettings={funding:Funding;award:Award;powerSupply:"integrated"|"purchase";regionIndex:number;buildingFloor:string;overrides:FactorOverrides;chapterOverrides:FactorOverrides;equipment:Record<string,Equipment>;confirmed:boolean};
 export const initialSettings=():EstimateSettings=>({funding:"public",award:"tender",powerSupply:"integrated",regionIndex:-1,buildingFloor:"1",overrides:{},chapterOverrides:{},equipment:{},confirmed:false});
 export function disciplineFactors(code:string,s:EstimateSettings):Factors{return {...defaultFactors(code,s.funding,s.award,regions[s.regionIndex],s.buildingFloor),...s.overrides[code]}}
 // Purchase rows and installation in the same chapter must be separated before multiplication.
-function coefficientClass(r:PriceRow):"work"|"purchase"|"purchase-region"|"no-region"|"equipment"{
+export function coefficientClass(r:PriceRow):"work"|"purchase"|"purchase-region"|"no-region"|"equipment"{
  if(isEquipmentRow(r))return "equipment";
  const n=Number(chap(r));
  if(r.discipline==="85"&&n>=1&&n<=27)return "purchase";
@@ -98,6 +107,21 @@ function coefficientClass(r:PriceRow):"work"|"purchase"|"purchase-region"|"no-re
  if(r.discipline==="22"&&((n===11&&r.code.slice(2,4)==="09")||(n===18&&r.code.slice(2,4)==="10")))return "purchase-region";
  if(r.discipline==="22"&&(r.code.startsWith("2406")||/نگهداری جاری (?:و اضطراری )?راه/.test(r.description)))return "no-region";
  return "work";
+}
+// Same rule function drives the factor setup and the calculation engine.
+export function chapterFactors(discipline:string,chapter:string,kind:SummaryRow["kind"],s:EstimateSettings):Factors{
+ const normal=disciplineFactors(discipline,s);
+ const special=kind==="purchase"?{...normal,overhead:discipline==="85"&&s.powerSupply==="purchase"?"1":"1.14",region:"1",floor:"1",difficulty:"1"}:kind==="purchase-region"?{...normal,overhead:"1.14"}:kind==="no-region"?{...normal,region:"1"}:normal;
+ return {...special,...s.chapterOverrides[discipline+":"+chapter+":"+kind]};
+}
+export function specialChapters(disciplines:string[]){
+ const groups:{id:string;discipline:string;chapter:string;kind:SummaryRow["kind"]}[]=[];
+ const add=(d:string,chapter:string,kind:SummaryRow["kind"])=>{if(disciplines.includes(d))groups.push({id:d+":"+chapter+":"+kind,discipline:d,chapter,kind})};
+ const range=(d:string,a:number,b:number)=>{for(let n=a;n<=b;n++)add(d,String(n).padStart(2,"0"),"purchase")};
+ range("85",1,27);range("31",15,18);range("32",12,14);range("13",34,38);range("21",22,22);
+ add("21","13","purchase-region");add("21","18","purchase-region");
+ add("22","11","purchase-region");add("22","18","purchase-region");add("22","24","no-region");
+ return groups;
 }
 export type SummaryRow={id:string;discipline:string;code:string;chapter:string;description:string;unit:string;quantity:string;price:string;total:string;lines:EstimateLine[];accepted:boolean;kind:"work"|"purchase"|"purchase-region"|"no-region"|"equipment"};
 export function summarize(lines:EstimateLine[]):SummaryRow[]{
@@ -111,9 +135,7 @@ export type DisciplineRow={id:string;direct:bigint;withCoefficients:bigint|null;
 export function buildEstimate(rows:SummaryRow[],s:EstimateSettings){
  const m=new Map<string,ChapterRow>();
  for(const r of rows){if(r.kind==="equipment")continue;const id=r.discipline+":"+r.chapter+":"+r.kind;
-  const normal=disciplineFactors(r.discipline,s);
-  const special=r.kind==="purchase"?{...normal,overhead:r.discipline==="85"&&s.powerSupply==="purchase"?"1":"1.14",region:"1",floor:"1",difficulty:"1"}:r.kind==="purchase-region"?{...normal,overhead:"1.14"}:r.kind==="no-region"?{...normal,region:"1"}:normal;
-  const factors={...special,...s.chapterOverrides[id]};
+  const factors=chapterFactors(r.discipline,r.chapter,r.kind,s);
   const g=m.get(id)||{id,discipline:r.discipline,chapter:r.chapter,title:chapterTitle(r.discipline,r.chapter),kind:r.kind,base:0n,factors,total:null};
   g.base+=BigInt(r.total);m.set(id,g)
  }
@@ -124,7 +146,7 @@ export function buildEstimate(rows:SummaryRow[],s:EstimateSettings){
   const capBasis=id==="85"?items.filter(r=>["41","42"].includes(r.chapter)):items;
   const basis=capBasis.some(r=>r.total===null)?null:capBasis.reduce((n,r)=>n+(r.total||0n),0n);
   const equipmentRows=rows.filter(r=>r.discipline===id&&r.kind==="equipment");
-  const fromRows=equipmentRows.length>0;
+  const fromRows=equipmentRows.length>0&&eq.useRows!==false;
   const equipment=fromRows?equipmentRows.reduce((n,r)=>n+BigInt(r.total),0n):eq.mode==="amount"?wholeAmount(eq.value):basis===null?null:percentage(basis,eq.value);
   const limit=cap===undefined||basis===null?null:percentage(basis,String(cap));
   const overCap=equipment!==null&&limit!==null&&equipment>limit;
