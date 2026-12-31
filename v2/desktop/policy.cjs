@@ -7,12 +7,14 @@ const allowedTypes = {
   ".jpg":"image/jpeg", ".jpeg":"image/jpeg", ".webp":"image/webp",
   ".svg":"image/svg+xml", ".ttf":"font/ttf", ".woff2":"font/woff2",
   ".webmanifest":"application/manifest+json", ".json":"application/json",
-  ".html":"text/html", ".txt":"text/plain"
+  ".html":"text/html", ".txt":"text/plain", ".b64":"text/plain",
+  ".pdf":"application/pdf", ".xlsx":"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 };
 
 function assetType(file) {
   if (!["index.html","manifest.webmanifest","icon.svg","runtime-config.json","fonts/OFL.txt"].includes(file)
-    && !/^(?:fonts|assets)\/[a-zA-Z0-9_-]+\.(?:js|css|png|jpe?g|webp|svg|ttf|woff2)$/.test(file)) return null;
+    && !/^(?:fonts|assets)\/[a-zA-Z0-9_-]+\.(?:js|css|png|jpe?g|webp|svg|ttf|woff2)$/.test(file)
+    && !/^price-books\/1404\/(?:index\.json|\d{2,3}\.json\.gz\.b64|documents\/\d{2,3}(?:-catalog)?\.pdf|documents\/\d{2,3}\.xlsx)$/.test(file)) return null;
   return allowedTypes[path.posix.extname(file)] || null;
 }
 

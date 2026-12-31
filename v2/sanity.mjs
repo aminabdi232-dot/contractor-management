@@ -229,10 +229,23 @@ assert.equal(snap.configuration.regulation_text,"stored policy");
 assert.equal(ts.normalizeSettings(changed).signatories[0].name,"A");
 console.log("PASS persistent tender company settings, amount-based method recommendation, historical policy snapshot and preservation of existing settings");
 
-const {digits,unitKey,matchesCode,amount,suggest,directRate,parseDelimited,measurementRows}=await tested("priceBooks");
+const {digits,unitKey,matchesCode,amount,suggest,directRate,parseDelimited,measurementRows,localPriceDocument}=await tested("priceBooks");
 const {gunzipSync}=await import("node:zlib");
 const bookIndex=JSON.parse(readFileSync("public/price-books/1404/index.json","utf8"));
 assert.equal(bookIndex.length,33);
+const {createHash}=await import("node:crypto");
+const sha=bytes=>createHash("sha256").update(bytes).digest("hex");
+assert(!/https?:\/\//i.test(JSON.stringify(bookIndex)));
+assert.equal(bookIndex.filter(b=>b.pdfKind==="official").length,13);
+assert.equal(bookIndex.filter(b=>b.pdfKind==="catalog").length,20);
+assert.equal(bookIndex.filter(b=>b.xlsxFile).length,32);
+for(const b of bookIndex){
+ const pdf=readFileSync("public/price-books/1404/documents/"+b.pdfFile);
+ assert(pdf.subarray(0,4).toString()==="%PDF");assert.equal(sha(pdf),b.documentSha256);
+ assert.equal(localPriceDocument({...b,pdfFile:"https://external.invalid/test.pdf"},"pdf"),null);
+ if(b.xlsxFile){const xlsx=readFileSync("public/price-books/1404/documents/"+b.xlsxFile);assert.equal(xlsx.subarray(0,2).toString(),"PK");assert.equal(sha(xlsx),b.xlsxDocumentSha256);}
+}
+console.log("PASS 33 same-origin PDFs and 32 XLSX documents; checksum verification; external URI rejected; generated reports labeled");
 let checkedRows=0,checkedPrices=0;
 for(const b of bookIndex){
  assert.equal(b.status,"available");

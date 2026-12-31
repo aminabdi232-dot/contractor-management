@@ -11,10 +11,18 @@ Sources:
 - 32 1404 workbooks from the public archive (AgreementsAndContracts conversion):
   https://www.saeedasgarii.ir/downloads/02-Zavabete-Sazman-barnameh/01-a/Fahares-1404.rar
 - Major discipline PDF circulars from the same public library; the catalog includes
-  source URLs and per-file SHA-256, workbook row and PDF page where independently
+  per-file SHA-256, workbook row and PDF page where independently
   matched. The 33rd schedule, 26 (کلان راه‌سازی), is extracted from the actual 40-page
   circular: https://www.saeedasgarii.ir/downloads/02-Zavabete-Sazman-barnameh/01-a/KalanRah1404.pdf
-- Source files are not republished; data is transformed into compact versioned rows.
+- The application serves all documents locally, under `public/price-books/1404/documents`.
+  Thirteen original circular PDFs are included unchanged (including 103 and 218);
+  the other twenty PDFs are **generated table reports**, not official circulars;
+  their titles and UI explicitly disclose that limitation. All report row codes
+  were checked against the catalog. Thirty-two source worksheets are included
+  with hyperlinks and advertising URL removed; data rows are unchanged.
+  External provenance is recorded only in the non-served tools manifest.
+  Data is also transformed into compact versioned rows. The import tool uses
+  structured Excel column headings; no language model or external OCR is used.
   tools/extract_price_books.py uses PyMuPDF and embedded font cmap digits,
   tools/build_price_books.py uses openpyxl, gzip, and base64 for reproducibility.
   The JSON index is the source of record for counts and audit metadata.
