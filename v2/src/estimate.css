@@ -72,3 +72,11 @@
 .estimate-review-table .estimate-cell-candidate{font-size:.82rem}.estimate-bulk small{color:#4c6979}
 
 .estimate-card input.estimate-money{font-size:1.05rem;font-weight:600;font-variant-numeric:tabular-nums}.estimate-total-line strong,.estimate-book-total b{font-size:1.18rem;font-variant-numeric:tabular-nums}
+.estimate-tabs{grid-template-columns:repeat(5,minmax(0,1fr))}
+.estimate-row-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;padding:6px;border:1px solid #b7c7d2;border-radius:10px;background:#edf2f5}
+.estimate-row-tabs button{display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0;padding:10px 9px;border:1px solid #c3d0da;border-radius:7px;background:linear-gradient(#fff,#e6edf2);color:#314b5d;font:inherit;font-size:.86rem;font-weight:600;cursor:pointer;text-align:right;box-shadow:inset 0 1px 0 #fff}
+.estimate-row-tabs button.active{background:linear-gradient(#607b8c,#476476);color:#fff;border-color:#3e5868;box-shadow:inset 0 1px 0 #ffffff38}
+.estimate-row-tabs b{display:inline-flex;min-width:25px;min-height:24px;align-items:center;justify-content:center;border-radius:5px;background:#dce6ed;color:#294c60;padding:2px 5px;font-variant-numeric:tabular-nums}
+.estimate-row-tabs button.active b{background:#ffffff26;color:#fff}
+.estimate-rate-edit{display:grid;gap:5px;margin-top:7px}
+@media(max-width:700px){.estimate-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}.estimate-row-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}.estimate-row-tabs button{font-size:.8rem}}
