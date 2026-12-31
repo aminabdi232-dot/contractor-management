@@ -472,11 +472,13 @@
     "issues": 0,
     "sourceWorkbook": "85-ToziNiru1404.xlsx",
     "sheet": "ToziNiru",
-    "pdfFile": "85-catalog.pdf",
-    "pdfKind": "catalog",
+    "pdfFile": "85.pdf",
+    "pdfKind": "official",
     "xlsxFile": "85.xlsx",
     "xlsxDocumentSha256": "44d935c47037e075e26b80d537959df973a274e8411a28cdcacd1c25666d06b3",
-    "documentSha256": "278ec70a33298d1bbd43f553baa05aaf45d83e175ab7a74fceea3507d64d7269"
+    "documentSha256": "ebcb4d72a8b40b46192f1032e358ff91c552535e98ad25963b9945cf56ba704c",
+    "pdfSha256": "ebcb4d72a8b40b46192f1032e358ff91c552535e98ad25963b9945cf56ba704c",
+    "pages": 227
   },
   {
     "code": "92",

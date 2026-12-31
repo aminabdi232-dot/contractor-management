@@ -16,6 +16,7 @@ test("only packaged assets can be read through the local protocol", () => {
   assert.equal(assetType("price-books/1404/index.json"),"application/json");
   assert.equal(assetType("price-books/1404/11.json.gz.b64"),"text/plain");
   assert.equal(assetType("price-books/1404/documents/11.pdf"),"application/pdf");
+  assert.equal(assetType("price-books/1404/documents/regional-94.pdf"),"application/pdf");
   assert.equal(assetType("price-books/1404/documents/16-catalog.pdf"),"application/pdf");
   assert.equal(assetType("price-books/1404/documents/11.xlsx"),"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
   assert.equal(assetPath("engineering://desktop/price-books/1404/documents/../../secret.pdf"),null);
