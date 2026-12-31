@@ -431,3 +431,20 @@ assert.equal(ebRepair.matchOrigin(priceRow,[{row:priceRow,score:100,reason:"شم
 assert.equal(ebRepair.matchOrigin(priceRow,[{row:priceRow,score:100,reason:"شماره ردیف و واحد یکسان"},{row:{...priceRow,discipline:"12"},score:100,reason:"شماره ردیف و واحد یکسان"}]),"suggested");
 assert(wizardReview.includes("دسته‌بندی ردیف‌های متره")&&wizardReview.includes("ثبت نرخ"));
 console.log("PASS four mutually exclusive review categories, legacy provenance, unpriced rate and separate approval");
+
+const memory=await tested("suggestionRanking");
+const learnedInput={id:"memory-test",code:"",description:"کار آزمایشی",unit:"متر",quantity:"2"};
+const rowA={code:"020101",discipline:"11",description:"گزینه اول",unit:"متر",price:"100",page:1,sheetRow:null};
+const rowB={...rowA,code:"020102",description:"گزینه دوم"};
+const rowC={...rowA,code:"020103",unit:"کیلوگرم"};
+const votes=new Map([[memory.catalogChoice(rowB),3],[memory.catalogChoice(rowC),99]]);
+const ordinary=[{row:rowA,score:65,reason:"similar"}];
+assert.equal(memory.learnedCandidates(learnedInput,ordinary,[rowA,rowB,rowC],votes)[0].row.code,rowB.code);
+assert.equal(memory.learnedCandidates({...learnedInput,code:rowA.code},ordinary,[rowA,rowB,rowC],votes)[0].row.code,rowA.code);
+assert.equal(memory.learnedCandidates(learnedInput,[{...ordinary[0],score:100}],[rowA,rowB,rowC],votes)[0].row.code,rowA.code);
+const star={...rowA,code:"02*test",price:"1250",priceSource:"starred",priceBasis:"آنالیز"};
+const starLine={...learnedInput,selected:star,candidates:[],accepted:true,matchOrigin:"manual"};
+assert.equal(ebRepair.lineGroup(starLine),"definite");
+assert.equal(ebRepair.summarize([starLine])[0].total,"2500");
+assert.equal(ebRepair.lineGroup({...starLine,selected:{...rowA,price:null},accepted:false}),"unpriced");
+console.log("PASS learned catalog choice priority, exact code protection, unit guard, manual star rate and totals");

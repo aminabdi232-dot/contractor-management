@@ -8,8 +8,8 @@ import { freshSQL } from "./build.mjs";
 const output = new URL("../../src/database.types.ts", import.meta.url);
 const type = name => {
   const result = {
-    uuid:"string",text:"string",_text:"string[]",date:"string",timestamptz:"string",
-    bool:"boolean",int4:"number",integer:"number",int8:"number",numeric:"number",
+    uuid:"string",text:"string",_text:"string[]","text[]":"string[]",date:"string",timestamptz:"string",
+    bool:"boolean",int4:"number",integer:"number",int8:"number",bigint:"number",numeric:"number",
     jsonb:"Json",void:"undefined"
   }[name];
   assert(result, "Unknown PostgreSQL type: "+name);
@@ -38,7 +38,7 @@ try {
     order by fk.conname collate "C"`);
   const funcs = await rows(`
     select p.proname as name,p.proargnames as names,p.proargtypes::regtype[]::text[] as types,
-      p.prorettype::regtype::text as ret, pronargdefaults as defaults
+      p.prorettype::regtype::text as ret, pronargdefaults as defaults, p.proargmodes as modes, p.proallargtypes::regtype[]::text[] as alltypes, p.proretset as retset
     from pg_proc p where p.pronamespace='public'::regnamespace and p.prorettype <> 'trigger'::regtype
       and not exists(select from pg_depend d where d.refclassid='pg_extension'::regclass
         and d.classid='pg_proc'::regclass and d.objid=p.oid) order by p.proname collate "C"`);
@@ -72,8 +72,10 @@ try {
   assert.equal(new Set(funcs.map(f=>f.name)).size,funcs.length,"Review overloaded functions");
   for (const f of funcs) {
     const args = f.types.map((t,i) => f.names[i]+(i>=f.types.length-f.defaults?"?":"")+": "+type(t));
+    const outputArgs=(f.modes||[]).flatMap((mode,i)=>["o","t","b"].includes(mode)?[f.names[i]+": "+type(f.alltypes[i])]:[]);
+    const returns=outputArgs.length?"{ "+outputArgs.join("; ")+" }"+(f.retset?"[]":""):type(f.ret)+(f.retset?"[]":"");
     lines.push("      "+f.name+": {", "        Args: "+(args.length?"{ "+args.join("; ")+" }":"never"),
-      "        Returns: "+type(f.ret),"      }");
+      "        Returns: "+returns,"      }");
   }
   lines.push("    }","    Enums: { [_ in never]: never }","    CompositeTypes: { [_ in never]: never }","  }","}",
     "", "type Models = Database[\"public\"][\"Tables\"]",

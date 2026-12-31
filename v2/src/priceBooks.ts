@@ -1,6 +1,6 @@
 import {gunzipSync,unzipSync,strFromU8} from "fflate";
 import {matchingRule,semanticFit} from "./matchSemantics";
-export type PriceRow={code:string;description:string;unit:string;price:string|null;page:number|null;sheetRow:number|null;discipline:string};
+export type PriceRow={code:string;description:string;unit:string;price:string|null;page:number|null;sheetRow:number|null;discipline:string;priceSource?:"manual"|"starred";priceBasis?:string};
 export type PriceBook={code:string;name:string;file?:string;sha256?:string;count?:number;priced?:number;issues?:number;pages?:number;crossChecked?:number;pdfFile?:string;pdfKind?:"official"|"catalog";xlsxFile?:string;sourceType?:"xlsx"|"pdf";status:"available"|"missing"};
 export type Measurement={id:string;code:string;description:string;unit:string;quantity:string;rate?:string};
 export type Candidate={row:PriceRow;score:number;reason:string};
@@ -67,7 +67,7 @@ export function draftCandidate(candidates:Candidate[]){if(candidates[0]?.reason.
 // Fixed-point multiplication and rounding to the last rial; no binary floating point in totals.
 function fraction(s:unknown){const t=numberText(s);if(!/^-?\d{1,22}(?:\.\d{1,9})?$/.test(t))return null;const neg=t.startsWith("-"),[a,b=""]=t.replace("-","").split(".");return {n:BigInt(a+b)*(neg?-1n:1n),d:10n**BigInt(b.length)}}
 export function amount(quantity:unknown,rate:unknown):bigint|null{const q=fraction(quantity),p=fraction(rate);if(!q||!p||q.n<=0n)return null;const n=q.n*p.n,d=q.d*p.d,abs=n<0n?-n:n;return ((abs+d/2n)/d)*(n<0n?-1n:1n)}
-export const sourceRef=(r:PriceRow)=>r.page?"PDF، صفحه "+r.page:r.sheetRow?"اکسل، سطر "+r.sheetRow:"—";
+export const sourceRef=(r:PriceRow)=>r.priceSource==="starred"?"ردیف ستاره‌دار؛ آنالیز/مبنای اختصاصی: "+(r.priceBasis||"ثبت کاربر"):r.priceSource==="manual"?"نرخ دستی؛ "+(r.priceBasis||"ثبت کاربر"):r.page?"PDF، صفحه "+r.page:r.sheetRow?"اکسل، سطر "+r.sheetRow:"—";
 export const money=(n:unknown)=>{if(n==null||n==="")return "فاقد نرخ پایه";const t=numberText(n);if(!/^-?\d+(\.\d+)?$/.test(t))return t;const [a,b]=t.split(".");return BigInt(a).toLocaleString("fa-IR")+(b?"٫"+b.replace(/\d/g,d=>"۰۱۲۳۴۵۶۷۸۹"[+d]):"")};
 export function localPriceDocument(book:PriceBook,kind:"pdf"|"xlsx"):string|null{
  const code=book.code;

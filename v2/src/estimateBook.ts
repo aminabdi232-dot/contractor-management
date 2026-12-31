@@ -19,7 +19,7 @@ export const chapterTitle=(discipline:string,chapter:string)=>chapterNames[disci
 export const chap=(r:PriceRow)=>r.code.slice(0,2);
 export const isExecutionRow=(r:PriceRow)=>directRate(r)&&!/(مصالح\s*پای\s*کار|تجهیز\s*و\s*برچیدن)/.test(chapterTitle(r.discipline,chap(r)))&&chap(r)!=="99";
 export const isEquipmentRow=(r:PriceRow)=>chap(r)==="99"||/تجهیز\s*و\s*برچیدن\s*کارگاه/.test(chapterTitle(r.discipline,chap(r)));
-export const isEstimateRow=(r:PriceRow)=>isExecutionRow(r)||isEquipmentRow(r);
+export const isEstimateRow=(r:PriceRow)=>isExecutionRow(r)||isEquipmentRow(r)||r.price===null&&!!r.unit&&!/%|درصد/.test(r.unit)&&!/(مصالح\s*پای\s*کار)/.test(chapterTitle(r.discipline,chap(r)));
 export const equipmentPrice=(r:PriceRow,rate:unknown):PriceRow=>({...r,price:validNonnegative(rate)&&String(rate).trim()!==""?numberText(rate):null});
 // Identification and cost readiness are distinct: an identified mobilization row
 // stays in detail while waiting for a user-supplied rate.

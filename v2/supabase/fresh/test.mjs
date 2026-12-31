@@ -157,6 +157,24 @@ try {
   assert.equal(await count("public.companies"),1);
   console.log("PASS anonymous, viewer, cross-company, assigned-project and file access checks");
   console.log("PASS owner-only company history and journal, reversible retirement request");
+  const context="a".repeat(64),choice="1404:11:020101";
+  const feedback=(c,event,value)=>db.query("select public.record_suggestion_choices($1,'quantities',$2)",[c,JSON.stringify([{event,context,choice:value}])]);
+  const votes=c=>scalar("select coalesce(sum(votes),0)::int v from public.rank_suggestion_choices($1,'quantities',array[$2]::text[])",[c,context]);
+  await feedback(company,"sample-1",choice);await feedback(company,"sample-1",choice);
+  assert.equal(await votes(company),1);
+  await denied(db.query("select * from private.suggestion_memory"));
+  await asUser(viewer);await denied(feedback(company,"sample-2",choice));
+  await asUser(external);await denied(votes(company));
+  const company2=await scalar("select public.create_company_with_owner('QA learning') v");
+  assert.equal(await votes(company2),1);await feedback(company2,"sample-2",choice);
+  assert.equal(await votes(company2),2);await feedback(company2,"sample-2",null);
+  assert.equal(await votes(company2),1);
+  await db.exec("reset role");
+  assert.equal(await count("private.suggestion_memory_history"),3);
+  assert.equal(await scalar("select count(*)::int v from pg_constraint where contype='f' and conrelid in ('private.suggestion_memory'::regclass,'private.suggestion_memory_history'::regclass)"),0);
+  await db.exec("set role anon");await denied(votes(company));
+  console.log("PASS cross-company suggestion rankings, idempotency, withdrawal, viewer/anonymous denial, permanent history");
+
   await db.exec("reset role");
   await assert.rejects(db.exec(sql), /Fresh install refused/);
   await db.exec("rollback");
