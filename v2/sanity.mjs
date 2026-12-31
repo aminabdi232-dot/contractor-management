@@ -348,3 +348,19 @@ console.log("PASS reference categories, private document permission reuse, safe 
 assert(!readFileSync("src/EstimatePanel.tsx","utf8").includes("setView"));
 assert(readFileSync("src/ReferencePanel.tsx","utf8").includes("ReferencePriceRows"));
 console.log("PASS standalone catalog moved to references; estimate input and data remain");
+
+// Importing a normal multi-discipline measurement worksheet should not treat sequential numbers as official codes.
+const repair=await tested("measurementRouting");
+const pbRepair=await tested("priceBooks");
+const ebRepair=await tested("estimateBook");
+const imported=pbRepair.measurementRows([["شرح","واحد","مقدار","شماره ردیف"],["تخریب بتن مسلح","مترمکعب","۴٫۸۵","1"],["نصب فن کویل","دستگاه","24","2"],["کابل کشی مسی ۳×۲٫۵","مترطول","۱۰","3"],["0","0","0","0"]]);
+assert.equal(imported.length,3);assert(imported.every(r=>!r.code));assert.deepEqual(repair.inferredDisciplines(imported),["11","12","13"]);assert.equal(imported[0].quantity,"4.85");
+const zeroWork=pbRepair.measurementRows([["شرح","واحد","مقدار"],["تخریب بتن مسلح","مترمکعب","0"]]);assert.equal(zeroWork.length,1);assert.equal(zeroWork[0].quantity,"0");
+assert(repair.equipmentInput({description:"تامین و تجهیز ساختمان های اداری و دفاتر کار پیمانکار",code:"",unit:"مترمربع"}));
+assert(repair.equipmentInput({description:"هزینه برقراری نظام ایمنی و بهداشت HSE",code:"",unit:"مقطوع"}));
+const threeCatalogs=bookIndex.filter(b=>["11","12","13"].includes(b.code)).flatMap(b=>JSON.parse(gunzipSync(Buffer.from(readFileSync("public/price-books/1404/"+b.file,"utf8"),"base64"))).map(([code,description,unit,price,page,sheetRow])=>({code,description,unit,price,page,sheetRow,discipline:b.code})));
+const demo=imported.map(r=>ebRepair.measurementCandidates(r,threeCatalogs,["11","12","13"]));
+assert.equal(demo[0][0].row.code,"010406");assert(demo[1].length&&demo[1].every(c=>c.row.discipline==="12"&&c.row.code.startsWith("21")));assert.equal(pbRepair.defaultCandidate(demo[1]),undefined);
+assert(demo[2].length&&demo[2].every(c=>c.row.discipline==="13"));assert.equal(pbRepair.defaultCandidate(demo[2]),undefined);
+assert(!pbRepair.matchesCode("1","000001"));
+console.log("PASS estimate import: zero footer, sequential identifiers, mixed disciplines, missing specifications, equipment separation");
