@@ -27,3 +27,21 @@ export const deleteDraftRecord=(companyId:string,id:string)=>typedDb.from("contr
 export function addCounterparty(companyId:string,entity:{entity_type:string;display_name:string;mobile:string;national_id:string}){
  return typedDb.from("entities").insert({company_id:companyId,entity_type:entity.entity_type,display_name:entity.display_name.trim(),mobile:entity.mobile.trim()||null,national_id:entity.national_id.trim()||null}).select("id,display_name").single();
 }
+
+// Shared company-level defaults, independent from persisted contract records.
+import {validTemplateClauses,type TemplateClause} from "./contractLegalTemplates";
+export type CompanyTemplate={contract_type:string;clauses:TemplateClause[]|null;revision:number;updated_at:string};
+export async function fetchCompanyTemplates(companyId:string):Promise<CompanyTemplate[]>{
+ const {data,error}=await supabase.from("company_contract_templates").select("contract_type,clauses,revision,updated_at").eq("company_id",companyId);
+ if(error)throw new Error(error.message);
+ if((data||[]).some(r=>r.clauses!==null&&!validTemplateClauses(r.clauses)))throw new Error("ساختار الگوی ذخیره‌شده معتبر نیست.");
+ return (data||[]) as CompanyTemplate[];
+}
+export async function saveCompanyTemplate(companyId:string,type:string,clauses:TemplateClause[]|null,revision?:number):Promise<CompanyTemplate>{
+ if(clauses!==null&&!validTemplateClauses(clauses))throw new Error("عنوان و متن مواد را تکمیل کنید؛ الگو باید دست‌کم یک ماده فعال داشته باشد.");
+ const table=supabase.from("company_contract_templates");
+ const request=revision===undefined?table.insert({company_id:companyId,contract_type:type,clauses}):table.update({clauses}).eq("company_id",companyId).eq("contract_type",type).eq("revision",revision);
+ const {data,error}=await request.select("contract_type,clauses,revision,updated_at").single();
+ if(error||!data)throw new Error(error?.code==="PGRST116"||error?.code==="23505"?"نسخه الگو یا دسترسی تغییر کرده است؛ پیش از ذخیره دوباره صفحه را تازه کنید.":error?.message||"ذخیره الگو ناموفق بود.");
+ return data as CompanyTemplate;
+}
