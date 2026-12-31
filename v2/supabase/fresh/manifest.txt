@@ -44,3 +44,4 @@ migrations/20261230160100_import_restore_points.sql
 migrations/20261230170000_contract_status_history.sql
 migrations/20261231145236_company_contract_templates.sql
 migrations/20261231194158_saved_estimate_drafts.sql
+migrations/20261231210329_suggestion_memory.sql
