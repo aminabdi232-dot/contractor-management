@@ -13,3 +13,7 @@ Legal reference texts reviewed for drafting (public reproductions of the laws, n
 - [Labour Law Article 13](https://lawlex.ir/laws/kar/13): statutory worker protections in subcontracting.
 - [VAT Act Article 5](https://omidapp.com/laws/vat-1400/5): invoicing; rates/exemptions must be determined at the time of transaction.
 - [Civil Procedure Article 454](https://lawlex.ir/laws/aeen-madani/454): consensual arbitration.
+
+## Read-only template preview
+
+From Contracts → «الگوهای پیش‌فرض قرارداد», choose any of the eleven types without choosing a company counterparty, parent contract or project, or entering any contract fields. The preview calls the same article generator and document renderer as the actual contract builder, with intentionally blank values. Navigation to the preview is also available from the main and downstream contract lists. Word and print/PDF exports contain the blank template, not a saved contract. No contract is created, loaded by the gallery itself, or modified.

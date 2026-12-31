@@ -17,7 +17,7 @@ import { PersianDatePicker, formatJalaliDate } from "./PersianDatePicker";
 import { openPdfPrintWindow, escapePdfHtml } from "./pdfExport";
 import { buildContractDocx, saveDocx } from "./docxExport";
 
-type Props={userId:string;onQuantities?:(id:string)=>void;companyId:string;canCreate:boolean;canUpdate:boolean;canDelete:boolean;canCreateEntity:boolean;notify:(message:string)=>void;onBack:()=>void};
+type Props={userId:string;onQuantities?:(id:string)=>void;companyId:string;canCreate:boolean;canUpdate:boolean;canDelete:boolean;canCreateEntity:boolean;notify:(message:string)=>void;onBack:()=>void;onTemplates?:()=>void};
 type ClauseSuggestion={label:string;text:string};
 type Article={id:string;title:string;text:string;enabled:boolean;suggestions?:ClauseSuggestion[];defaultText?:string};
 type FormData=LegalForm&{contract_no:string;title:string;contract_type:string;counterparty_entity_id:string;parent_contract_id:string;project_id:string;amount:string;currency:string;sign_date:string;start_date:string;end_date:string;duration:string;pricing_method:string;material_supply:string;payment_method:string;payment_days:string;advance_percent:string;retention_percent:string;insurance_percent:string;guarantee_months:string;location:string;scope:string;employer_name:string;employer_entity_id:string;contractor_name:string;description:string;vat_mode:string};
@@ -230,7 +230,42 @@ function recordedMarkup(row:any,details:ReturnType<typeof detailsOf>){
 }
 const statusLabel:Record<string,string>={draft:"پیش‌نویس",active:"فعال",signed:"امضاشده",suspended:"معلق",completed:"تکمیل‌شده",terminated:"خاتمه‌یافته",closed:"بسته‌شده"};
 
-export function ContractBuilderPanel({userId,onQuantities,companyId,canCreate,canUpdate,canDelete,canCreateEntity,notify,onBack}:Props){
+/** Preview the actual contract generator with an intentionally blank form.
+ * Never fetch or persist contracts, allocate a contract number, or use company data here. */
+export function ContractTemplateGallery({notify,onBack}:{notify:(message:string)=>void;onBack:()=>void}){
+ const [type,setType]=useState<string>("خرید کالا"),[busy,setBusy]=useState<"word"|"pdf"|null>(null);
+ const documentRef=useRef<HTMLDivElement>(null);
+ const profile=legalProfile(type);
+ const {articles,markup}=useMemo(()=>{
+  const blank:FormData={...empty,...newLegalTerms(type),contract_type:type};
+  const articles=makeArticles(blank);
+  return {articles,markup:legalContractMarkup(blank,articles,"","","")};
+ },[type]);
+ const sectionCount=articles.filter(a=>!a.id.startsWith("legal_v1_appendix")).length;
+ const appendixCount=articles.length-sectionCount;
+ async function exportTemplate(format:"word"|"pdf"){
+  if(busy)return;
+  setBusy(format);
+  try{
+   if(format==="word")await saveDocx(buildContractDocx(markup),"الگوی-پیش‌فرض-"+type+".docx");
+   else if(!await openPdfPrintWindow("الگوی "+profile.title,'<div class="page">'+markup+'</div>'))notify("مرورگر اجازه بازشدن پنجره PDF را نداد.");
+  }catch(e:any){notify(e?.message||"ساخت فایل الگو ناموفق بود.");}finally{setBusy(null);}
+ }
+ return <div className="advanced-stack contract-builder-panel" style={{direction:"rtl",gap:16}}>
+  <section className="advanced-card contract-workspace contract-template-gallery">
+   <div className="advanced-title"><div><h2>مشاهده الگوهای پیش‌فرض قرارداد</h2><p>نوع قرارداد را انتخاب کن؛ متن کامل و پیوست‌ها بدون نیاز به اطلاعات پروژه یا طرفین نمایش داده می‌شوند.</p></div><button type="button" className="outline-button" onClick={onBack}><ChevronRight size={16}/> بازگشت به قراردادها</button></div>
+   <div className="template-preview-controls">
+    <Field label="نوع قرارداد"><select aria-label="نوع قرارداد برای مشاهده الگو" style={inputStyle} value={type} onChange={e=>setType(e.target.value)}>{typeOptions.map(t=><option key={t} value={t}>{t}</option>)}</select></Field>
+    <Field label="رفتن به ماده یا پیوست"><select aria-label="رفتن به ماده یا پیوست" style={inputStyle} key={type} defaultValue="" onChange={e=>{if(e.target.value!=="")documentRef.current?.querySelectorAll("section.article, section.appendix")[Number(e.target.value)]?.scrollIntoView({behavior:"smooth",block:"start"});e.target.value="";}}><option value="">انتخاب ماده یا پیوست</option>{articles.map((a,i)=><option key={a.id} value={i}>{i<sectionCount?"ماده "+(i+1)+" — ":""}{a.title}</option>)}</select></Field>
+    <div className="template-preview-actions"><button type="button" className="outline-button" disabled={!!busy} onClick={()=>void exportTemplate("word")}><Download size={16}/>{busy==="word"?"در حال ساخت…":"دریافت Word الگو"}</button><button type="button" className="outline-button" disabled={!!busy} onClick={()=>void exportTemplate("pdf")}><Download size={16}/>{busy==="pdf"?"در حال ساخت…":"چاپ / PDF الگو"}</button></div>
+   </div>
+   <div className="legal-template-banner" aria-live="polite"><div><b>{profile.title}</b><small>{profile.buyer} / {profile.seller}</small></div><span>{persianCount(sectionCount)} ماده · {persianCount(appendixCount)} پیوست</span></div>
+   <div className="template-document-preview" ref={documentRef} dangerouslySetInnerHTML={{__html:markup}}/>
+  </section>
+ </div>;
+}
+
+export function ContractBuilderPanel({userId,onQuantities,companyId,canCreate,canUpdate,canDelete,canCreateEntity,notify,onBack,onTemplates}:Props){
  const workStateKey="eng-v2-contract-builder:"+companyId+":working";
  const [form,setForm]=useState<FormData>(empty),[entities,setEntities]=useState<any[]>([]),[projects,setProjects]=useState<any[]>([]),[parents,setParents]=useState<any[]>([]),[drafts,setDrafts]=useState<any[]>([]),[currentCompany,setCurrentCompany]=useState<any|null>(null);
  const [articles,setArticles]=useState<Article[]>([]),[stage,setStage]=useState<"home"|"base"|"articles"|"review">("home"),[articleIndex,setArticleIndex]=useState(0),[savedId,setSavedId]=useState(""),[saving,setSaving]=useState(false),[showSuggestions,setShowSuggestions]=useState(true),[numberMode,setNumberMode]=useState<"auto"|"manual">("auto");
@@ -313,7 +348,7 @@ export function ContractBuilderPanel({userId,onQuantities,companyId,canCreate,ca
   {stage==="home"&&<section className="advanced-card">
    <div className="advanced-title">
     <div><h2>قرارداد با پیمانکاران جزء</h2><p>برای دیدن پیمان‌های هر قرارداد اصلی، آن را از فهرست انتخاب کنید.</p></div>
-    <button className="primary" disabled={!canCreate} onClick={resetNew}><Plus size={17}/> قرارداد جزء جدید</button>
+    <div className="template-preview-actions">{onTemplates&&<button type="button" className="outline-button" onClick={onTemplates}><FileText size={17}/> مشاهده الگوهای پیش‌فرض</button>}<button className="primary" disabled={!canCreate} onClick={resetNew}><Plus size={17}/> قرارداد جزء جدید</button></div>
    </div>
    <div style={{display:"flex",flexWrap:"wrap",alignItems:"center",gap:10,marginBottom:16}}>
     <input type="search" aria-label="جست‌وجوی پیمان جزء" placeholder="شماره، موضوع، پیمانکار یا پروژه" style={{...inputStyle,flex:"1 1 220px"}} value={term} onChange={e=>setTerm(e.target.value)}/>
