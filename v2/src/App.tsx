@@ -986,7 +986,6 @@ export default function App() {
       {!activeModule?<section className="home-content">
         <div className="welcome-line"><div><p>فضای کاری شرکت</p><h1>{company.name}</h1></div>
           <div className="company-tools">
-            {!window.engineeringDesktop&&<a target="_blank" rel="noopener" href="./transactions.html"><BookOpen size={16}/> راهنمای معاملات</a>}
             {currentCompanyRole==="owner"&&<button aria-expanded={showRecords} onClick={()=>setShowRecords(v=>!v)}><Archive size={16}/> سوابق شرکت</button>}
           </div>
         </div>
@@ -1025,18 +1024,22 @@ export default function App() {
         {activeModule.table&&(activeModule.id==="tenders"||activeModule.id==="contracts")&&!moduleScope?(
           <div className="route-grid">
             {activeModule.id==="tenders"?<>
-              <button className="route-card" onClick={()=>chooseModuleScope("participating")}><span className="route-icon"><Landmark size={26}/></span><b>شرکت در مناقصه</b><small>از دریافت اسناد تا تهیه پیشنهاد فنی و مالی و تحویل پاکت‌ها</small><span className="route-arrow"><ArrowRight size={17}/></span></button>
-              <button className="route-card" onClick={()=>chooseModuleScope("issuing")}><span className="route-icon"><Handshake size={26}/></span><b>برگزاری مناقصه</b><small>از متره و برآورد تا ارزیابی پیشنهادها و کمیسیون معاملات</small><span className="route-arrow"><ArrowRight size={17}/></span></button>
-              <button className="route-card" onClick={()=>chooseModuleScope("participated_records")}><span className="route-icon"><FileCheck2 size={26}/></span><b>مناقصات شرکت‌شده</b><small>فهرست سوابق، پرونده‌ها، ویرایش و مدیریت مدارک</small><span className="route-arrow"><ArrowRight size={17}/></span></button>
-              <button className="route-card" onClick={()=>chooseModuleScope("issued_records")}><span className="route-icon"><Archive size={26}/></span><b>مناقصات برگزارشده</b><small>فهرست سوابق مناقصات برگزارشده و مدیریت پرونده‌ها</small><span className="route-arrow"><ArrowRight size={17}/></span></button>
+              <button className="route-card" onClick={()=>chooseModuleScope("regulated")}><span className="route-icon"><FileCheck2 size={26}/></span><b>مطابق آیین‌نامه معاملات</b><small>تعیین نصاب، انتخاب روش مجاز، ثبت تأییدها و مراحل الزامی معامله</small><span className="route-arrow"><ArrowRight size={17}/></span></button>
+              <button className="route-card" onClick={()=>chooseModuleScope("free")}><span className="route-icon"><Handshake size={26}/></span><b>خارج از مسیر آیین‌نامه داخلی</b><small>انتخاب مستقیم عمومی، محدود، استعلام، مذاکره یا سایر روش‌ها در موارد مجاز</small><span className="route-arrow"><ArrowRight size={17}/></span></button>
+              <div className="tender-history-links"><b>سوابق همه پرونده‌ها</b><button className="outline-button" onClick={()=>chooseModuleScope("participated_records")}><Archive size={16}/> مناقصات شرکت‌شده</button><button className="outline-button" onClick={()=>chooseModuleScope("issued_records")}><Archive size={16}/> مناقصات برگزارشده</button></div>
             </>:<>
               <button className="route-card" onClick={()=>chooseModuleScope("upstream")}><span className="route-icon"><Landmark size={26}/></span><b>قرارداد با کارفرما</b><small>قراردادهایی که شرکت شما با کارفرما منعقد می‌کند</small><span className="route-arrow"><ArrowRight size={17}/></span></button>
               <button className="route-card" onClick={()=>chooseModuleScope("downstream")}><span className="route-icon"><Handshake size={26}/></span><b>قرارداد با پیمانکاران جزء</b><small>قراردادهایی که شرکت شما با پیمانکاران جزء، تأمین‌کنندگان یا عوامل اجرایی منعقد می‌کند</small><span className="route-arrow"><ArrowRight size={17}/></span></button>
               <button className="route-card" onClick={()=>chooseModuleScope("templates")}><span className="route-icon"><BookOpen size={26}/></span><b>الگوهای پیش‌فرض قرارداد</b><small>مشاهده متن کامل ۱۱ تیپ قرارداد، مواد و پیوست‌ها بدون ثبت اطلاعات</small><span className="route-arrow"><ArrowRight size={17}/></span></button>
             </>}
           </div>
+        ):activeModule.id==="tenders"&&(moduleScope==="regulated"||moduleScope==="free")?(
+          <><div className="scope-toolbar"><button className="outline-button" onClick={()=>chooseModuleScope("")}><ChevronRight size={16}/> بازگشت به مناقصات</button><span>{moduleScope==="regulated"?"مطابق آیین‌نامه معاملات":"خارج از مسیر آیین‌نامه داخلی"}</span></div><div className="route-grid">
+            <button className="route-card" onClick={()=>chooseModuleScope(moduleScope+"_issuing")}><span className="route-icon"><Handshake size={26}/></span><b>برگزاری مناقصه / انجام معامله</b><small>پرونده‌های خرید، واگذاری کار و انتخاب پیمانکار</small><span className="route-arrow"><ArrowRight size={17}/></span></button>
+            <button className="route-card" onClick={()=>chooseModuleScope(moduleScope+"_participating")}><span className="route-icon"><Landmark size={26}/></span><b>شرکت در مناقصه کارفرما</b><small>پرونده‌های دریافت دعوت یا آگهی و تهیه پیشنهاد</small><span className="route-arrow"><ArrowRight size={17}/></span></button>
+          </div></>
         ):activeModule.id==="tenders"&&moduleScope?(
-          <TenderWorkflowPanel userId={user.id} companyId={company.id} companyName={company.name} mode={moduleScope==="participating"||moduleScope==="participated_records"?"participating":"issuing"} archiveOnly={moduleScope==="participated_records"||moduleScope==="issued_records"} canCreate={!!modulePermissions.tenders?.can_create} canUpdate={!!modulePermissions.tenders?.can_update} canDelete={!!modulePermissions.tenders?.can_delete} canManageDefaults={isCompanyAdmin} notify={notify} onBack={()=>{setModuleScope(null);setRows([]);setQuery("");}}/>
+          <TenderWorkflowPanel userId={user.id} companyId={company.id} companyName={company.name} regime={moduleScope.startsWith("regulated_")?"regulated":moduleScope.startsWith("free_")?"free":"all"} mode={moduleScope==="participating"||moduleScope==="participated_records"||moduleScope.endsWith("_participating")?"participating":"issuing"} archiveOnly={moduleScope==="participated_records"||moduleScope==="issued_records"} canCreate={!!modulePermissions.tenders?.can_create} canUpdate={!!modulePermissions.tenders?.can_update} canDelete={!!modulePermissions.tenders?.can_delete} canManageDefaults={isCompanyAdmin} notify={notify} onBack={()=>{setModuleScope(moduleScope.startsWith("regulated_")?"regulated":moduleScope.startsWith("free_")?"free":null);setRows([]);setQuery("");}}/>
         ):activeModule.id==="contracts"&&moduleScope==="templates"?(
           <ContractTemplateGallery companyId={company.id} canManage={isCompanyAdmin} notify={notify} onBack={()=>{setModuleScope(null);setRows([]);setQuery("");}}/>
         ):activeModule.id==="contracts"&&moduleScope==="downstream"?(

@@ -1,0 +1,5 @@
+# Tender transaction workflows
+- New tenders use either the company's approved internal transaction regulation or the independent path, for issuing and participating. Existing unclassified records remain accessible in the archive.
+- Regulated intake requires an approved reference and explicit thresholds, initial request/estimate/budget approval, a matching method, and required justification or dates. The former guide's 1404 thresholds are offered only as a historical starting point; verify the actual applicable approved reference and amounts. The independent path does not override mandatory external laws.
+- The record stores its policy snapshot, step evidence, files and completion state within the existing tender workflow JSON. Completion goes in order; status transitions require completed stages. No existing tender is retroactively classified. The software enforces the configured process, not the substantive validity of underlying approvals or legal documents.
+- Regression tests: node sanity.mjs, npm run build.

@@ -3,8 +3,10 @@ import { CheckCircle2, Download, FileText, Plus, Save } from "lucide-react";
 import { supabase } from "./supabase";
 import { PersianDatePicker, formatJalaliDate } from "./PersianDatePicker";
 import { getBNazaninFontDataUrl, openPdfPrintWindow } from "./pdfExport";
+import {policyFor,authorityFor,classify,methodLabels,type Regime} from "./tenderPolicy";
 
 type Props = {
+  regime?:Regime;
   companyId: string;
   companyName: string;
   tender: Record<string, any>;
@@ -109,8 +111,24 @@ function makeDocs(data:any):Doc[] {
   ];
 }
 
-export function TenderDocumentsPanel({companyId,companyName,tender,base,canUpdate,canManageDefaults,notify,busy,onSave}:Props){
+// Optional documents for a selected non-tender or free path. Do not present
+// company commission/board authorizations as mandatory in an unregulated case.
+function makeSimpleDocs(base:any,companyName:string,route:string):Doc[]{
+ const common="شرکت: "+companyName+"\nموضوع: "+(base.title||"—")+"\nشماره: "+(base.tender_no||"—")+"\nروش: "+route+"\nشرح درخواست: "+(base.scope_summary||"—");
+ return [
+  {id:"request",title:"درخواست و شرح کار",content:common+"\n\nمشخصات، مقدار و کیفیت مورد انتظار:\n................................\nزمان و محل تحویل: ................................"},
+  {id:"offers",title:"فرم پیشنهاد و مقایسه",content:common+"\n\nارائه‌دهنده | مبلغ (ریال) | مدت و شرایط | توضیحات\n................ | ................ | ................ | ................\n\nمستند قیمت و کیفیت: ................................"},
+  {id:"decision",title:"ثبت نتیجه و تأیید",content:common+"\n\nطرف منتخب و مبلغ: ................................\nدلیل انتخاب و مدارک: ................................\nمرجع یا شخص دارای اختیار، شماره و تاریخ تأیید: ................................\nامضا: ................................"}
+ ];
+}
+
+export function TenderDocumentsPanel({regime="legacy",companyId,companyName,tender,base,canUpdate,canManageDefaults,notify,busy,onSave}:Props){
   const stored=tender.workflow_data||{};
+  const governedPolicy=regime==="regulated"?policyFor(tender):null;
+  const simple=regime==="free"||!!governedPolicy&&!["public","limited","waiver","exempt"].includes(governedPolicy.method);
+  const policyThresholds=governedPolicy?{basis:governedPolicy.thresholds.basis,small:Number(governedPolicy.thresholds.small),medium:Number(governedPolicy.thresholds.medium),major:Number(governedPolicy.thresholds.major)}:null;
+  const routeLabel=governedPolicy?.method?methodLabels[governedPolicy.method]:(METHOD_LABELS[base.tender_type]||"توافقی").replace("ترک تشریفات","مذاکره مستقیم");
+
   const [committee,setCommittee]=useState<any>(()=>{
     const saved=stored.committee_record||{};
     return {
@@ -121,19 +139,19 @@ export function TenderDocumentsPanel({companyId,companyName,tender,base,canUpdat
       discussion:"",decision:"",winner:"",winner_price:"",vote_result:"",
       quorum_rule:"رسمیت جلسه: اکثریت اعضای دارای حق رأی؛ تصویب: اکثریت نسبی آرای مأخوذه؛ دعوت از همه اعضا الزامی است.",authority:"",authority_manual:false,
       ...saved,
-      thresholds:{...DEFAULT_THRESHOLDS,...(saved.thresholds||{})},
+      thresholds:policyThresholds||{...DEFAULT_THRESHOLDS,...(saved.thresholds||{})},
       members:Array.isArray(saved.members)?saved.members:DEFAULT_COMMISSION,
       technical_members:Array.isArray(saved.technical_members)?saved.technical_members:DEFAULT_TECHNICAL
     };
   });
   const [docs,setDocs]=useState<Doc[]>(()=>Array.isArray(stored.generated_documents)?stored.generated_documents:[]);
-  const [activeDoc,setActiveDoc]=useState("");
+  const [activeDoc,setActiveDoc]=useState(()=>docs[0]?.id||"");
   const [saving,setSaving]=useState(false);
   const [fontReady,setFontReady]=useState(false);
   const [companyDefaults,setCompanyDefaults]=useState<any>({thresholds:DEFAULT_THRESHOLDS,commission_members:DEFAULT_COMMISSION,technical_members:DEFAULT_TECHNICAL,board_members:[],quorum_rule:"رسمیت جلسه: اکثریت اعضای دارای حق رأی؛ دعوت از همه اعضا الزامی است."});
   const [defaultsLoaded,setDefaultsLoaded]=useState(false);
   const [defaultsError,setDefaultsError]=useState(false);
-  const canUseCommittee=defaultsLoaded||!!stored.committee_record;
+  const canUseCommittee=simple||defaultsLoaded||!!stored.committee_record;
   const [useCompanyDefaults,setUseCompanyDefaults]=useState(stored.committee_record?.use_company_defaults!==false);
 
   const amount=parseAmount(base.estimated_amount);
@@ -146,12 +164,13 @@ export function TenderDocumentsPanel({companyId,companyName,tender,base,canUpdat
     return "large";
   },[amount,thresholds.small,thresholds.medium,thresholds.major]);
   const categoryLabels:Record<string,string>={small:"کوچک",medium:"متوسط",major:"عمده",large:"کلان"};
-  const authority=base.tender_type==="negotiated"?"هیئت‌مدیره؛ تصویب اختصاصی ترک تشریفات و غیرقابل تفویض":base.tender_type==="limited"?"مرجع تصویب بر اساس نصاب معامله؛ تأیید کمیسیون برای توجیه محدودیت دعوت نیز لازم است":category==="small"?"گردش تأییدهای مقرر برای معاملات کوچک":category==="medium"?"مدیرعامل، پس از تکمیل تأییدهای مقرر":category==="major"?"کمیسیون معاملات":category==="large"?"هیئت‌مدیره، پس از گزارش و پیشنهاد کمیسیون معاملات":"پس از تعیین نصاب و طبقه معامله مشخص می‌شود";
+  const authority=governedPolicy?authorityFor(classify(base.estimated_amount,governedPolicy.thresholds),governedPolicy.method):base.tender_type==="negotiated"?"هیئت‌مدیره؛ تصویب اختصاصی ترک تشریفات و غیرقابل تفویض":base.tender_type==="limited"?"مرجع تصویب بر اساس نصاب معامله؛ تأیید کمیسیون برای توجیه محدودیت دعوت نیز لازم است":category==="small"?"گردش تأییدهای مقرر برای معاملات کوچک":category==="medium"?"مدیرعامل، پس از تکمیل تأییدهای مقرر":category==="major"?"کمیسیون معاملات":category==="large"?"هیئت‌مدیره، پس از گزارش و پیشنهاد کمیسیون معاملات":"پس از تعیین نصاب و طبقه معامله مشخص می‌شود";
   const votingMembers=(committee.members||[]).filter((m:Member)=>m.voting);
   const presentVoting=votingMembers.filter((m:Member)=>m.present).length;
   const quorumMet=votingMembers.length>0&&presentVoting>votingMembers.length/2&&committee.all_members_invited===true;
 
   useEffect(()=>{
+    if(simple){setDefaultsLoaded(true);return;}
     let alive=true;
     (async()=>{
       const {data,error}=await supabase.from("company_tender_settings").select("settings").eq("company_id",companyId).maybeSingle();
@@ -162,14 +181,14 @@ export function TenderDocumentsPanel({companyId,companyName,tender,base,canUpdat
       setCompanyDefaults(defaults);
       // A saved meeting is a snapshot, including its actual attendance and thresholds.
       // Updating company defaults must never rewrite that history.
-      if(!stored.committee_record)setCommittee((v:any)=>({...v,thresholds:defaults.thresholds,members:defaults.commission_members,technical_members:defaults.technical_members,quorum_rule:defaults.quorum_rule}));
+      if(!stored.committee_record)setCommittee((v:any)=>({...v,thresholds:policyThresholds||defaults.thresholds,members:defaults.commission_members,technical_members:defaults.technical_members,quorum_rule:defaults.quorum_rule}));
       setDefaultsLoaded(true);
     })();
     return()=>{alive=false;};
   },[companyId,tender.id]);
   const saveCompanyDefaults=async()=>{
     setSaving(true);
-    try{const {error}=await supabase.from("company_tender_settings").upsert({company_id:companyId,settings:companyDefaults,updated_at:new Date().toISOString()},{onConflict:"company_id"});if(error)throw error;notify("تنظیمات پیش‌فرض شرکت ذخیره شد.");}
+    try{const previous=await supabase.from("company_tender_settings").select("settings").eq("company_id",companyId).maybeSingle();if(previous.error)throw previous.error;const old=previous.data?.settings||{};const sameThresholds=JSON.stringify(old.thresholds)===JSON.stringify(companyDefaults.thresholds);const {error}=await supabase.from("company_tender_settings").upsert({company_id:companyId,settings:{...old,...companyDefaults,transaction_policy_confirmed:sameThresholds&&old.transaction_policy_confirmed===true},updated_at:new Date().toISOString()},{onConflict:"company_id"});if(error)throw error;notify("تنظیمات پیش‌فرض شرکت ذخیره شد.");}
     catch(error:any){notify("ذخیره تنظیمات پیش‌فرض ناموفق بود: "+(error.message||"خطای نامشخص"));}
     finally{setSaving(false);}
   };
@@ -185,9 +204,9 @@ export function TenderDocumentsPanel({companyId,companyName,tender,base,canUpdat
     if(!canUpdate){notify("دسترسی ویرایش این پرونده را نداری.");return;}
     setSaving(true);
     try{
-      const workflowData={...(tender.workflow_data||{}),committee_record:{...nextCommittee,use_company_defaults:useCompanyDefaults,transaction_class:category,transaction_class_label:categoryLabels[category]||"",authority:nextCommittee.authority_manual?nextCommittee.authority:null,authority_manual:!!nextCommittee.authority_manual,quorum_met:quorumMet,quorum_rule:nextCommittee.quorum_rule||"رسمیت جلسه: اکثریت اعضای دارای حق رأی؛ تصویب: اکثریت نسبی آرای مأخوذه؛ دعوت از همه اعضا الزامی است."},generated_documents:nextDocs};
+      const workflowData=simple?{...(tender.workflow_data||{}),generated_documents:nextDocs}:{...(tender.workflow_data||{}),committee_record:{...nextCommittee,use_company_defaults:useCompanyDefaults,transaction_class:category,transaction_class_label:categoryLabels[category]||"",authority:governedPolicy?authority:nextCommittee.authority_manual?nextCommittee.authority:null,authority_manual:!governedPolicy&&!!nextCommittee.authority_manual,quorum_met:quorumMet,quorum_rule:nextCommittee.quorum_rule||"رسمیت جلسه: اکثریت اعضای دارای حق رأی؛ تصویب: اکثریت نسبی آرای مأخوذه؛ دعوت از همه اعضا الزامی است."},generated_documents:nextDocs};
       await onSave(workflowData);
-      notify("اطلاعات کمیسیون و اسناد پرونده ذخیره شد.");
+      notify(simple?"اسناد پرونده ذخیره شد.":"اطلاعات کمیسیون و اسناد پرونده ذخیره شد.");
     }catch(error:any){notify("ذخیره اطلاعات اسناد ناموفق بود: "+(error.message||"خطای نامشخص"));}
     finally{setSaving(false);}
   };
@@ -200,7 +219,7 @@ export function TenderDocumentsPanel({companyId,companyName,tender,base,canUpdat
     if(!canUseCommittee){notify("تنظیمات پیش‌فرض هنوز بارگذاری نشده است.");return;}
     if(!base.title?.trim()){notify("ابتدا عنوان مناقصه را در اطلاعات پایه تکمیل کن.");return;}
     if(docs.length&&!window.confirm("بازسازی، متن فعلی همهٔ پیش‌نویس‌ها را جایگزین می‌کند. ادامه می‌دهید؟"))return;
-    const generated=makeDocs({base:{...base,project_name:tender.project_name},companyName,committee:{...committee,transaction_class:category,transaction_class_label:categoryLabels[category]||"",authority:committee.authority_manual?committee.authority:authority,quorum_met:quorumMet}});
+    const generated=simple?makeSimpleDocs(base,companyName,routeLabel):makeDocs({base:{...base,project_name:tender.project_name},companyName,committee:{...committee,transaction_class:category,transaction_class_label:categoryLabels[category]||"",authority:governedPolicy?authority:committee.authority_manual?committee.authority:authority,quorum_met:quorumMet}});
     setDocs(generated);setActiveDoc(generated[0]?.id||"");
     await saveState(committee,generated);
   };
@@ -218,7 +237,7 @@ export function TenderDocumentsPanel({companyId,companyName,tender,base,canUpdat
   if(!defaultsLoaded&&!defaultsError)return <div className="td-empty">در حال دریافت تنظیمات شرکت...</div>;
   if(defaultsError&&!stored.committee_record)return <div className="td-empty" role="alert">تنظیمات شرکت دریافت نشد. برای جلوگیری از ثبت مشخصات اشتباه دوباره به این زبانه وارد شوید.</div>;
   return <div className="tender-documents-panel" dir="rtl">
-    {defaultsError?<div role="alert">تنظیمات شرکت دریافت نشد. اطلاعات ذخیره‌شدهٔ جلسه نمایش داده می‌شود.</div>:<section className="td-card">
+    {!simple&&<>{!governedPolicy&&(defaultsError?<div role="alert">تنظیمات شرکت دریافت نشد. اطلاعات ذخیره‌شدهٔ جلسه نمایش داده می‌شود.</div>:<section className="td-card">
       <div className="td-card-head"><div><b>تنظیمات پیش‌فرض معاملات شرکت</b></div><span className="td-chip">{defaultsLoaded?"بارگذاری شد":"در حال دریافت..."}</span></div>
       <div className="td-grid">
         <label>حداکثر معامله کوچک (ریال)<input value={faNum(Number(companyDefaults.thresholds.small)||0)} onChange={e=>setCompanyDefaults((v:any)=>({...v,thresholds:{...v.thresholds,small:parseAmount(e.target.value)}}))}/></label>
@@ -231,21 +250,21 @@ export function TenderDocumentsPanel({companyId,companyName,tender,base,canUpdat
       <label className="td-wide">اعضای کمیته فنی و بازرگانی<textarea rows={4} value={(companyDefaults.technical_members||[]).join("\n")} onChange={e=>setCompanyDefaults((v:any)=>({...v,technical_members:toLines(e.target.value)}))}/></label>
       <label className="td-wide">قاعده نصاب و رأی‌گیری<input value={companyDefaults.quorum_rule||""} onChange={e=>setCompanyDefaults((v:any)=>({...v,quorum_rule:e.target.value}))}/></label>
       <div className="td-actions"><button className="primary" type="button" disabled={!canManageDefaults||saving||busy||!defaultsLoaded} onClick={saveCompanyDefaults}><Save size={15}/> ذخیره تنظیمات پیش‌فرض شرکت</button></div>
-    </section>}
+    </section>)}
     <section className="td-card">
       <div className="td-card-head"><div><b>اطلاعات این مناقصه</b></div></div>
-      <label className="td-wide"><input type="checkbox" checked={useCompanyDefaults} disabled={!defaultsLoaded} onChange={e=>{const on=e.target.checked;if(on&&!window.confirm("اعضا، حضور و غیاب و حدود معامله با تنظیمات پیش‌فرض شرکت جایگزین شوند؟"))return;setUseCompanyDefaults(on);if(on)setCommittee((v:any)=>({...v,thresholds:companyDefaults.thresholds,members:companyDefaults.commission_members,technical_members:companyDefaults.technical_members,quorum_rule:companyDefaults.quorum_rule}));}}/> استفاده از تنظیمات پیش‌فرض شرکت</label>
+      <label className="td-wide"><input type="checkbox" checked={useCompanyDefaults} disabled={!defaultsLoaded} onChange={e=>{const on=e.target.checked;if(on&&!window.confirm("اعضا، حضور و غیاب و حدود معامله با تنظیمات پیش‌فرض شرکت جایگزین شوند؟"))return;setUseCompanyDefaults(on);if(on)setCommittee((v:any)=>({...v,thresholds:policyThresholds||companyDefaults.thresholds,members:companyDefaults.commission_members,technical_members:companyDefaults.technical_members,quorum_rule:companyDefaults.quorum_rule}));}}/> استفاده از تنظیمات پیش‌فرض شرکت</label>
     </section>
     <section className="td-card">
       <div className="td-card-head"><div><b>طبقه‌بندی معامله و مرجع تصویب</b></div><span className="td-chip">{category?categoryLabels[category]:"نیازمند برآورد"}</span></div>
-      <label className="td-wide">مبنای نصاب مالی<input value={thresholds.basis||""} disabled={useCompanyDefaults} onChange={e=>updateCommittee("thresholds",{...thresholds,basis:e.target.value})}/></label>
+      <label className="td-wide">مبنای نصاب مالی<input value={thresholds.basis||""} disabled={!!governedPolicy||useCompanyDefaults} onChange={e=>updateCommittee("thresholds",{...thresholds,basis:e.target.value})}/></label>
       <div className="td-grid">
-        <label>حداکثر معامله کوچک (ریال)<input inputMode="numeric" value={faNum(Number(thresholds.small)||0)} disabled={useCompanyDefaults} onChange={e=>updateCommittee("thresholds",{...thresholds,small:parseAmount(e.target.value)})}/></label>
-        <label>حداکثر معامله متوسط (ریال)<input inputMode="numeric" value={faNum(Number(thresholds.medium)||0)} disabled={useCompanyDefaults} onChange={e=>updateCommittee("thresholds",{...thresholds,medium:parseAmount(e.target.value)})}/></label>
-        <label>حداکثر معامله عمده (ریال)<input inputMode="numeric" value={faNum(Number(thresholds.major)||0)} disabled={useCompanyDefaults} onChange={e=>updateCommittee("thresholds",{...thresholds,major:parseAmount(e.target.value)})}/></label>
+        <label>حداکثر معامله کوچک (ریال)<input inputMode="numeric" value={faNum(Number(thresholds.small)||0)} disabled={!!governedPolicy||useCompanyDefaults} onChange={e=>updateCommittee("thresholds",{...thresholds,small:parseAmount(e.target.value)})}/></label>
+        <label>حداکثر معامله متوسط (ریال)<input inputMode="numeric" value={faNum(Number(thresholds.medium)||0)} disabled={!!governedPolicy||useCompanyDefaults} onChange={e=>updateCommittee("thresholds",{...thresholds,medium:parseAmount(e.target.value)})}/></label>
+        <label>حداکثر معامله عمده (ریال)<input inputMode="numeric" value={faNum(Number(thresholds.major)||0)} disabled={!!governedPolicy||useCompanyDefaults} onChange={e=>updateCommittee("thresholds",{...thresholds,major:parseAmount(e.target.value)})}/></label>
       </div>
       <div className="td-authority"><b>برآورد پرونده:</b> {amount?faNum(amount)+" ریال":"ثبت نشده"} <span>مرجع تصویب پیشنهادی بر اساس این نصاب: {committee.authority||authority}</span></div>
-      <label className="td-wide">مرجع تصویب / گردش تأیید نهایی<input value={committee.authority_manual?committee.authority:authority} onChange={e=>setCommittee((v:any)=>({...v,authority:e.target.value,authority_manual:true}))}/></label>
+      <label className="td-wide">مرجع تصویب / گردش تأیید نهایی<input value={governedPolicy?authority:committee.authority_manual?committee.authority:authority} readOnly={!!governedPolicy} onChange={e=>setCommittee((v:any)=>({...v,authority:e.target.value,authority_manual:true}))}/></label>
     </section>
 
     <section className="td-card">
@@ -285,9 +304,10 @@ export function TenderDocumentsPanel({companyId,companyName,tender,base,canUpdat
     </section>
 
 
+    </>}
     <section className="td-card">
-      <div className="td-card-head"><div><b>تولید خودکار اسناد مناقصه</b></div><button className="primary" type="button" disabled={!canUpdate||busy||saving||!canUseCommittee} onClick={generateDocs}><FileText size={15}/> {docs.length?"بازسازی پیش‌نویس‌ها":"ساخت پیش‌نویس اسناد"}</button></div>
-      {docs.length===0?<div className="td-empty">هنوز پیش‌نویسی ساخته نشده است. ابتدا اطلاعات پایه و کمیسیون را ذخیره و سپس اسناد را تولید کن.</div>:<>
+      <div className="td-card-head"><div><b>{simple?"اسناد اختیاری معامله":"تولید خودکار اسناد مناقصه"}</b></div><button className="primary" type="button" disabled={!canUpdate||busy||saving||!canUseCommittee} onClick={generateDocs}><FileText size={15}/> {docs.length?"بازسازی پیش‌نویس‌ها":"ساخت پیش‌نویس اسناد"}</button></div>
+      {docs.length===0?<div className="td-empty">{simple?"هنوز سندی ساخته نشده است؛ می‌توانی اسناد این روش را بسازی و ویرایش کنی.":"هنوز پیش‌نویسی ساخته نشده است. ابتدا اطلاعات پایه و کمیسیون را ذخیره و سپس اسناد را تولید کن."}</div>:<>
         <div className="td-doc-layout">
           <div className="td-doc-list">{docs.map(d=><button type="button" key={d.id} className={activeDoc===d.id?"active":""} onClick={()=>setActiveDoc(d.id)}><FileText size={15}/>{d.title}</button>)}</div>
           <div className="td-doc-editor">{docs.filter(d=>d.id===activeDoc).map(d=><div key={d.id}><div className="td-doc-title"><b>{d.title}</b><button type="button" className="outline-button" onClick={()=>void printDocuments([d])} disabled={!fontReady}><Download size={14}/> PDF همین سند</button></div><textarea rows={22} value={d.content} onChange={e=>updateDoc(d.id,e.target.value)}/></div>)}</div>

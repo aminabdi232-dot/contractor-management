@@ -191,3 +191,21 @@ for(const type of contractTypes){
 }
 assert.equal(templateBodies.size,11);assert(!isLegalArticle({id:"article_1"}));assert(!isLegalArticle(null));
 console.log("PASS 11 plain-language templates without legal-nature classification; role-specific obligations, private terms, preserved revision 1/2 and custom edits");
+
+const tp=await tested("tenderPolicy");
+const thresholds={basis:"approved test",small:"100",medium:"1000",major:"5000"};
+for(const [amount,category] of [[100,"small"],[101,"medium"],[1000,"medium"],[1001,"major"],[5001,"large"],[0,""],[1.5,""]])assert.equal(tp.classify(amount,thresholds),category);
+assert(!tp.validThresholds({...thresholds,major:"999"}));
+const governed={...tp.blankPolicy("regulated"),thresholds,confirmed:true,method:"few-quotes",requesting_unit:"unit",request_reference:"ref",estimate_reference:"estimate",budget_reference:"budget",request_approval:"approval",justification:"reason"};
+const base={estimated_amount:"500",scope_summary:"scope",tender_type:"price_inquiry"};
+assert.deepEqual(tp.policyErrors(governed,base,"issuing"),[]);
+assert(tp.policyErrors({...governed,confirmed:false},base,"issuing").length>0);
+const steps=tp.issuingPolicySteps(governed,500),one={policy_less_quotes:true};
+assert(!tp.stageUnlocked(steps,1,{}));assert(tp.stageUnlocked(steps,1,one));assert(!tp.statusAllowed("awarded","issuing",steps,one));
+const all=Object.fromEntries(steps.flatMap(s=>s.tasks).map(t=>[t.id,true]));assert(tp.statusAllowed("completed","issuing",steps,all));
+const pub={...governed,method:"public",evaluation:"two",work_type:"construction-domestic",notice_date:"2026-12-01"};
+assert(tp.policyErrors(pub,{...base,estimated_amount:"2000",submission_deadline:"2026-12-04"},"issuing").length>0);
+const tasks=tp.issuingPolicySteps(pub,6000).flatMap(s=>s.tasks.map(t=>t.id));assert(tasks.indexOf("policy_technical")<tasks.indexOf("policy_prices"));assert(tasks.includes("policy_board"));
+assert.deepEqual(tp.policyErrors(tp.blankPolicy("free"),{tender_type:"limited"},"issuing"),[]);
+assert.equal(tp.regimeFor({workflow_data:{}}),"legacy");
+console.log("PASS tender policy thresholds, mandatory intake, ordered gates, status gates, free and legacy paths");
