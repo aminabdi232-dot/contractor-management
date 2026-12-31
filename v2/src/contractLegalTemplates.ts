@@ -1,8 +1,9 @@
+import {plainContractArticles,plainSubjectObligations} from "./contractPlainLanguage";
 import {generalObligations,subjectObligations,privateConditionLines,executionRegulatoryReview} from "./contractLegalReview";
 /** Editable Iranian-law-oriented drafting templates. These are private contract drafts,
  * not official forms, nor a determination of statutory rates or legal sufficiency. */
 export const LEGAL_TEMPLATE_VERSION=1; // stable document format
-export const LEGAL_CONTENT_REVISION=2; // expanded legal wording, separate from saved format
+export const LEGAL_CONTENT_REVISION=3; // plain-language wording, separate from saved format
 export const contractTypes=["اجرایی","دستمزدی","تهیه و اجرا","تأمین تجهیزات","خرید کالا","اجاره ماشین‌آلات","خدمات","مدیریت پیمان","EPC","مشاوره","سایر"] as const;
 export type ContractType=typeof contractTypes[number];
 export type TemplateClause={id:string;title:string;text:string;enabled:boolean};
@@ -154,11 +155,12 @@ const partyLine=(role:string,name:string,p:Party|null|undefined,signer?:string)=
 export function newLegalTerms(type:string){const p=legalProfile(type);return {pricing_method:p.pricing,payment_method:p.payment,material_supply:p.material,payment_days:"",advance_percent:"",retention_percent:"",insurance_percent:"",guarantee_months:"",performance_security:"",delay_penalty:"",acceptance_days:"",change_terms:"",delivery_terms:"",dispute_terms:"",specific_obligations:"",private_conditions:""};}
 export function isLegalArticle(a:{id:string}|null|undefined){return typeof a?.id==="string"&&a.id.startsWith("legal_v1_")}
 type FormattedLegal={amount:string;currency:string;sign:string;start:string;end:string};
-export function legalTemplateValues(f:LegalForm,ctx:LegalContext,formatted:FormattedLegal){
+export function legalTemplateValues(f:LegalForm,ctx:LegalContext,formatted:FormattedLegal,revision=LEGAL_CONTENT_REVISION){
  const p=legalProfile(f.contract_type),B=p.buyer,S=p.seller;
+ const party=(role:string,name:string,entity:Party|null|undefined,signer?:string)=>{const text=partyLine(role,name,entity,signer);return revision>=3?text.replace("اقامتگاه قراردادی:","نشانی:").replace("نماینده مجاز/امضاکننده:","نماینده یا امضاکننده:"):text;};
  return {
-  "طرف اول":partyLine(B,f.employer_name,ctx.employer,f.employer_signer),
-  "طرف دوم":partyLine(S,f.contractor_name,ctx.counterparty,f.counterparty_signer),
+  "طرف اول":party(B,f.employer_name,ctx.employer,f.employer_signer),
+  "طرف دوم":party(S,f.contractor_name,ctx.counterparty,f.counterparty_signer),
   "موضوع":fill(f.title),"شرح کار":fill(f.scope),"پروژه":fill(ctx.projectName),"محل اجرا یا تحویل":fill(f.location),
   "مبلغ":fill(formatted.amount),"واحد پول":formatted.currency,"روش قیمت‌گذاری":fill(f.pricing_method),
   "روش پرداخت":fill(f.payment_method),"مهلت پرداخت":duration(f.payment_days,"روز کاری"),"پیش‌پرداخت":pct(f.advance_percent),"سپرده حسن انجام":pct(f.retention_percent),
@@ -168,7 +170,7 @@ export function legalTemplateValues(f:LegalForm,ctx:LegalContext,formatted:Forma
   "کسور بیمه":pct(f.insurance_percent),"مالیات ارزش افزوده":fill(f.vat_mode),"تغییر مقادیر":fill(f.change_terms),"وجه التزام":fill(f.delay_penalty),
   "حل اختلاف":f.dispute_terms?.trim()||"مراجع قضایی صالح طبق قانون ایران؛ داوری صرفاً در صورت توافق کتبی معتبر و تعیین مرجع، موضوع، روش انتخاب و سایر شرایط لازم",
   "شرایط تکمیلی":fill(f.description),
-  "تعهدات اختصاصی موضوع":subjectObligations(f,ctx.technicalObligations).join("\n"),
+  "تعهدات اختصاصی موضوع":revision>=3?plainSubjectObligations(f,ctx.technicalObligations):subjectObligations(f,ctx.technicalObligations).join("\n"),
   "شرایط خصوصی تکمیلی":fill(f.private_conditions)
  };
 }
@@ -189,7 +191,7 @@ export function validTemplateClauses(value:unknown):value is TemplateClause[]{
 }
 export function generateLegalArticles(f:LegalForm,ctx:LegalContext={},formatted:FormattedLegal,symbolic=false,revision=LEGAL_CONTENT_REVISION):LegalArticle[]{
  const p=legalProfile(f.contract_type),B=p.buyer,S=p.seller;
- const values=legalTemplateValues(f,ctx,formatted),slot=(key:LegalField)=>symbolic?"{{"+key+"}}":values[key];
+ const values=legalTemplateValues(f,ctx,formatted,revision),slot=(key:LegalField)=>symbolic?"{{"+key+"}}":values[key];
  const parties=slot("طرف اول")+"\n"+slot("طرف دوم");
  const commonWork=p.work?"در موارد شمول قانون کار و ماده ۱۳ آن، "+S+" موظف است تمام حقوق آمره کارکنان خود و کارکنان پیمانکاران فرعی را رعایت کند؛ مطالبات قانونی کارگران و محدودیت تسویه پیش از گذشت مهلت قانونی تحویل موقت طبق قانون محفوظ است. ":"";
  const social="در صورت شمول ماده ۳۸ قانون تأمین اجتماعی، تکلیف بیمه کارکنان و پیمانکاران فرعی، نگهداری قانونی پنج درصد بهای کل کار و آخرین قسط تا تعیین تکلیف مفاصاحساب، با رعایت استثناها و مقررات مربوط اجرا می‌شود. این سپرده با نرخ حق بیمه پیمان یکسان نیست؛ تشخیص شمول و مبنا با مقررات و مرجع ذی‌صلاح است.";
@@ -252,23 +254,44 @@ export function generateLegalArticles(f:LegalForm,ctx:LegalContext={},formatted:
   const regulatory=executionRegulatoryReview(f.contract_type);
   if(regulatory.length)arr.splice(arr.indexOf(privateArticle),0,["regulatory","کنترل انطباق با شرایط عمومی پیمان و بخشنامه‌های مرتبط",regulatory]);
  }
- return arr.map(([id,title,lines])=>{const text=lines.join("\n");return {id:"legal_v1_"+id,title,text,defaultText:text,enabled:true,suggestions:[{label:"متن پیشنهادی اختصاصی این تیپ",text}]};});
+ const output=revision>=3?plainContractArticles(arr,f.contract_type,p,slot):arr;
+ return output.map(([id,title,lines])=>{const text=lines.join("\n");return {id:"legal_v1_"+id,title,text,defaultText:text,enabled:true,suggestions:[{label:"متن پیشنهادی اختصاصی این تیپ",text}]};});
 }
-/** Upgrade the company default only in memory. Stored contracts continue using their own snapshots.
- * Compare each old symbolic clause with the revision-1 original: retain company edits and ordering,
- * upgrade untouched fields, and add required new sections without overwriting other custom content. */
+/** Preserve stored drafts and custom fields. Upgrade unedited default clauses
+ * from either older revision, and remove the built-in legal-nature phrase even
+ * when a company appended its own text to the subject article. */
+export function storedLegalRevision(data:{legalContentRevision?:unknown;articles?:unknown}):number{
+ if(data.legalContentRevision===1||data.legalContentRevision===2||data.legalContentRevision===3)return data.legalContentRevision;
+ return Array.isArray(data.articles)&&data.articles.some(a=>a?.id==="legal_v1_seller_specific")?2:1;
+}
 export function upgradeCompanyTemplate(f:LegalForm,formatted:FormattedLegal,custom:TemplateClause[]|null):TemplateClause[]|null{
  if(!custom)return null;
- if(custom.some(a=>a.id==="legal_v1_seller_specific")&&custom.some(a=>a.id==="legal_v1_private"))return custom;
- const old=generateLegalArticles(f,{},formatted,true,1),next=generateLegalArticles(f,{},formatted,true,2);
+ const old1=generateLegalArticles(f,{},formatted,true,1),old2=generateLegalArticles(f,{},formatted,true,2),next=generateLegalArticles(f,{},formatted,true,LEGAL_CONTENT_REVISION);
  const compact=(a:LegalArticle):TemplateClause=>({id:a.id,title:a.title,text:a.text,enabled:a.enabled});
  const rows=custom.map(a=>{
-  const before=old.find(x=>x.id===a.id),after=next.find(x=>x.id===a.id);
-  if(!before||!after)return {...a};
-  return {...a,title:a.title===before.title?after.title:a.title,text:a.text===before.text?after.text:a.text};
+  const previous=[old1,old2].map(revision=>revision.find(x=>x.id===a.id)).filter(Boolean);
+  const after=next.find(x=>x.id===a.id);
+  if(!after)return {...a};
+  const title=previous.some(x=>x?.title===a.title)?after.title:a.title;
+  let text=previous.some(x=>x?.text===a.text)?after.text:a.text;
+  if(a.id==="legal_v1_subject"){
+   // Remove only the generated classification, leaving custom additions intact.
+   const original=previous.find(x=>x&&text.includes(x.text));
+   if(original)text=text.replace(original.text,after.text);
+   else {
+    const profile=legalProfile(f.contract_type);
+    text=text.replace("؛ ماهیت حقوقی: "+profile.basis+".",".");
+    // The generic form also included a separate classification prompt.
+    if(f.contract_type==="سایر")text=text.replace("طرفین باید ماهیت حقوقی این معامله و هر مجوز یا تشریفات الزامی مرتبط را پیش از امضا تعیین کنند.","مجوزها و تشریفات لازم قبل از امضا بررسی می‌شوند.");
+   }
+  }
+  return {...a,title,text};
  });
  for(const a of next){
-  if(old.some(x=>x.id===a.id)||rows.some(x=>x.id===a.id))continue;
+  if(rows.some(x=>x.id===a.id))continue;
+  // Revision 1 had no specific/private/regulatory sections. Add them without
+  // resurrecting a clause deliberately removed from a newer company template.
+  if(old1.some(x=>x.id===a.id)||custom.some(x=>x.id==="legal_v1_seller_specific")&&custom.some(x=>x.id==="legal_v1_private"))continue;
   const index=next.indexOf(a);
   const preceding=next.slice(0,index).reverse().find(x=>rows.some(r=>r.id===x.id));
   const following=next.slice(index+1).find(x=>rows.some(r=>r.id===x.id));
