@@ -33,6 +33,7 @@ const TenderWorkflowPanel = lazy(() => import("./TenderWorkflowPanel").then(m=>(
 const TenderSettingsPanel = lazy(() => import("./TenderSettingsPanel").then(m=>({default:m.TenderSettingsPanel})));
 const ContractBuilderPanel = lazy(() => import("./ContractBuilderPanel").then(m=>({default:m.ContractBuilderPanel})));
 const ContractTemplateGallery = lazy(() => import("./ContractBuilderPanel").then(m=>({default:m.ContractTemplateGallery})));
+const EstimatePanel = lazy(() => import("./EstimatePanel").then(m=>({default:m.EstimatePanel})));
 const AmendmentsPanel = lazy(() => import("./AmendmentsPanel").then(m=>({default:m.AmendmentsPanel})));
 import { PersianDatePicker, formatJalaliDate } from "./PersianDatePicker";
 
@@ -462,7 +463,7 @@ export default function App() {
 
   useEffect(()=>{
     setRowProblem(false);setLookupsMissing(false);
-    if(!company||!activeModule?.table||activeModule.id==="tenders"||
+    if(!company||!activeModule?.table||activeModule.id==="tenders"||(activeModule.id==="quantities"&&moduleScope!=="measurement")||
         (activeModule.id==="contracts"&&moduleScope!=="upstream")){
       setRowsLoading(false);return;
     }
@@ -610,7 +611,7 @@ export default function App() {
   function openModule(id:string,upstream=false,parent=""){
     showDrawer(false);
     if(!navigationModules.some(m=>m.id===id))return;
-    const scope=id==="contracts"&&upstream?"upstream":null;
+    const scope=id==="contracts"&&upstream?"upstream":id==="quantities"&&parent?"measurement":null;
     filterByParent(parent);
     if(moduleId===id&&moduleScope===scope){window.scrollTo(0,0);return}
 
@@ -1022,7 +1023,11 @@ export default function App() {
         </div>
         <SectionBoundary key={company.id+":"+activeModule.id+":"+moduleScope}>
         <Suspense key={activeModule.id} fallback={<div className="panel-loading">در حال بارگذاری بخش انتخاب‌شده…</div>}>
-        {activeModule.table&&(activeModule.id==="tenders"||activeModule.id==="contracts")&&!moduleScope?(
+        {activeModule.id==="quantities"&&!moduleScope?(
+          <div className="route-grid"><button className="route-card" onClick={()=>chooseModuleScope("measurement")}><span className="route-icon"><ClipboardList size={26}/></span><b>متره</b><small>ردیف‌ها و مقادیر قراردادها</small><span className="route-arrow"><ArrowRight size={16}/></span></button><button className="route-card" onClick={()=>chooseModuleScope("estimate")}><span className="route-icon"><Calculator size={26}/></span><b>برآورد</b><small>فهارس بها و تهیه برآورد از متره</small><span className="route-arrow"><ArrowRight size={16}/></span></button></div>
+        ):activeModule.id==="quantities"&&moduleScope==="estimate"?(
+          <EstimatePanel companyId={company.id} companyName={company.name} onBack={()=>chooseModuleScope("")}/>
+        ):activeModule.table&&(activeModule.id==="tenders"||activeModule.id==="contracts")&&!moduleScope?(
           <div className="route-grid">
             {activeModule.id==="tenders"?<>
               <div className="tender-history-links tender-settings-link"><button className="outline-button" onClick={()=>chooseModuleScope("tender_settings")}><BookOpen size={16}/> آیین‌نامه، نصاب‌ها، صاحبان امضا و کمیسیون</button></div>
@@ -1050,7 +1055,7 @@ export default function App() {
         ):activeModule.id==="contracts"&&moduleScope==="downstream"?(
           <ContractBuilderPanel onTemplates={()=>chooseModuleScope("templates")} userId={user.id} onQuantities={navigationModules.some(m=>m.id==="quantities")?id=>openModule("quantities",false,id):undefined} canDelete={!!modulePermissions.contracts?.can_delete} companyId={company.id} canCreate={!!modulePermissions.contracts?.can_create} canUpdate={!!modulePermissions.contracts?.can_update} canCreateEntity={!!modulePermissions.entities?.can_create} notify={notify} onBack={()=>{setModuleScope(null);setRows([]);setQuery("");}}/>
         ):activeModule.id==="amendments"?(<AmendmentsPanel userId={user.id} canDelete={!!modulePermissions.contracts?.can_delete} companyId={company.id} canCreate={!!modulePermissions.contracts?.can_create} canUpdate={!!modulePermissions.contracts?.can_update} isAdmin={isCompanyAdmin} notify={notify}/>
-        ):activeModule.table?<>{activeModule.id==="contracts"&&moduleScope==="upstream"&&<div className="scope-toolbar"><button type="button" className="outline-button" onClick={()=>{setModuleScope(null);setRows([]);setQuery("");}}><ChevronRight size={16}/> بازگشت به انتخاب دسته</button><span>قرارداد با کارفرما</span><button type="button" className="outline-button" onClick={()=>chooseModuleScope("templates")}><BookOpen size={16}/> مشاهده الگوهای پیش‌فرض</button></div>}<div className="toolbar"><div className="searchbox"><Search size={16}/><input type="search" value={query} aria-label="جست‌وجو در فهرست" onChange={e=>{setQuery(e.target.value);setPage(1)}} placeholder="جست‌وجو در فهرست…"/></div><button type="button" className="list-refresh" aria-label="تازه‌سازی فهرست" title="تازه‌سازی فهرست" disabled={rowsLoading} onClick={()=>refetch(n=>n+1)}><RotateCw size={17}/></button><div className="view-switch"><button type="button" className={recordView==="table"?"active":""} aria-label="نمایش جدولی" aria-pressed={recordView==="table"} title="نمایش جدولی" onClick={()=>changeRecordView("table")}><ListIcon size={17}/></button><button type="button" className={recordView==="cards"?"active":""} aria-label="نمایش کارتی" aria-pressed={recordView==="cards"} title="نمایش کارتی" onClick={()=>changeRecordView("cards")}><Grid2X2 size={17}/></button></div>{modulePermissions[permissionKey(moduleId||"")]?.can_create&&<button className="primary" onClick={()=>openForm()}><Plus size={17}/> ثبت مورد جدید</button>}</div>
+        ):activeModule.table?<>{activeModule.id==="quantities"&&moduleScope==="measurement"&&<div className="scope-toolbar"><button className="outline-button" onClick={()=>{filterByParent("");chooseModuleScope("")}}><ChevronRight size={16}/> بازگشت به متره و برآورد</button><b>متره قراردادها</b></div>}{activeModule.id==="contracts"&&moduleScope==="upstream"&&<div className="scope-toolbar"><button type="button" className="outline-button" onClick={()=>{setModuleScope(null);setRows([]);setQuery("");}}><ChevronRight size={16}/> بازگشت به انتخاب دسته</button><span>قرارداد با کارفرما</span><button type="button" className="outline-button" onClick={()=>chooseModuleScope("templates")}><BookOpen size={16}/> مشاهده الگوهای پیش‌فرض</button></div>}<div className="toolbar"><div className="searchbox"><Search size={16}/><input type="search" value={query} aria-label="جست‌وجو در فهرست" onChange={e=>{setQuery(e.target.value);setPage(1)}} placeholder="جست‌وجو در فهرست…"/></div><button type="button" className="list-refresh" aria-label="تازه‌سازی فهرست" title="تازه‌سازی فهرست" disabled={rowsLoading} onClick={()=>refetch(n=>n+1)}><RotateCw size={17}/></button><div className="view-switch"><button type="button" className={recordView==="table"?"active":""} aria-label="نمایش جدولی" aria-pressed={recordView==="table"} title="نمایش جدولی" onClick={()=>changeRecordView("table")}><ListIcon size={17}/></button><button type="button" className={recordView==="cards"?"active":""} aria-label="نمایش کارتی" aria-pressed={recordView==="cards"} title="نمایش کارتی" onClick={()=>changeRecordView("cards")}><Grid2X2 size={17}/></button></div>{modulePermissions[permissionKey(moduleId||"")]?.can_create&&<button className="primary" onClick={()=>openForm()}><Plus size={17}/> ثبت مورد جدید</button>}</div>
           {contractList?<StatusFilter value={statusFilter} onChange={v=>{setStatusFilter(v);setPage(1)}}/>:activeModule.fields?.some(f=>["status","review_status","employment_status"].includes(f.name))&&<select aria-label="فیلتر وضعیت" value={statusFilter} onChange={e=>{setStatusFilter(e.target.value);setPage(1)}}><option value="">همه وضعیت‌ها</option>{(activeModule.fields?.find(f=>["status","review_status","employment_status"].includes(f.name))?.options||[]).map(o=><option key={o.value} value={o.value}>{o.label}</option>)}</select>}
           {!rowsLoading&&!rowProblem&&["subcontractors","billing","adjustment","quantities"].includes(activeModule.id)&&
             <ContractFilter rows={rows} relation={parentField} options={lookups.contracts||[]} value={parentFilter} onChange={value=>{filterByParent(value);setPage(1)}}/>}
