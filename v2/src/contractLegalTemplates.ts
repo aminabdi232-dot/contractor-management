@@ -1,13 +1,15 @@
+import {generalObligations,subjectObligations,privateConditionLines,executionRegulatoryReview} from "./contractLegalReview";
 /** Editable Iranian-law-oriented drafting templates. These are private contract drafts,
  * not official forms, nor a determination of statutory rates or legal sufficiency. */
-export const LEGAL_TEMPLATE_VERSION=1;
+export const LEGAL_TEMPLATE_VERSION=1; // stable document format
+export const LEGAL_CONTENT_REVISION=2; // expanded legal wording, separate from saved format
 export const contractTypes=["اجرایی","دستمزدی","تهیه و اجرا","تأمین تجهیزات","خرید کالا","اجاره ماشین‌آلات","خدمات","مدیریت پیمان","EPC","مشاوره","سایر"] as const;
 export type ContractType=typeof contractTypes[number];
 export type TemplateClause={id:string;title:string;text:string;enabled:boolean};
 export type LegalArticle={id:string;title:string;text:string;defaultText:string;enabled:boolean;suggestions:{label:string;text:string}[]};
 type Party={display_name?:string;name?:string;legal_name?:string;entity_type?:string;national_id?:string|null;registration_no?:string|null;economic_code?:string|null;address?:string|null};
-export type LegalContext={projectName?:string;employer?:Party|null;counterparty?:Party|null};
-export type LegalForm={contract_type:string;title:string;scope:string;location:string;amount:string;currency:string;sign_date:string;start_date:string;end_date:string;duration:string;pricing_method:string;payment_method:string;payment_days:string;advance_percent:string;retention_percent:string;insurance_percent:string;guarantee_months:string;material_supply:string;vat_mode:string;description:string;employer_name:string;contractor_name:string;employer_signer?:string;counterparty_signer?:string;performance_security?:string;delay_penalty?:string;acceptance_days?:string;dispute_terms?:string;change_terms?:string;delivery_terms?:string};
+export type LegalContext={projectName?:string;employer?:Party|null;counterparty?:Party|null;technicalObligations?:string[]};
+export type LegalForm={contract_type:string;title:string;scope:string;location:string;amount:string;currency:string;sign_date:string;start_date:string;end_date:string;duration:string;pricing_method:string;payment_method:string;payment_days:string;advance_percent:string;retention_percent:string;insurance_percent:string;guarantee_months:string;material_supply:string;vat_mode:string;description:string;employer_name:string;contractor_name:string;employer_signer?:string;counterparty_signer?:string;performance_security?:string;delay_penalty?:string;acceptance_days?:string;dispute_terms?:string;change_terms?:string;delivery_terms?:string;specific_obligations?:string;private_conditions?:string};
 type Profile={title:string;buyer:string;seller:string;basis:string;pricing:string;payment:string;material:string;subject:string;pricingRule:string;performer:string;customer:string;acceptance:string;defects:string;termination:string;special:[string,string][];annex:[string,string][];work:boolean;};
 const profiles:Record<ContractType,Profile>={
  "اجرایی":{
@@ -149,7 +151,7 @@ const fill=(value:unknown)=>String(value??"").trim()||missing;
 const pct=(value:unknown)=>String(value??"").trim()?fill(value)+" درصد":"در پیوست مالی تعیین شود؛ نرخ پیش‌فرضی مقرر نیست";
 const duration=(value:unknown,unit:string)=>String(value??"").trim()?fill(value)+" "+unit:"در شرایط خصوصی تعیین شود";
 const partyLine=(role:string,name:string,p:Party|null|undefined,signer?:string)=>role+": "+fill(name||p?.legal_name||p?.display_name||p?.name)+"؛ شناسه/کد ملی: "+fill(p?.national_id)+(p?.entity_type==="person"?"":"؛ شماره ثبت: "+fill(p?.registration_no))+ (p?.economic_code?"؛ کد اقتصادی: "+fill(p.economic_code):"")+"؛ اقامتگاه قراردادی: "+fill(p?.address)+"؛ نام و سمت نماینده مجاز/امضاکننده: "+fill(signer)+".";
-export function newLegalTerms(type:string){const p=legalProfile(type);return {pricing_method:p.pricing,payment_method:p.payment,material_supply:p.material,payment_days:"",advance_percent:"",retention_percent:"",insurance_percent:"",guarantee_months:"",performance_security:"",delay_penalty:"",acceptance_days:"",change_terms:"",delivery_terms:"",dispute_terms:""};}
+export function newLegalTerms(type:string){const p=legalProfile(type);return {pricing_method:p.pricing,payment_method:p.payment,material_supply:p.material,payment_days:"",advance_percent:"",retention_percent:"",insurance_percent:"",guarantee_months:"",performance_security:"",delay_penalty:"",acceptance_days:"",change_terms:"",delivery_terms:"",dispute_terms:"",specific_obligations:"",private_conditions:""};}
 export function isLegalArticle(a:{id:string}|null|undefined){return typeof a?.id==="string"&&a.id.startsWith("legal_v1_")}
 type FormattedLegal={amount:string;currency:string;sign:string;start:string;end:string};
 export function legalTemplateValues(f:LegalForm,ctx:LegalContext,formatted:FormattedLegal){
@@ -165,7 +167,9 @@ export function legalTemplateValues(f:LegalForm,ctx:LegalContext,formatted:Forma
   "شرایط تحویل":fill(f.delivery_terms),"مهلت پذیرش":duration(f.acceptance_days,"روز کاری"),"دوره تضمین":duration(f.guarantee_months,"ماه"),"تضمین‌ها":fill(f.performance_security),
   "کسور بیمه":pct(f.insurance_percent),"مالیات ارزش افزوده":fill(f.vat_mode),"تغییر مقادیر":fill(f.change_terms),"وجه التزام":fill(f.delay_penalty),
   "حل اختلاف":f.dispute_terms?.trim()||"مراجع قضایی صالح طبق قانون ایران؛ داوری صرفاً در صورت توافق کتبی معتبر و تعیین مرجع، موضوع، روش انتخاب و سایر شرایط لازم",
-  "شرایط تکمیلی":fill(f.description)
+  "شرایط تکمیلی":fill(f.description),
+  "تعهدات اختصاصی موضوع":subjectObligations(f,ctx.technicalObligations).join("\n"),
+  "شرایط خصوصی تکمیلی":fill(f.private_conditions)
  };
 }
 export type LegalField=keyof ReturnType<typeof legalTemplateValues>;
@@ -183,7 +187,7 @@ export function validTemplateClauses(value:unknown):value is TemplateClause[]{
  }
  return value.some(a=>a.enabled&&!a.id.startsWith("legal_v1_appendix"))&&new TextEncoder().encode(JSON.stringify(value)).length<450000;
 }
-export function generateLegalArticles(f:LegalForm,ctx:LegalContext={},formatted:FormattedLegal,symbolic=false):LegalArticle[]{
+export function generateLegalArticles(f:LegalForm,ctx:LegalContext={},formatted:FormattedLegal,symbolic=false,revision=LEGAL_CONTENT_REVISION):LegalArticle[]{
  const p=legalProfile(f.contract_type),B=p.buyer,S=p.seller;
  const values=legalTemplateValues(f,ctx,formatted),slot=(key:LegalField)=>symbolic?"{{"+key+"}}":values[key];
  const parties=slot("طرف اول")+"\n"+slot("طرف دوم");
@@ -215,7 +219,63 @@ export function generateLegalArticles(f:LegalForm,ctx:LegalContext={},formatted:
   ["particular","شرایط اختصاصی و نسخ قرارداد",["شرایط تکمیلی: "+slot("شرایط تکمیلی")+". متن و پیوست‌های امضاشده مجموعه توافق طرفین هستند؛ اصلاح مؤثر با سند معتبر انجام می‌شود.","عدم اعمال فوری حق به خودی خود اسقاط آن نیست. اعتبار هر بند در چارچوب قانون سنجیده می‌شود و در صورت امکان، بی‌اعتباری یک بند به سایر مفاد مستقل سرایت نمی‌کند. تعداد نسخ متحدالمتن و فهرست پیوست‌های امضاشده در زمان امضا درج شود."]],
   ...p.annex.map(([title,columns],i):[string,string,string[]]=>["appendix"+i,"پیوست "+(i+1)+" — "+title,[columns,"........................................................................................","........................................................................................","تاریخ و تأیید نمایندگان طرفین: "+missing]])
  ];
+ // Keep revision 1 available for stored drafts and for a three-way merge of company templates.
+ if(revision>=2){
+  const get=(id:string)=>arr.find(x=>x[0]===id)!;
+  const seller=get("seller");seller[1]="تعهدات عمومی "+S;
+  seller[2].push(...generalObligations(f.contract_type,S));
+  arr.splice(arr.indexOf(seller)+1,0,["seller_specific","تعهدات اختصاصی "+S,[
+   "تعهدات زیر برای موضوع همین قرارداد تعیین شده و قبل از امضا قابل تکمیل یا اصلاح است. حدود تعهد باید با شرح، مشخصات فنی، فهرست اقلام و مدارک پذیرش منطبق باشد.",
+   slot("تعهدات اختصاصی موضوع")
+  ]]);
+  get("parties")[2].push(
+   "طرفین شماره ثبت، شناسه، مجوز لازم، مدارک نمایندگی و نشانی ابلاغ را حسب ماهیت معامله کنترل و تغییرات مؤثر را کتبی اعلام می‌کنند. اهلیت، قصد و رضایت، معین بودن موضوع و مشروعیت جهت در چارچوب مواد ۱۰، ۱۹۰ و قواعد عمومی قانون مدنی رعایت شود."
+  );
+  get("documents")[2].push(
+   "اگر معامله مشمول الگوها یا مقررات آمره عمومی است، ترتیب سند حاکم و محدوده مجاز شرایط خصوصی طبق همان ضابطه اعمال می‌شود؛ اولویت‌گذاری قراردادی نمی‌تواند تکلیف قانونی یا اولویت الزامی موافقتنامه و شرایط عمومی را تغییر دهد.",
+   "برای الزامات منتقل‌شده از قرارداد مادر، شماره سند، نسخه و بند دقیق، مسئول انجام، مهلت و اثر تخلف ثبت گردد؛ پیوست پنهان یا ارجاع کلی بدون دسترسی و تعیین محدوده مبنای تحمیل نامحدود مسئولیت نیست."
+  );
+  get("payment")[2].push("صورتحساب یا صورت‌وضعیت باید مقادیر، مبنای قیمت، مستند تحویل و تغییرات مصوب، مالیات حسب شمول و کسورات مجاز را تفکیک کند. دریافت، بررسی، اعتراض و پرداخت مستند شود؛ پرداخت‌های موقت با تسویه نهایی و کارکرد قطعی یکسان نیست.");
+  get("buyer")[2].push("طرف اول نماینده صاحب اختیار، مهلت بررسی و مدارک لازم برای قبول را معرفی کرده و مانع یا تغییر در تعهدات خود را اعلام کند. مسئولیت هزینه یا تأخیر ناشی از تأمین‌نشدن پیش‌شرط‌های در تعهد طرف اول مطابق سببیت، سند حاکم و شرایط معتبر رسیدگی شود.");
+  get("law")[2].push("در صورت شمول ماده ۱۳ قانون کار، واگذارنده کار رعایت تکالیف کارفرمایی نسبت به کارکنان پیمانکار را شرط می‌کند و مطالبات کارگران و آثار تسویه برخلاف ترتیب قانونی از جمله مهلت ۴۵ روز پس از تحویل موقت حسب مورد بررسی می‌شود. در ماده ۳۸ قانون تأمین اجتماعی، پنج درصد و آخرین قسط، نگهداشت قانونی در موارد مشمول است، نه نرخ قطعی حق بیمه. در پیمان‌های کارگاه ثابت واجد شرایط تبصره ۲، مبنای فهرست و بازرسی کارگاه بررسی شود؛ خرید صرف یا اجاره صرف به‌خودی‌خود مشمول هر ضریب بیمه‌ای فرض نمی‌شود.");
+  get("tax")[2].push("قانون مالیات بر ارزش افزوده مصوب ۱۴۰۰ و اصلاحات آن، از جمله مواد ۵ و ۹، و مقررات سامانه مؤدیان در زمان معامله ملاک‌اند. وضعیت معافیت، مأخذ، نرخ معتبر و صورتحساب قانونی با تفکیک اقلام مشمول و غیرمشمول احراز شود؛ نرخ ثابت سالانه در الگو تحمیل نمی‌شود.");
+  get("delay")[2].push("خسارت و وجه التزام باید با رعایت مواد ۲۲۱، ۲۲۶، ۲۲۷، ۲۲۹ و ۲۳۰ قانون مدنی و ضوابط الزامی خاص، تعهد مورد نقض، انتساب، موعد، مبلغ یا روش محاسبه و موارد استثنا را مشخص نماید. تأخیرات همزمان، مجاز و غیرمجاز به طور مستند تفکیک شوند.");
+  get("dispute")[2].push("داوری در صورت توافق معتبر مطابق مواد مربوط قانون آیین دادرسی مدنی از جمله ماده ۴۵۴، با تعیین موضوع و سازوکار داوری و رعایت اصل ۱۳۹ قانون اساسی و ماده ۴۵۷ آن قانون در موارد اموال عمومی و دولتی انجام می‌شود. اختلاف در یک تعهد نافی تکالیف غیرمتنازع نیست مگر منع قانونی یا قرارداد معتبر.");
+  const privateArticle:typeof arr[number]=["private","شرایط خصوصی قرارداد",[
+    "شرایط زیر در تکمیل قرارداد و در حدود مقررات حاکم و توافق معتبر است؛ موارد نامربوط باید صریحاً غیرمشمول و سایر موارد با مقدار، موعد، مسئول و مدارک روشن تکمیل شوند.",
+    ...privateConditionLines(f.contract_type),
+    "شرایط خصوصی تکمیلی خاص این قرارداد: "+slot("شرایط خصوصی تکمیلی"),
+    "شماره و تاریخ بخشنامه‌ها و استانداردهای حاکم، تاریخ مبنای احراز شمول، مرجع تصویب، پیوست‌ها و امضای طرفین: ...................."
+  ]];
+  const particular=get("particular");particular[1]="شرایط تکمیلی، اعتبار و نسخ قرارداد";
+  arr.splice(arr.indexOf(particular),0,privateArticle);
+  const regulatory=executionRegulatoryReview(f.contract_type);
+  if(regulatory.length)arr.splice(arr.indexOf(privateArticle),0,["regulatory","کنترل انطباق با شرایط عمومی پیمان و بخشنامه‌های مرتبط",regulatory]);
+ }
  return arr.map(([id,title,lines])=>{const text=lines.join("\n");return {id:"legal_v1_"+id,title,text,defaultText:text,enabled:true,suggestions:[{label:"متن پیشنهادی اختصاصی این تیپ",text}]};});
+}
+/** Upgrade the company default only in memory. Stored contracts continue using their own snapshots.
+ * Compare each old symbolic clause with the revision-1 original: retain company edits and ordering,
+ * upgrade untouched fields, and add required new sections without overwriting other custom content. */
+export function upgradeCompanyTemplate(f:LegalForm,formatted:FormattedLegal,custom:TemplateClause[]|null):TemplateClause[]|null{
+ if(!custom)return null;
+ if(custom.some(a=>a.id==="legal_v1_seller_specific")&&custom.some(a=>a.id==="legal_v1_private"))return custom;
+ const old=generateLegalArticles(f,{},formatted,true,1),next=generateLegalArticles(f,{},formatted,true,2);
+ const compact=(a:LegalArticle):TemplateClause=>({id:a.id,title:a.title,text:a.text,enabled:a.enabled});
+ const rows=custom.map(a=>{
+  const before=old.find(x=>x.id===a.id),after=next.find(x=>x.id===a.id);
+  if(!before||!after)return {...a};
+  return {...a,title:a.title===before.title?after.title:a.title,text:a.text===before.text?after.text:a.text};
+ });
+ for(const a of next){
+  if(old.some(x=>x.id===a.id)||rows.some(x=>x.id===a.id))continue;
+  const index=next.indexOf(a);
+  const preceding=next.slice(0,index).reverse().find(x=>rows.some(r=>r.id===x.id));
+  const following=next.slice(index+1).find(x=>rows.some(r=>r.id===x.id));
+  const at=preceding?rows.findIndex(r=>r.id===preceding.id)+1:following?rows.findIndex(r=>r.id===following.id):rows.length;
+  rows.splice(at,0,compact(a));
+ }
+ return rows;
 }
 export function legalReviewMissing(f:LegalForm):string[]{
  const fields:[keyof LegalForm,string][]=[["title","موضوع"],["scope","حدود دقیق تعهد"],["location","محل تحویل/اجرا"],["amount","مبلغ"],["sign_date","تاریخ انعقاد"],["start_date","تاریخ شروع"],["end_date","تاریخ پایان"],["employer_signer","نام و سمت امضاکننده طرف اول"],["counterparty_signer","نام و سمت امضاکننده طرف دوم"],["payment_days","مهلت پرداخت"],["advance_percent","پیش‌پرداخت (صفر یا درصد)"],["retention_percent","سپرده حسن انجام (صفر یا درصد)"],["guarantee_months","دوره تضمین"],["acceptance_days","مهلت پذیرش"],["performance_security","شرایط تضمین (یا عدم توافق)"],["delay_penalty","وجه التزام (یا عدم توافق)"],["change_terms","چهارچوب تغییرات"],["delivery_terms","مسئولیت‌های تحویل/اجرا"]];

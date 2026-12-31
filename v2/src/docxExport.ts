@@ -2,27 +2,47 @@ export { saveDocx } from "./platform/documents";
 const encoder = new TextEncoder();
 const xml = (value: string) => value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
 
-type ParagraphOptions = { bold?: boolean; size?: number; align?: "right" | "center" | "left" | "both"; before?: number; after?: number; keep?: boolean; fill?: string; bottomBorder?: string };
-function paragraph(value: string, options: ParagraphOptions = {}) {
-  const align = options.align || "both";
-  const text = value.split(/\r?\n/).map((part, index) =>
-    (index ? "<w:r><w:br/></w:r>" : "") +
-    (part ? "<w:r><w:rPr>" +
-      "<w:rFonts w:ascii=\"B Nazanin\" w:hAnsi=\"B Nazanin\" w:eastAsia=\"B Nazanin\" w:cs=\"B Nazanin\"/>" +
-      (options.bold ? "<w:b/><w:bCs/>" : "") +
-      "<w:sz w:val=\"" + Math.min(options.size || 28, 40) + "\"/><w:szCs w:val=\"" + Math.min(options.size || 28, 40) + "\"/><w:rtl/>" +
-      "</w:rPr><w:t xml:space=\"preserve\">" + xml(part) + "</w:t></w:r>" : "")
-  ).join("");
-  return "<w:p><w:pPr><w:bidi/><w:jc w:val=\"" + align + "\"/><w:spacing w:before=\"" + (options.before||0) + "\" w:after=\"" + (options.after??100) + "\" w:line=\"360\" w:lineRule=\"auto\"/>" + (options.fill ? "<w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"" + options.fill + "\"/>" : "") + (options.bottomBorder ? "<w:pBdr><w:bottom w:val=\"single\" w:sz=\"10\" w:space=\"5\" w:color=\"" + options.bottomBorder + "\"/></w:pBdr>" : "") + (options.keep ? "<w:keepNext/><w:keepLines/>" : "") + "<w:widowControl/></w:pPr>" + text + "</w:p>";
+// Explicit WordprocessingML direction, fonts and schema-ordered properties. Tahoma is
+// a standard Windows Persian-capable font; proper cs/rtl settings remove dependency
+// on optional B Nazanin fonts. Use logical start with bidi (rather than physical
+// right, which some Word-compatible editors mirror a second time).
+const WORD_NS="http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+const PAGE_W=11906,MARGIN=1080,CONTENT_W=PAGE_W-2*MARGIN;
+const FONT='<w:rFonts w:ascii="Tahoma" w:hAnsi="Tahoma" w:eastAsia="Tahoma" w:cs="Tahoma"/>';
+type ParagraphOptions={bold?:boolean;size?:number;align?:"right"|"center"|"left"|"both";before?:number;after?:number;keep?:boolean;fill?:string;bottomBorder?:string;pageBreak?:boolean;color?:string;style?:string};
+const clean=(s:string)=>s.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,"");
+function run(value:string,options:ParagraphOptions={},rtl=true){
+ const size=Math.min(options.size??24,40);
+ return '<w:r><w:rPr>'+FONT+(options.bold?'<w:b/><w:bCs/>':'')+(options.color?'<w:color w:val="'+options.color+'"/>':'')+
+ '<w:sz w:val="'+size+'"/><w:szCs w:val="'+size+'"/><w:rtl w:val="'+(rtl?'1':'0')+'"/><w:cs w:val="'+(rtl?'1':'0')+'"/><w:lang w:val="'+(rtl?'fa-IR':'en-US')+'" w:bidi="fa-IR"/></w:rPr><w:t xml:space="preserve">'+xml(clean(value))+'</w:t></w:r>';
 }
-function table(rows: string[][], widths: number[], boldFirst = false) {
-  const borders = "<w:tblBorders><w:top w:val=\"single\" w:sz=\"7\" w:color=\"9EAAA7\"/><w:left w:val=\"single\" w:sz=\"7\" w:color=\"9EAAA7\"/><w:bottom w:val=\"single\" w:sz=\"7\" w:color=\"9EAAA7\"/><w:right w:val=\"single\" w:sz=\"7\" w:color=\"9EAAA7\"/><w:insideH w:val=\"single\" w:sz=\"5\" w:color=\"D2DADD\"/><w:insideV w:val=\"single\" w:sz=\"5\" w:color=\"D2DADD\"/></w:tblBorders>";
-  const grid = "<w:tblGrid>" + widths.map(w => "<w:gridCol w:w=\"" + w + "\"/>").join("") + "</w:tblGrid>";
-  const body = rows.map((row, rowIndex) => "<w:tr><w:trPr><w:cantSplit/></w:trPr>" + row.map((value, i) =>
-    "<w:tc><w:tcPr><w:tcW w:w=\"" + (widths[i] || 4500) + "\" w:type=\"dxa\"/><w:vAlign w:val=\"center\"/><w:tcMar><w:top w:w=\"100\" w:type=\"dxa\"/><w:bottom w:w=\"100\" w:type=\"dxa\"/><w:start w:w=\"140\" w:type=\"dxa\"/><w:end w:w=\"140\" w:type=\"dxa\"/></w:tcMar>" + (rowIndex % 2 === 0 ? "<w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"F1F5F7\"/>" : "") + "</w:tcPr>" +
-    paragraph(value, { bold: boldFirst && i === 0, size: 28, align: "right", after: 70 }) + "</w:tc>"
-  ).join("") + "</w:tr>").join("");
-  return "<w:tbl><w:tblPr><w:tblW w:w=\"0\" w:type=\"auto\"/><w:bidiVisual/>" + borders + "</w:tblPr>" + grid + body + "</w:tbl>";
+function runs(value:string,options:ParagraphOptions={}){
+ // Keep complete Latin/numeric references together (e.g. GHP-405-163, ۱۴۰۵/۰۸/۲۴).
+ // Persian words and surrounding punctuation remain in a Persian run.
+ return value.split(/(\b[A-Za-z][A-Za-z0-9]*(?:[-./_][A-Za-z0-9]+)*|[0-9۰-۹٠-٩]+(?:[.,/٬٫:%-][0-9۰-۹٠-٩]+)*)/g).filter(Boolean)
+  .map(part=>run(part,options,!/^[A-Za-z0-9۰-۹٠-٩]/.test(part))).join("");
+}
+function paragraph(value:string,options:ParagraphOptions={}){
+ const content=value.split(/\r?\n/).map((line,i)=>(i?'<w:r><w:br/></w:r>':'')+runs(line,options)).join("");
+ const borders=options.bottomBorder?'<w:pBdr><w:bottom w:val="single" w:sz="6" w:space="5" w:color="'+options.bottomBorder+'"/></w:pBdr>':'';
+ return '<w:p><w:pPr>'+(options.style?'<w:pStyle w:val="'+options.style+'"/>':'')+(options.keep?'<w:keepNext/><w:keepLines/>':'')+
+ (options.pageBreak?'<w:pageBreakBefore/>':'')+'<w:widowControl/>'+borders+(options.fill?'<w:shd w:val="clear" w:color="auto" w:fill="'+options.fill+'"/>':'')+
+ '<w:bidi w:val="1"/><w:spacing w:before="'+(options.before??0)+'" w:after="'+(options.after??100)+'" w:line="280" w:lineRule="auto"/><w:jc w:val="'+(options.align==="left"?"end":options.align==="center"?"center":options.align==="both"?"both":"start")+'"/>'+
+ '<w:rPr>'+FONT+'<w:sz w:val="'+(options.size??24)+'"/><w:szCs w:val="'+(options.size??24)+'"/><w:rtl/><w:lang w:val="fa-IR" w:bidi="fa-IR"/></w:rPr></w:pPr>'+content+'</w:p>';
+}
+function widthsFor(n:number,total=CONTENT_W){return Array.from({length:n},(_,i)=>i===n-1?total-Math.floor(total/n)*(n-1):Math.floor(total/n));}
+function table(rows:string[][],widths:number[],kind:"meta"|"appendix"|"signature"|"header"="meta"){
+ const header=kind==="header",sig=kind==="signature",annex=kind==="appendix";
+ const border=(edge:string,visible:boolean)=>'<w:'+edge+' w:val="'+(visible?'single':'nil')+'"'+(visible?' w:sz="5" w:color="A9B8BF"':'')+'/>';
+ const borders='<w:tblBorders>'+["top","left","bottom","right","insideH","insideV"].map(edge=>border(edge,!header||edge==="bottom")).join("")+'</w:tblBorders>';
+ const total=widths.reduce((a,b)=>a+b,0);
+ const grid='<w:tblGrid>'+widths.map(w=>'<w:gridCol w:w="'+w+'"/>').join("")+'</w:tblGrid>';
+ const body=rows.map((row,rowIndex)=>'<w:tr><w:trPr><w:cantSplit/>'+(annex&&rowIndex===0?'<w:tblHeader/>':'')+(sig?'<w:trHeight w:val="1050" w:hRule="atLeast"/>':'')+'</w:trPr>'+
+  widths.map((width,i)=>'<w:tc><w:tcPr><w:tcW w:w="'+width+'" w:type="dxa"/>'+
+   ((annex&&rowIndex===0)?'<w:shd w:val="clear" w:fill="E9EFF3"/>':!header&&!sig&&rowIndex%2===0?'<w:shd w:val="clear" w:fill="F5F7F8"/>':'')+
+   '<w:tcMar><w:top w:w="95" w:type="dxa"/><w:left w:w="100" w:type="dxa"/><w:bottom w:w="95" w:type="dxa"/><w:right w:w="100" w:type="dxa"/></w:tcMar><w:vAlign w:val="'+(sig?'top':'center')+'"/></w:tcPr>'+
+   paragraph(row[i]??"",{bold:annex&&rowIndex===0,size:header?19:annex?20:23,align:sig?"center":"right",after:40,keep:false})+'</w:tc>').join("")+'</w:tr>').join("");
+ return '<w:tbl><w:tblPr><w:bidiVisual w:val="1"/><w:tblW w:w="'+total+'" w:type="dxa"/><w:jc w:val="start"/>'+borders+'<w:tblLayout w:type="fixed"/></w:tblPr>'+grid+body+'</w:tbl>';
 }
 function crc32(bytes: Uint8Array) {
   let crc = -1;
@@ -66,95 +86,73 @@ export function buildContractDocx(markup: string): Blob {
   const root = parsed.querySelector(".contract-document") || parsed.body;
   // Detached DOM nodes do not reliably include <br> line breaks in innerText.
   root.querySelectorAll(".doc-head br, .signature br").forEach(br => br.replaceWith("\n"));
-  const content: string[] = [];
-  const addNode = (node: Element) => {
-    const el = node as HTMLElement;
-    if (el.classList.contains("doc-head")) {
-      const cells = Array.from(el.children).map(x => x.textContent || "");
-      if (cells.length >= 2) content.push(table([[cells[0], cells[1]]], [4500, 4500]));
-      else content.push(paragraph(el.textContent || "", { size: 26 }));
-      return;
-    }
-    if (el.classList.contains("doc-title")) {
-      content.push(paragraph(el.textContent || "", { bold: true, size: 28, align: "center", before: 120, after: 180, keep: true }));
-      return;
-    }
-    if (el.classList.contains("meta")) {
-      const rows = Array.from(el.querySelectorAll("tr")).map(tr => Array.from(tr.querySelectorAll("td,th")).map(td => td.textContent?.trim() || ""));
-      if (rows.length) content.push(table(rows, [4500, 4500]));
-      return;
-    }
-    if (el.classList.contains("preamble")) {
-      content.push(paragraph(el.textContent || "", { size: 28, after: 140 }));
-      return;
-    }
-    if (el.classList.contains("article")) {
-      const heading = el.querySelector("h2");
-      if (heading) content.push(paragraph(heading.textContent || "", { bold: true, size: 28, align: "right", before: 180, after: 120, keep: true, fill: "EAF1F4", bottomBorder: "6B8C85" }));
-      el.querySelectorAll(".article-body p, .article-body li").forEach(p => { const sub = p.classList.contains("subheading"); content.push(paragraph(p.textContent || "", { bold: sub, size: 28, before: sub ? 100 : 0, after: sub ? 70 : 90, keep: sub })); });
-      if (!el.querySelector(".article-body p, .article-body li")) {
-        const body = el.querySelector(".article-body");
-        if (body?.textContent?.trim()) content.push(paragraph(body.textContent.trim(), { size: 28, after: 90 }));
+  const content:string[]=[];
+  const headNode=root.querySelector(".doc-head"),hasHeader=!!headNode;
+  const headCells=Array.from(headNode?.children||[]).map(x=>x.textContent?.trim()||"");
+  const docTitle=root.querySelector(".doc-title")?.textContent?.trim()||"قرارداد";
+  const projectRow=Array.from(root.querySelectorAll(".meta tr")).find(tr=>Array.from(tr.querySelectorAll("td,th")).some(td=>/^\s*پروژه\s*[:：]/.test(td.textContent||"")));
+  const projectName=Array.from(projectRow?.querySelectorAll("td,th")||[]).find(td=>/^\s*پروژه\s*[:：]/.test(td.textContent||""))?.textContent?.replace(/^\s*پروژه\s*[:：]\s*/,"").trim()||"";
+  const headCompany=(headCells[0]||"").split(/\r?\n/)[0].trim().replace(/^\.+$/,"");
+  const addNode=(node:Element)=>{
+   const el=node as HTMLElement;
+   if(el.classList.contains("doc-head"))return; // actual running header; no duplicated cover table
+   if(el.classList.contains("doc-title")){content.push(paragraph(el.textContent||"",{bold:true,size:32,align:"center",before:130,after:240,keep:true,style:"Title",color:"243643"}));return;}
+   if(el.classList.contains("meta")){
+    const rows=Array.from(el.querySelectorAll("tr")).map(tr=>Array.from(tr.querySelectorAll("td,th")).map(td=>td.textContent?.trim()||""));
+    if(rows.length)content.push(table(rows,widthsFor(Math.max(...rows.map(r=>r.length)))));return;
+   }
+   if(el.classList.contains("preamble")){content.push(paragraph(el.textContent||"",{bold:true,size:23,after:140,before:90,color:"805324"}));return;}
+   if(el.classList.contains("article")){
+    const heading=el.querySelector("h2");
+    if(heading)content.push(paragraph(heading.textContent||"",{bold:true,size:26,before:200,after:110,keep:true,style:"Heading1",fill:"EDF2F5",bottomBorder:"A2B2BA",color:"243643"}));
+    const blocks=el.querySelectorAll(".article-body p, .article-body li");
+    blocks.forEach(p=>{const sub=p.classList.contains("subheading");content.push(paragraph(p.textContent||"",{bold:sub,size:24,before:sub?100:0,after:sub?70:75,keep:sub}));});
+    if(!blocks.length){const body=el.querySelector(".article-body");if(body?.textContent?.trim())content.push(paragraph(body.textContent.trim(),{size:24}));}
+    return;
+   }
+   if(el.classList.contains("signatures")){
+    const cells=Array.from(el.querySelectorAll(".signature")).map(x=>x.textContent||"");
+    if(cells.length){content.push(paragraph("محل امضا و مهر طرفین",{bold:true,keep:true,before:220,after:120}));content.push(table([cells],widthsFor(cells.length),"signature"));}
+    return;
+   }
+   if(el.classList.contains("appendix")){
+    const heading=el.querySelector("h2");
+    content.push(paragraph(heading?.textContent||"پیوست",{bold:true,size:28,align:"center",after:200,keep:true,pageBreak:true,style:"Heading1",bottomBorder:"A2B2BA"}));
+    const lines=Array.from(el.querySelectorAll("p,li")).map(p=>p.textContent||"");
+    // Convert the generated pipe-delimited schedules into real right-to-left Word
+    // tables; keep ordinary/custom prose and any nonmatching rows intact.
+    for(let i=0;i<lines.length;i++){
+     const line=lines[i],cols=line.split("|").map(x=>x.trim());
+     if(cols.length>=2&&cols.length<=9&&cols.every(Boolean)){
+      const rows=[cols];let j=i+1;
+      for(;j<lines.length;j++){
+       const next=lines[j].trim(),cells=next.split("|").map(x=>x.trim());
+       if(/^\.{5,}$/.test(next))rows.push(cols.map(()=>""));
+       else if(cells.length===cols.length)rows.push(cells);
+       else break;
       }
-      return;
+      if(rows.length>1){content.push(table(rows,widthsFor(cols.length),"appendix"));i=j-1;continue;}
+     }
+     content.push(paragraph(line,{size:23,after:95}));
     }
-    if (el.classList.contains("signatures")) {
-      const cells = Array.from(el.querySelectorAll(".signature")).map(x => x.textContent || "");
-      if (cells.length) content.push(table([cells], cells.map(() => Math.floor(9000 / cells.length))));
-      return;
-    }
-    if (el.classList.contains("appendix")) {
-      content.push("<w:p><w:pPr><w:pageBreakBefore/><w:bidi/></w:pPr></w:p>");
-      const heading = el.querySelector("h2");
-      if (heading) content.push(paragraph(heading.textContent || "پیوست", { bold: true, size: 28, align: "center", after: 180, keep: true, fill: "EAF1F4", bottomBorder: "6B8C85" }));
-      el.querySelectorAll("p,li").forEach(p => content.push(paragraph(p.textContent || "", { size: 28, after: 70 })));
-      return;
-    }
-    if (el.tagName === "STYLE" || el.tagName === "SCRIPT") return;
-    if (el.textContent?.trim()) content.push(paragraph(el.textContent.trim(), { size: 28 }));
+    return;
+   }
+   if(el.tagName!=="STYLE"&&el.tagName!=="SCRIPT"&&el.textContent?.trim())content.push(paragraph(el.textContent.trim()));
   };
-
   Array.from(root.children).forEach(addNode);
-
-  const headNode = root.querySelector(".doc-head");
-  const headerMeta = headNode?.children[1]?.textContent?.trim() || "";
-  const contractNumber = (headerMeta.match(/شماره\s*:\s*([\s\S]*?)\s*تاریخ\s*:/)?.[1] || "....................").trim();
-  const contractDate = (headerMeta.match(/تاریخ\s*:\s*([\s\S]*)/)?.[1] || "....................").trim();
-  const projectLabel = /^\s*پروژه\s*[:：]\s*/;
-  const projectCell = Array.from(root.querySelectorAll(".meta td")).find(td => projectLabel.test(td.textContent || ""));
-  const projectName = (projectCell?.textContent || "").replace(projectLabel, "").trim().replace(/^\.+$/, "");
-  const headerText = (value: string, size: number, bold = false) => "<w:r><w:rPr><w:rFonts w:ascii=\"B Nazanin\" w:hAnsi=\"B Nazanin\" w:eastAsia=\"B Nazanin\" w:cs=\"B Nazanin\"/>" + (bold ? "<w:b/><w:bCs/>" : "") + "<w:sz w:val=\"" + size + "\"/><w:szCs w:val=\"" + size + "\"/><w:rtl/></w:rPr><w:t xml:space=\"preserve\">" + xml(value) + "</w:t></w:r>";
-  const headerP = (value: string, align: string, size: number, bold = false) => value.split(/\r?\n/).map(line => "<w:p><w:pPr><w:bidi/><w:jc w:val=\"" + align + "\"/><w:spacing w:after=\"20\"/></w:pPr>" + (line ? headerText(line, size, bold) : "") + "</w:p>").join("");
-  const headerXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
-    '<w:hdr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">' +
-    '<w:tbl><w:tblPr><w:tblW w:w="9000" w:type="dxa"/><w:tblLayout w:type="fixed"/><w:tblBorders><w:top w:val="nil"/><w:left w:val="nil"/><w:bottom w:val="single" w:sz="12" w:color="526A63"/><w:right w:val="nil"/><w:insideH w:val="nil"/><w:insideV w:val="nil"/></w:tblBorders></w:tblPr><w:tblGrid><w:gridCol w:w="3000"/><w:gridCol w:w="3000"/><w:gridCol w:w="3000"/></w:tblGrid>' +
-    '<w:tr><w:tc><w:tcPr><w:tcW w:w="3000" w:type="dxa"/><w:vAlign w:val="center"/></w:tcPr>' + headerP(headerMeta ? "شماره: " + contractNumber + "\nتاریخ: " + contractDate : "", "left", 24) + '</w:tc>' +
-    '<w:tc><w:tcPr><w:tcW w:w="3000" w:type="dxa"/><w:vAlign w:val="center"/></w:tcPr>' + headerP(projectName, "center", 40, true) + '</w:tc>' +
-    '<w:tc><w:tcPr><w:tcW w:w="3000" w:type="dxa"/><w:vAlign w:val="center"/></w:tcPr>' + headerP("", "right", 24) + '</w:tc></w:tr></w:tbl></w:hdr>';
-
-  const footerXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
-    '<w:ftr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">' +
-    '<w:p><w:pPr><w:bidi/><w:jc w:val="center"/><w:pBdr><w:top w:val="single" w:sz="6" w:color="B8C3C0" w:space="6"/></w:pBdr></w:pPr>' +
-    '<w:r><w:rPr><w:rFonts w:ascii="B Nazanin" w:hAnsi="B Nazanin" w:cs="B Nazanin"/><w:sz w:val="20"/><w:szCs w:val="20"/><w:rtl/></w:rPr><w:t xml:space="preserve">صفحه </w:t></w:r>' +
-    '<w:r><w:fldChar w:fldCharType="begin" w:dirty="true"/></w:r><w:r><w:instrText xml:space="preserve"> PAGE </w:instrText></w:r>' +
-    '<w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>1</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r>' +
-    '<w:r><w:t xml:space="preserve"> از </w:t></w:r><w:r><w:fldChar w:fldCharType="begin" w:dirty="true"/></w:r><w:r><w:instrText xml:space="preserve"> NUMPAGES </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>1</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r>' +
-    '</w:p></w:ftr>';
-
-  const documentXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
-    '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
-    '<w:body>' + content.join("") +
-    '<w:sectPr>' + (headerMeta || projectName ? '<w:headerReference w:type="default" r:id="rIdHeader"/>' : '') + '<w:footerReference w:type="default" r:id="rIdFooter"/>' +
-    '<w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1500" w:right="1050" w:bottom="1250" w:left="1050" w:header="520" w:footer="520" w:gutter="0"/><w:pgNumType w:start="1"/><w:bidi/></w:sectPr>' +
-    '</w:body></w:document>';
-
-  const stylesXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
-    '<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">' +
-    '<w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="B Nazanin" w:hAnsi="B Nazanin" w:eastAsia="B Nazanin" w:cs="B Nazanin"/><w:lang w:val="fa-IR" w:bidi="fa-IR"/><w:sz w:val="28"/><w:szCs w:val="28"/></w:rPr></w:rPrDefault>' +
-    '<w:pPrDefault><w:pPr><w:bidi/><w:jc w:val="both"/><w:spacing w:line="330" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>' +
-    '<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/><w:rPr><w:rFonts w:ascii="B Nazanin" w:hAnsi="B Nazanin" w:cs="B Nazanin"/><w:sz w:val="28"/><w:szCs w:val="28"/></w:rPr></w:style>' +
-    '</w:styles>';
-
+  const headerTitle=[headCompany,projectName&&!/^\.+$/.test(projectName)?"پروژه: "+projectName:""].filter(Boolean).join("\n")||docTitle;
+  const headerXml='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:hdr xmlns:w="'+WORD_NS+'">'+
+   table([[headerTitle,headCells[1]||docTitle]], [Math.floor(CONTENT_W*.60),CONTENT_W-Math.floor(CONTENT_W*.60)],"header")+'</w:hdr>';
+  const footerField=(name:string)=>'<w:r><w:fldChar w:fldCharType="begin" w:dirty="true"/></w:r><w:r><w:instrText xml:space="preserve"> '+name+' </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r>'+run("1",{size:19},false)+'<w:r><w:fldChar w:fldCharType="end"/></w:r>';
+  const footerXml='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:ftr xmlns:w="'+WORD_NS+'"><w:p><w:pPr><w:pBdr><w:top w:val="single" w:sz="5" w:color="A2B2BA" w:space="6"/></w:pBdr><w:bidi w:val="1"/><w:spacing w:before="70" w:after="0"/><w:jc w:val="center"/></w:pPr>'+run("صفحه ",{size:19})+footerField("PAGE")+run(" از ",{size:19})+footerField("NUMPAGES")+'</w:p></w:ftr>';
+  const documentXml='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="'+WORD_NS+'" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:body>'+content.join("")+
+   '<w:sectPr>'+(hasHeader?'<w:headerReference w:type="default" r:id="rIdHeader"/>':'')+'<w:footerReference w:type="default" r:id="rIdFooter"/><w:pgSz w:w="'+PAGE_W+'" w:h="16838"/><w:pgMar w:top="1600" w:right="'+MARGIN+'" w:bottom="1350" w:left="'+MARGIN+'" w:header="450" w:footer="500" w:gutter="0"/><w:pgNumType w:start="1"/><w:bidi w:val="1"/></w:sectPr></w:body></w:document>';
+  const baseR='<w:rPr>'+FONT+'<w:sz w:val="24"/><w:szCs w:val="24"/><w:rtl/><w:lang w:val="fa-IR" w:bidi="fa-IR"/></w:rPr>';
+  const baseP='<w:pPr><w:widowControl/><w:bidi w:val="1"/><w:spacing w:line="280" w:lineRule="auto"/><w:jc w:val="start"/></w:pPr>';
+  const stylesXml='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles xmlns:w="'+WORD_NS+'"><w:docDefaults><w:rPrDefault>'+baseR+'</w:rPrDefault><w:pPrDefault>'+baseP+'</w:pPrDefault></w:docDefaults>'+
+   '<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/>'+baseP+baseR+'</w:style>'+
+   '<w:style w:type="paragraph" w:styleId="Title"><w:name w:val="Title"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:qFormat/><w:pPr><w:keepNext/><w:keepLines/><w:bidi/><w:jc w:val="center"/></w:pPr><w:rPr>'+FONT+'<w:b/><w:bCs/><w:sz w:val="32"/><w:szCs w:val="32"/><w:rtl/></w:rPr></w:style>'+
+   '<w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:qFormat/><w:pPr><w:keepNext/><w:keepLines/><w:bidi/><w:jc w:val="start"/><w:outlineLvl w:val="0"/></w:pPr><w:rPr>'+FONT+'<w:b/><w:bCs/><w:sz w:val="26"/><w:szCs w:val="26"/><w:rtl/></w:rPr></w:style></w:styles>';
   const files = [
     { name: "[Content_Types].xml", data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/word/settings.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml"/><Override PartName="/word/header1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/><Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/></Types>' },
     { name: "_rels/.rels", data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdOffice" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>' },
@@ -162,7 +160,7 @@ export function buildContractDocx(markup: string): Blob {
     { name: "word/header1.xml", data: headerXml },
     { name: "word/footer1.xml", data: footerXml },
     { name: "word/styles.xml", data: stylesXml },
-    { name: "word/settings.xml", data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:settings xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:updateFields w:val="true"/></w:settings>' },
+    { name: "word/settings.xml", data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:settings xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:defaultTabStop w:val="720"/><w:updateFields w:val="true"/></w:settings>' },
     { name: "word/_rels/document.xml.rels", data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdHeader" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/header" Target="header1.xml"/><Relationship Id="rIdFooter" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/><Relationship Id="rIdStyles" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/><Relationship Id="rIdSettings" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/settings" Target="settings.xml"/></Relationships>' }
   ];
   return new Blob([zipStore(files)], { type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" });
