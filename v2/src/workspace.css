@@ -505,3 +505,29 @@ th[aria-sort]:not([aria-sort=none]) .sort-cell{color:var(--accent)}
 .template-active-check{display:flex;gap:8px;align-items:center;font-size:13px}.template-edit-panel textarea{max-width:100%;min-height:150px;direction:rtl}
 @media(max-width:600px){.template-edit-panel{padding:12px}.template-edit-header{display:block}.template-edit-header .template-preview-actions{margin-top:10px}.template-edit-panel .template-preview-actions{gap:6px}}
 @media(max-width:600px){.template-edit-panel .template-preview-actions button{flex:1 1 calc(50% - 6px);min-width:0}.template-active-check{flex:1 1 100%}.template-edit-header .template-preview-actions button{flex:1 1 auto}}
+
+/* Tender transaction routes — use the module theme, including dark mode. */
+.tender-history-links{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding-block:12px}
+.tender-history-links b{font-size:13px;margin-inline-end:6px}
+.policy-intake{grid-column:1/-1;display:grid;gap:14px;border:1px solid var(--module-border,var(--border,#a9b4bc));padding:18px;border-radius:15px;background:var(--surface,transparent);min-width:0}
+.policy-heading{display:flex;align-items:flex-start;gap:12px;padding-bottom:8px}
+.policy-heading svg{flex:none;margin-top:3px;color:var(--module-accent,currentColor)}
+.policy-heading b{font-size:17px}.policy-heading p,.policy-block p{font-size:12px;line-height:1.8;margin:5px 0}
+.policy-block{display:grid;gap:10px;padding:13px;border:1px solid var(--module-border,var(--border,#adb7bf));border-radius:12px}
+.policy-block h3{font-size:14px;margin:0 0 3px}.policy-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr));gap:12px;min-width:0}
+.policy-tools{display:flex;gap:8px;flex-wrap:wrap}
+.policy-result,.policy-validation{display:flex;gap:8px;flex-wrap:wrap;align-items:center;border-radius:10px;padding:11px;background:var(--module-soft,transparent);border:1px solid var(--module-border,var(--border,#adb7bf));font-size:12px}
+.policy-result span,.policy-validation span{line-height:1.8}
+.policy-intake .policy-check{display:flex;align-items:center;flex-direction:row;gap:9px}
+.policy-check input[type=checkbox]{width:auto;min-width:16px;height:16px;flex:none}
+.policy-task{display:grid;gap:7px;min-width:min(100%,330px);flex:1}
+.policy-task-title{display:flex;align-items:flex-start;gap:8px}.policy-task-title b{font-size:13px}
+.policy-task-title span{color:var(--module-accent,currentColor);font-size:16px}
+.policy-task label{display:grid;gap:5px;font-size:12px}.policy-task textarea{width:100%;resize:vertical;min-height:55px}
+.policy-task .primary,.policy-task .text-button{justify-self:start}
+.tender-step-toggle:disabled{opacity:.54;cursor:not-allowed}
+@media(max-width:600px){.policy-intake{padding:12px}.policy-block{padding:10px}.policy-grid{grid-template-columns:1fr}.tender-history-links{align-items:stretch}.tender-history-links b{width:100%}.policy-task{min-width:0;width:100%}.tender-task{flex-wrap:wrap}.policy-task label{min-width:0}}
+/* Keep wide tender reports inside their own horizontal scroller. */
+.tender-workspace{grid-template-columns:minmax(0,1fr)}
+.tender-workspace>*{min-width:0;max-width:100%}
+.tender-workspace .table-scroll{max-width:100%;overflow-x:auto}
