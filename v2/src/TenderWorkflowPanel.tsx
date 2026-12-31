@@ -1,3 +1,4 @@
+import {useLearningOptions} from "./ModuleLearning";
 import {collectPages} from "./workspaceData";
 import {ReportList,simpleColumn} from "./ReportControls";
 import { useEffect, useMemo, useState, type ChangeEvent } from "react";
@@ -260,6 +261,8 @@ export function TenderWorkflowPanel({userId,companyId,companyName,mode,regime="a
     setPendingFiles({});setExpanded(stepsFor(policyFor(row),row.estimated_amount)[0]?.id||"");setDetailTab("summary");
   };
 
+  const reminderOptions=[{value:"none",label:"بدون هشدار"},...[1,2,3,5,7,10,14].map(n=>({value:String(n),label:n.toLocaleString("fa-IR")+" روز مانده"}))];
+  const reminderLearning=useLearningOptions("deadline-reminder","زمان هشدار مناقصه",reminderOptions);
   const save = async()=>{
     if(!form.title.trim()){notify("عنوان مناقصه الزامی است.");return;}
     const normalizedAmount=normalizeTenderNumber(form.estimated_amount);
@@ -280,12 +283,14 @@ export function TenderWorkflowPanel({userId,companyId,companyName,mode,regime="a
         status:form.status||"draft",notes:form.notes.trim()||null,
         workflow_data:{...(selected?.workflow_data||{}),...(mode==="issuing"?{organizer_name:companyName}:{}),scope_summary:form.scope_summary,documents_delivery_deadline:form.documents_delivery_deadline||null,deadline_reminder_days:form.deadline_reminder_days||null,...(policy?{transaction_policy:{...policy,...(governed?{category:classify(form.estimated_amount,policy.thresholds),authority:authorityFor(classify(form.estimated_amount,policy.thresholds),policy.method),amount_basis:String(estimatedAmount)}:{})}}:{})}
       };
+      let feedbackRecord=selected?.id;
       if(selected)await updateTender(selected,payload);
       else{
         const result=await supabase.from("tenders").insert({...payload,workflow_checklist:checklist}).select("*").single();
         if(result.error)throw result.error;
-        acceptRow(result.data as TenderRow);
+        acceptRow(result.data as TenderRow);feedbackRecord=result.data.id;
       }
+      if(feedbackRecord&&(!selected||String(selected.workflow_data?.deadline_reminder_days||"")!==String(form.deadline_reminder_days||"")))void reminderLearning.remember(form.deadline_reminder_days||"none",feedbackRecord);
       if(governed&&policy)setForm(old=>({...old,tender_type:tenderTypeFor(policy)}));
       setRouteEditing(false);setIntakePhase("details");setExpanded(steps[0]?.id||"");
       setDetailTab(editingExisting&&!routeEditing?"summary":"workflow");
@@ -448,7 +453,7 @@ export function TenderWorkflowPanel({userId,companyId,companyName,mode,regime="a
         {!governed&&<label>نوع مناقصه<select aria-label="نوع مناقصه" value={form.tender_type} onChange={e=>setForm(v=>({...v,tender_type:e.target.value}))}><option value="">انتخاب نوع مناقصه</option><option value="public_single_stage">عمومی تک‌مرحله‌ای</option><option value="public_two_stage">عمومی دو‌مرحله‌ای</option><option value="limited">محدود</option><option value="price_inquiry">استعلام قیمت</option><option value="negotiated">{policy?.mode==="free"?"مذاکره مستقیم / توافقی":"ترک تشریفات"}</option><option value="other">سایر</option></select></label>}
         {(!governed||["public","limited"].includes(policy?.method||""))&&<><label>زمان تحویل اسناد مناقصه<PersianDatePicker value={form.documents_delivery_deadline||""} onChange={value=>setForm(v=>({...v,documents_delivery_deadline:value}))}/></label>
         {!governed&&<label>مهلت نهایی ارائه / دریافت پیشنهاد{routeLocked?<input readOnly value={formatJalaliDate(form.submission_deadline)}/>:<PersianDatePicker value={form.submission_deadline||""} onChange={value=>setForm(v=>({...v,submission_deadline:value}))}/>}</label>}
-        <label>هشدار صفحه اصلی<select value={form.deadline_reminder_days||""} onChange={e=>setForm(v=>({...v,deadline_reminder_days:e.target.value}))}><option value="">بدون هشدار</option><option value="1">۱ روز مانده</option><option value="2">۲ روز مانده</option><option value="3">۳ روز مانده</option><option value="5">۵ روز مانده</option><option value="7">۷ روز مانده</option><option value="10">۱۰ روز مانده</option><option value="14">۱۴ روز مانده</option></select></label></>}
+        <label>هشدار صفحه اصلی<select value={form.deadline_reminder_days||""} onChange={e=>setForm(v=>({...v,deadline_reminder_days:e.target.value}))}>{reminderLearning.ranked.map(o=><option key={o.value} value={o.value==="none"?"":o.value}>{o.label}{reminderLearning.first?.value===o.value?" — پیشنهاد سامانه":""}</option>)}</select></label></>}
         {!governed&&<label>برآورد اولیه (ریال)<input type="text" inputMode="decimal" readOnly={routeLocked} value={formatTenderNumber((form.estimated_amount||"").replace(/\.0+$/,""))} onChange={e=>setForm(v=>({...v,estimated_amount:normalizeTenderNumber(e.target.value).replace(/[^0-9.-]/g,"")}))}/></label>}
         <label>وضعیت<select aria-label="وضعیت" value={form.status} onChange={e=>setForm(v=>({...v,status:e.target.value}))}>{(mode==="participating"?[{value:"draft",label:"پیش‌نویس"},{value:"preparing",label:"در حال تهیه پیشنهاد"},{value:"submitted",label:"پیشنهاد ارائه‌شده"},{value:"won",label:"برنده"},{value:"lost",label:"عدم انتخاب"},{value:"cancelled",label:"لغوشده"}]:[{value:"draft",label:"پیش‌نویس"},{value:"preparing",label:"در حال تهیه اسناد"},{value:"receiving_offers",label:"دریافت پیشنهادها"},{value:"evaluation",label:"در حال ارزیابی"},{value:"awarded",label:"انتخاب پیمانکار"},{value:"cancelled",label:"لغوشده"}]).map(x=><option key={x.value} value={x.value} disabled={governed&&!statusAllowed(x.value,mode,steps,checklist)}>{x.label}</option>)}</select></label>
         <label className="wide">شرح محدوده کار / توضیحات<textarea rows={3} readOnly={routeLocked} value={form.scope_summary} onChange={e=>setForm(v=>({...v,scope_summary:e.target.value}))}/></label>

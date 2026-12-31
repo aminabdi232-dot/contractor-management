@@ -9,7 +9,8 @@ import {initialReviewState,restoreEstimate,snapshotText,META_COLUMNS,type Estima
 import {EstimateTable} from "./EstimateTable";
 import {workbook} from "./reportWorkbook";
 import {collectPages} from "./workspaceData";
-import {estimateContext,catalogChoice,recordFeedback,readRankings,learnedCandidates} from "./suggestionMemory";
+import {estimateContext,recordFeedback,readRankings} from "./suggestionMemory";
+import {catalogChoice,learnedCandidates} from "./suggestionRanking";
 import "./estimate.css";
 type Props={companyId:string;companyName:string;canCreate:boolean;canUpdate:boolean;onBack:()=>void};
 export function EstimatePanel({companyId,companyName,canCreate,canUpdate,onBack}:Props){
@@ -25,7 +26,7 @@ export function EstimatePanel({companyId,companyName,canCreate,canUpdate,onBack}
  const catalogCache=useRef(new Map<string,Promise<PriceRow[]>>());
  useEffect(()=>{let live=true;void(async()=>{try{const data=await collectPages((start,end)=>supabase.from("contracts").select("id,title,contract_no,project_id",{count:"exact"}).eq("company_id",companyId).order("contract_no").order("id").range(start,end),()=>live);if(live)setContracts(data||[])}catch{if(live)setContracts([])}})();return()=>{live=false}},[companyId]);
  useEffect(()=>{let live=true;void(async()=>{try{const data=await collectPages((start,end)=>supabase.from("projects").select("id,name",{count:"exact"}).eq("company_id",companyId).order("name").order("id").range(start,end),()=>live);if(live)setProjects(data||[])}catch(e){if(live)setSaveNotice("فهرست پروژه‌ها دریافت نشد؛ دسترسی یا اتصال را بررسی کنید.")}})();return()=>{live=false}},[companyId]);
- useEffect(()=>{if(!feedbackPending.current.size)return;const ids=new Set(feedbackPending.current);feedbackPending.current.clear();const selected=lines.filter(l=>ids.has(l.id)&&!l.addonOf);const original=new Map(inputs.map(r=>[r.id,r]));feedbackQueue.current=feedbackQueue.current.then(async()=>{const items=await Promise.all(selected.map(async l=>{const source=original.get(l.id)||l,r=l.selected;return {event:l.id,context:await estimateContext(source),choice:l.accepted&&r&&eligible(l)&&!r.priceSource&&!isEquipmentRow(r)&&/^\d{5,6}$/.test(r.code)?catalogChoice(r):null}}));await recordFeedback(companyId,"quantities",items)}).catch(()=>setError("ثبت حافظه یادگیری ناموفق بود؛ تطبیق و برآورد شما محفوظ است."))},[lines,inputs,companyId]);
+ useEffect(()=>{if(!feedbackPending.current.size)return;const ids=new Set(feedbackPending.current);feedbackPending.current.clear();const selected=lines.filter(l=>ids.has(l.id)&&!l.addonOf);const original=new Map(inputs.map(r=>[r.id,r]));feedbackQueue.current=feedbackQueue.current.then(async()=>{const items=await Promise.all(selected.map(async l=>{const source=original.get(l.id)||l,r=l.selected;return {event:l.id,context:await estimateContext(source),contextLabel:source.description.slice(0,400)+" | واحد: "+source.unit,choiceLabel:r?r.code+" — "+r.description.slice(0,340):undefined,choice:l.accepted&&r&&eligible(l)&&!r.priceSource&&!isEquipmentRow(r)&&/^\d{5,6}$/.test(r.code)?catalogChoice(r):null}}));await recordFeedback(companyId,"quantities",items)}).catch(()=>setError("ثبت حافظه یادگیری ناموفق بود؛ تطبیق و برآورد شما محفوظ است."))},[lines,inputs,companyId]);
  const buildSnapshot=():EstimateSnapshot=>({version:1,priceYear:1404,disciplines:[...disciplines],catalogVersions:Object.fromEntries(disciplines.map(d=>[d,versions[d]||books.find(b=>b.code===d)?.sha256||""])),inputs,lines,review,importSource,entryMode,stage,manuallySelected:manuallySelected.current});
  const fingerprint=(s:EstimateSnapshot,t:string,p:string,c:string)=>JSON.stringify([t,p,c,{...s,stage:"books"}]);
  const currentFingerprint=fingerprint(buildSnapshot(),title,projectLink,contractLink);

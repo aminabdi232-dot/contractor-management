@@ -1,3 +1,4 @@
+import {useLearningOptions} from "./ModuleLearning";
 import {ReportList,simpleColumn} from "./ReportControls";
 import {contractReference} from "./contractPresentation";
 import {currencyLabel} from "./contractPresentation";
@@ -112,6 +113,7 @@ export function AmendmentsPanel({userId,companyId,canCreate,canUpdate,canDelete,
    setViewOnly(mode==="view");setForm(f);setFinancialOpen(hasFinancial(f.kind));setTimeOpen(hasTiming(f.kind));
    setArticles(restored);setArticleIndex(0);setStage(mode==="view"?"review":"base");
  }
+ const numberLearning=useLearningOptions("numbering-mode","روش شماره‌گذاری الحاقیه",[{value:"default",label:"شماره‌گذاری پیش‌فرض سامانه"},{value:"custom",label:"شماره‌گذاری دلخواه"}]);
  async function save(){
  if(busy)return;
  if(!amountsOk||!validMonths){notify("مبلغ یا مدت الحاقیه کامل و معتبر نیست.");return;}
@@ -133,6 +135,7 @@ export function AmendmentsPanel({userId,companyId,canCreate,canUpdate,canDelete,
  const result=await request.select("id").single();
  if(result.error||!result.data?.id)throw new Error(result.error?.code==="PGRST116"?"وضعیت رکورد تغییر کرده یا دسترسی کافی نیست. دوباره بارگذاری کن.":result.error?.message||"ذخیره تأیید نشد.");
  const id=result.data.id;
+ if(!form.id||previous?.amendment_data?.form?.numbering_mode!==form.numbering_mode)void numberLearning.remember(form.numbering_mode,id);
  setForm(v=>({...v,id,amendment_no:amendmentNo||v.amendment_no}));
  if(stage==="base")setArticles(saveArticles);
  notify(form.status==="signed"?"تغییرات الحاقیه امضاشده ثبت شد.":"الحاقیه ذخیره شد. وضعیت فعلی «"+statusLabel(form.status)+"» است.");
@@ -180,7 +183,7 @@ export function AmendmentsPanel({userId,companyId,canCreate,canUpdate,canDelete,
  {stage!=="home"&&<section className={`advanced-card amendment-workspace amendment-stage-${stage}`}><div className="advanced-title"><div><span className="eyebrow">الحاقیه قرارداد</span><h2>{stage==="base"?"۱. مشخصات و آثار الحاقیه":stage==="articles"?"۲. تنظیم ماده‌به‌ماده":"۳. بازبینی نهایی"}</h2><p>اطلاعات را مرحله‌ای تکمیل کن؛ در هر مرحله می‌توانی پیش‌نویس را ذخیره کنی و بعداً از فهرست ادامه بدهی.</p></div><button className="outline-button" disabled={busy} onClick={clearEditor}><X size={15}/> خروج از ویرایش</button></div><div className="contract-step-nav">{["مشخصات و آثار","تنظیم مواد","بازبینی نهایی"].map((x,i)=><div className="scope-choice-card" key={x} style={{minHeight:0,padding:"8px 13px",background:(["base","articles","review"][i]===stage)?"#e2f2ed":"#f8fafb",borderColor:(["base","articles","review"][i]===stage)?"#8bc7b6":"#e2e8eb"}}><b>{i+1}. {x}</b></div>)}</div>
  {stage==="base"&&<><div className="invite-form">
  <label>قرارداد پایه<select value={form.contract_id} disabled={form.status==="signed"} onChange={e=>{const contractId=e.target.value;setForm(v=>({...v,contract_id:contractId,amount_delta:v.kind==="increase_25"?String(Math.round(currentAmount(contractId)*.25)):v.amount_delta,date:hasTiming(v.kind)&&!v.id?temporalEnd(rows,contractId,v.id,contracts.find(x=>x.id===contractId)?.end_date||"").end:v.date}));}}><option value="">انتخاب قرارداد مرتبط</option>{contracts.map(c=><option key={c.id} value={c.id}>{contractReference(c)} {c.contract_role==="upstream"?"(قرارداد دریافتی از کارفرما)":c.contract_role==="downstream"?"(قرارداد پیمانکار جزء)":""}</option>)}</select></label>
- <label>روش شماره‌گذاری<select value={form.numbering_mode} onChange={e=>set("numbering_mode",e.target.value as any)}><option value="default">شماره‌گذاری پیش‌فرض سامانه</option><option value="custom">شماره‌گذاری دلخواه</option></select></label>
+ <label>روش شماره‌گذاری<select value={form.numbering_mode} onChange={e=>set("numbering_mode",e.target.value as any)}>{numberLearning.ranked.map(o=><option key={o.value} value={o.value}>{o.label}{numberLearning.first?.value===o.value?" — پیشنهاد سامانه":""}</option>)}</select></label>
  <label>شماره الحاقیه<input value={form.amendment_no} readOnly={form.status==="signed"||form.numbering_mode==="default"} onChange={e=>set("amendment_no",e.target.value)} placeholder={form.contract_id?"پس از ذخیره به‌صورت خودکار صادر می‌شود":"برای شماره خودکار ابتدا قرارداد پایه را انتخاب کن"}/></label>
  <label>نوع الحاقیه<select value={form.kind} disabled={form.status==="signed"} onChange={e=>{const kind=e.target.value;if(articles.some(a=>a.text!==a.defaultText||!a.enabled||a.id.startsWith("legacy_"))&&!window.confirm("با تغییر نوع، متن فعلی مواد جایگزین می‌شود. ادامه می‌دهی؟"))return;setForm(v=>({...v,kind,title:defaultTitle(kind),date:hasTiming(kind)&&!v.id?end:v.date,amount_mode:"delta",new_total:"",duration_months:hasTiming(kind)?v.duration_months:"",new_end_date:hasTiming(kind)?v.new_end_date:"",notification_date:hasTiming(kind)?v.notification_date:"",amount_delta:kind==="increase_25"?String(Math.round(current*.25)):"",changes:isStandard(kind)?"":v.changes,description:isStandard(kind)?"":v.description}));setFinancialOpen(hasFinancial(kind));setTimeOpen(hasTiming(kind));setArticles([]);setArticleIndex(0);}}><option value="financial">مالی</option><option value="time">زمانی</option><option value="combined">مالی و زمانی</option><option value="increase_25">افزایش ۲۵ درصد</option><option value="terms">سایر اصلاحات</option><option value="custom">سایر تغییرات / دلخواه</option></select></label>
  <label>موضوع الحاقیه *<input value={form.title} onChange={e=>set("title",e.target.value)} placeholder={defaultTitle(form.kind)?"موضوع پیش‌فرض قابل ویرایش":"موضوع این نوع الحاقیه را وارد کن"}/></label>

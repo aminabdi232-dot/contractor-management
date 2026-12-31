@@ -1,8 +1,7 @@
 import {supabase} from "./supabase";
 import {normal,unitKey,type Measurement} from "./priceBooks";
-export {catalogChoice,learnedCandidates} from "./suggestionRanking";
-export type LearningModule="quantities"|"contracts";
-export type Feedback={event:string;context:string;choice:string|null};
+export type LearningModule="projects"|"entities"|"tenders"|"contracts"|"amendments"|"employees"|"references"|"documents"|"technical"|"quantities"|"planning"|"billing"|"bill_items"|"adjustment"|"correspondence"|"claims"|"subcontractors"|"quality"|"handover"|"finance"|"team"|"project_access"|"reports"|"settings";
+export type Feedback={event:string;context:string;choice:string|null;contextLabel?:string;choiceLabel?:string;options?:{key:string;label:string}[]};
 export type Rankings=Map<string,Map<string,number>>;
 export async function fingerprint(parts:string[]){
  const bytes=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(JSON.stringify(parts)));

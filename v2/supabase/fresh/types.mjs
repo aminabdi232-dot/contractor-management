@@ -9,7 +9,7 @@ const output = new URL("../../src/database.types.ts", import.meta.url);
 const type = name => {
   const result = {
     uuid:"string",text:"string",_text:"string[]","text[]":"string[]",date:"string",timestamptz:"string",
-    bool:"boolean",int4:"number",integer:"number",int8:"number",bigint:"number",numeric:"number",
+    bool:"boolean",boolean:"boolean",int4:"number",integer:"number",int8:"number",bigint:"number",numeric:"number",
     jsonb:"Json",void:"undefined"
   }[name];
   assert(result, "Unknown PostgreSQL type: "+name);
