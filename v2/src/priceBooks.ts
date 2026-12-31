@@ -1,6 +1,6 @@
 import {gunzipSync,unzipSync,strFromU8} from "fflate";
 export type PriceRow={code:string;description:string;unit:string;price:string|null;page:number|null;sheetRow:number|null;discipline:string};
-export type PriceBook={code:string;name:string;source:string;file?:string;sha256?:string;count?:number;priced?:number;issues?:number;pages?:number;crossChecked?:number;pdfSource?:string;sourceType?:"xlsx"|"pdf";status:"available"|"missing"};
+export type PriceBook={code:string;name:string;file?:string;sha256?:string;count?:number;priced?:number;issues?:number;pages?:number;crossChecked?:number;pdfFile?:string;pdfKind?:"official"|"catalog";xlsxFile?:string;sourceType?:"xlsx"|"pdf";status:"available"|"missing"};
 export type Measurement={id:string;code:string;description:string;unit:string;quantity:string};
 export type Candidate={row:PriceRow;score:number;reason:string};
 export type EstimateLine=Measurement&{selected?:PriceRow;accepted:boolean;candidates:Candidate[]};
@@ -35,6 +35,15 @@ function fraction(s:unknown){const t=numberText(s);if(!/^-?\d{1,22}(?:\.\d{1,9})
 export function amount(quantity:unknown,rate:unknown):bigint|null{const q=fraction(quantity),p=fraction(rate);if(!q||!p||q.n<=0n)return null;const n=q.n*p.n,d=q.d*p.d,abs=n<0n?-n:n;return ((abs+d/2n)/d)*(n<0n?-1n:1n)}
 export const sourceRef=(r:PriceRow)=>r.page?"PDF، صفحه "+r.page:r.sheetRow?"اکسل، سطر "+r.sheetRow:"—";
 export const money=(n:unknown)=>{if(n==null||n==="")return "فاقد نرخ پایه";const t=numberText(n);if(!/^-?\d+(\.\d+)?$/.test(t))return t;const [a,b]=t.split(".");return BigInt(a).toLocaleString("fa-IR")+(b?"٫"+b.replace(/\d/g,d=>"۰۱۲۳۴۵۶۷۸۹"[+d]):"")};
+export function localPriceDocument(book:PriceBook,kind:"pdf"|"xlsx"):string|null{
+ const code=book.code;
+ if(!/^\d{2,3}$/.test(code))return null;
+ const file=kind==="pdf"?book.pdfFile:book.xlsxFile;
+ if(!file)return null;
+ const expected=kind==="xlsx"?code+".xlsx":book.pdfKind==="official"?code+".pdf":book.pdfKind==="catalog"?code+"-catalog.pdf":"";
+ if(file!==expected)return null;
+ return import.meta.env.BASE_URL+"price-books/1404/documents/"+file;
+}
 export async function getBooks():Promise<PriceBook[]>{const r=await fetch(import.meta.env.BASE_URL+"price-books/1404/index.json");if(!r.ok)throw Error("دریافت فهرست رشته‌ها ناموفق بود.");const data=await r.json();if(!Array.isArray(data))throw Error("ساختار فهرست رشته‌ها معتبر نیست.");return data}
 export async function getBook(book:PriceBook):Promise<PriceRow[]>{if(book.status!=="available"||!book.file)throw Error("داده این رشته هنوز دریافت نشده است.");const r=await fetch(import.meta.env.BASE_URL+"price-books/1404/"+book.file);if(!r.ok)throw Error("دریافت ردیف‌های رشته ناموفق بود.");const raw=await r.text();const decoded=strFromU8(gunzipSync(Uint8Array.from(atob(raw.trim()),c=>c.charCodeAt(0))));const rows=JSON.parse(decoded);if(!Array.isArray(rows)||rows.length!==book.count)throw Error("تعداد ردیف‌ها با نسخه بانک مطابقت ندارد.");return rows.map(([code,description,unit,price,page,sheetRow]:[string,string,string,string|null,number|null,number|null])=>({code,description,unit,price,page,sheetRow,discipline:book.code}))}
 export const newMeasurement=():Measurement=>({id:crypto.randomUUID(),code:"",description:"",unit:"",quantity:""});
