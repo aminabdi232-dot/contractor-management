@@ -33,6 +33,7 @@ const TenderWorkflowPanel = lazy(() => import("./TenderWorkflowPanel").then(m=>(
 const TenderSettingsPanel = lazy(() => import("./TenderSettingsPanel").then(m=>({default:m.TenderSettingsPanel})));
 const ContractBuilderPanel = lazy(() => import("./ContractBuilderPanel").then(m=>({default:m.ContractBuilderPanel})));
 const ContractTemplateGallery = lazy(() => import("./ContractBuilderPanel").then(m=>({default:m.ContractTemplateGallery})));
+const ReferencePanel = lazy(() => import("./ReferencePanel").then(m=>({default:m.ReferencePanel})));
 const EstimatePanel = lazy(() => import("./EstimatePanel").then(m=>({default:m.EstimatePanel})));
 const AmendmentsPanel = lazy(() => import("./AmendmentsPanel").then(m=>({default:m.AmendmentsPanel})));
 import { PersianDatePicker, formatJalaliDate } from "./PersianDatePicker";
@@ -41,7 +42,7 @@ type FieldType = "text" | "number" | "date" | "textarea" | "select";
 type Field = { name: string; label: string; type?: FieldType; required?: boolean; readOnly?: boolean; options?: { value: string; label: string }[]; lookup?: "entities" | "projects" | "tenders" | "contracts" | "progress_bills" | "project_documents" | "contract_items" };
 type ModuleDef = { id: string; title: string; desc: string; icon: LucideIcon; table?: string; fields?: Field[]; columns?: string[]; filter?: { field: string; value: string }; fixed?: Record<string, any> };
 
-const permissionKey=(id:string)=>id==="bill_items"?"billing":id==="amendments"?"contracts":id;
+const permissionKey=(id:string)=>id==="bill_items"?"billing":id==="amendments"?"contracts":id==="references"?"documents":id;
 const statusOptions = [
   { value: "planning", label: "در مرحله برنامه‌ریزی" }, { value: "active", label: "فعال" },
   { value: "paused", label: "متوقف" }, { value: "completed", label: "تکمیل‌شده" },
@@ -77,6 +78,7 @@ const modules: ModuleDef[] = [
     {name:"entity_id",label:"شخص",type:"select",lookup:"entities",required:true},{name:"employee_no",label:"شماره پرسنلی"},{name:"job_title",label:"سمت سازمانی"},{name:"department",label:"واحد سازمانی"},
     {name:"employment_status",label:"وضعیت همکاری",type:"select",options:[{value:"active",label:"فعال"},{value:"inactive",label:"غیرفعال"},{value:"on_leave",label:"مرخصی"}]},{name:"hire_date",label:"تاریخ شروع همکاری",type:"date"},{name:"notes",label:"توضیحات",type:"textarea"}
   ]},
+  { id: "references", title: "مراجع", desc: "فهارس بها، شاخص‌های تعدیل، بخشنامه‌ها و نشریات فنی", icon: BookOpen },
   { id: "documents", title: "مدیریت اسناد", desc: "ثبت مدارک، نقشه‌ها، نسخه‌ها و وضعیت بررسی", icon: FileText, table: "project_documents", columns: ["document_no","title","document_type","discipline","revision","status"], fields: [
     {name:"document_no",label:"شماره مدرک"},{name:"title",label:"عنوان مدرک",required:true},{name:"project_id",label:"پروژه",type:"select",lookup:"projects"},{name:"contract_id",label:"قرارداد",type:"select",lookup:"contracts"},
     {name:"document_type",label:"نوع مدرک",type:"select",options:[{value:"drawing",label:"نقشه"},{value:"shop_drawing",label:"شاپ‌دراوینگ"},{value:"submittal",label:"تأییدیه مصالح"},{value:"letter",label:"نامه"},{value:"minutes",label:"صورت‌جلسه"},{value:"contract",label:"قرارداد"},{value:"other",label:"سایر"}]},
@@ -175,7 +177,7 @@ const modules: ModuleDef[] = [
 
 const menuGroups = [
   { title:"مدیریت پروژه‌ها", ids:["projects","entities","tenders","contracts","amendments","subcontractors","planning","handover"] },
-  { title:"مدیریت اسناد", ids:["documents","correspondence"] },
+  { title:"مدیریت اسناد", ids:["documents","references","correspondence"] },
   { title:"فنی و مهندسی", ids:["technical","quantities","billing","bill_items","adjustment","claims","quality"] },
   { title:"سایر خدمات", ids:["finance","employees","reports","team","project_access","settings"] }
 ];
@@ -410,7 +412,7 @@ export default function App() {
 
   useEffect(()=>{
     if(!company){setHomePrefs({visible:modules.map(m=>m.id),order:modules.map(m=>m.id)});return;}
-    try {const raw=localStorage.getItem(prefsKey)??localStorage.getItem("eng-v2-home-"+company.id);if(raw){const parsed=JSON.parse(raw);const hasAmendments=Array.isArray(parsed.order)&&parsed.order.includes("amendments");const next={visible:Array.isArray(parsed.visible)?(hasAmendments?parsed.visible:[...parsed.visible,"amendments"]):modules.map(m=>m.id),order:Array.isArray(parsed.order)?(hasAmendments?parsed.order:[...parsed.order,"amendments"]):modules.map(m=>m.id)};setHomePrefs(next);if(!hasAmendments)localStorage.setItem(prefsKey,JSON.stringify(next));}else setHomePrefs({visible:modules.map(m=>m.id),order:modules.map(m=>m.id)});}catch{setHomePrefs({visible:modules.map(m=>m.id),order:modules.map(m=>m.id)});}
+    try {const raw=localStorage.getItem(prefsKey)??localStorage.getItem("eng-v2-home-"+company.id);if(raw){const parsed=JSON.parse(raw);const additions=["amendments","references"].filter(id=>!Array.isArray(parsed.order)||!parsed.order.includes(id));const next={visible:Array.isArray(parsed.visible)?[...new Set([...parsed.visible,...additions])]:modules.map(m=>m.id),order:Array.isArray(parsed.order)?[...new Set([...parsed.order,...additions])]:modules.map(m=>m.id)};setHomePrefs(next);if(additions.length)localStorage.setItem(prefsKey,JSON.stringify(next));}else setHomePrefs({visible:modules.map(m=>m.id),order:modules.map(m=>m.id)});}catch{setHomePrefs({visible:modules.map(m=>m.id),order:modules.map(m=>m.id)});}
     setCustomizeHome(false);setContextModule(null);
   },[company?.id]);
 
@@ -485,6 +487,7 @@ export default function App() {
     const selection=["*",...preciseFields.map(x=>"exact_"+x+":"+x+"::text")].join(",");
     const records=collectPages<Row>((from,to)=>{
       let request=supabase.from(activeModule.table!).select(selection,from===0?{count:"exact"}:{}).eq("company_id",company.id);
+      if(activeModule.id==="documents")request=request.or("discipline.is.null,discipline.not.like.reference:%");
       if(activeModule.id==="subcontractors")request=request.eq("contract_role","downstream");
       if(activeModule.filter)request=request.eq(activeModule.filter.field,activeModule.filter.value);
       if(activeModule.id==="contracts")request=request.eq("contract_role",moduleScope);
@@ -496,8 +499,7 @@ export default function App() {
       const cols=key==="entities"?"id,display_name":key==="projects"?"id,name":key==="progress_bills"?"id,bill_no,contract_id":key==="contracts"?"id,title,contract_no,internal_no,contract_role,project_id,currency":key==="contract_items"?"id,item_no,description":"id,title";
       const field=cols.split(",")[1];
       try{
-        const items=await collectPages<any>((from,to)=>supabase.from(key).select(cols,from===0?{count:"exact"}:{})
-          .eq("company_id",company.id).order(field).order("id").range(from,to).abortSignal(controller.signal),()=>alive);
+        const items=await collectPages<any>((from,to)=>{let q=supabase.from(key).select(cols,from===0?{count:"exact"}:{}).eq("company_id",company.id);if(key==="project_documents")q=q.or("discipline.is.null,discipline.not.like.reference:%");return q.order(field).order("id").range(from,to).abortSignal(controller.signal)},()=>alive);
         return [key,items] as const;
       }catch{if(alive)setLookupsMissing(true);return [key,[]] as const}
     });
@@ -1023,7 +1025,8 @@ export default function App() {
         </div>
         <SectionBoundary key={company.id+":"+activeModule.id+":"+moduleScope}>
         <Suspense key={activeModule.id} fallback={<div className="panel-loading">در حال بارگذاری بخش انتخاب‌شده…</div>}>
-        {activeModule.id==="quantities"&&!moduleScope?(
+        {activeModule.id==="references"?(<ReferencePanel key={company.id} companyId={company.id} userId={user.id} canCreate={!!modulePermissions.documents?.can_create} canUpdate={!!modulePermissions.documents?.can_update} notify={notify}/>
+        ):activeModule.id==="quantities"&&!moduleScope?(
           <div className="route-grid"><button className="route-card" onClick={()=>chooseModuleScope("measurement")}><span className="route-icon"><ClipboardList size={26}/></span><b>متره</b><small>ردیف‌ها و مقادیر قراردادها</small><span className="route-arrow"><ArrowRight size={16}/></span></button><button className="route-card" onClick={()=>chooseModuleScope("estimate")}><span className="route-icon"><Calculator size={26}/></span><b>برآورد</b><small>فهارس بها و تهیه برآورد از متره</small><span className="route-arrow"><ArrowRight size={16}/></span></button></div>
         ):activeModule.id==="quantities"&&moduleScope==="estimate"?(
           <EstimatePanel companyId={company.id} companyName={company.name} onBack={()=>chooseModuleScope("")}/>

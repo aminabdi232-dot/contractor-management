@@ -334,3 +334,13 @@ assert.equal(eb.proposeAddons([demoLines[0],extraLine],[priceRow,related]).lengt
 assert.equal(eb.proposeAddons([demoLines[0]],[{...related,description:"اضافه‌بها به ردیف ۰۳۰۱۰۱"}]).length,0);
 assert.equal(eb.measurementCandidates({id:"e",code:"990101",description:"تجهیز کارگاه",unit:"مقطوع",quantity:"1"},[equipmentRow],["11"])[0].row.price,null);
 console.log("PASS explicit addon references and percentages; unpriced mobilization requires rate, imported mobilization replaces percent/amount without double counting");
+
+const refs=await tested("referenceLibrary");
+assert.equal(refs.referenceCategories.length,6);
+assert(refs.isReference("reference:indices"));assert(!refs.isReference("civil"));assert(!refs.isReference(null));
+assert.equal(refs.referenceFileType("test.PDF",123),"application/pdf");
+assert.throws(()=>refs.referenceFileType("test.html",123));
+assert.throws(()=>refs.referenceFileType("test.pdf",52428801));
+assert.equal(refs.referencePath("co","id","../unsafe.pdf","uuid"),"co/general/id/uuid-.._unsafe.pdf");
+assert(app.includes('id==="references"?"documents"'));
+console.log("PASS reference categories, private document permission reuse, safe file paths and file limits");
