@@ -1,4 +1,5 @@
 import {gunzipSync,unzipSync,strFromU8} from "fflate";
+import {matchingRule,semanticFit} from "./matchSemantics";
 export type PriceRow={code:string;description:string;unit:string;price:string|null;page:number|null;sheetRow:number|null;discipline:string};
 export type PriceBook={code:string;name:string;file?:string;sha256?:string;count?:number;priced?:number;issues?:number;pages?:number;crossChecked?:number;pdfFile?:string;pdfKind?:"official"|"catalog";xlsxFile?:string;sourceType?:"xlsx"|"pdf";status:"available"|"missing"};
 export type Measurement={id:string;code:string;description:string;unit:string;quantity:string;rate?:string};
@@ -13,36 +14,56 @@ export const directRate=(r:PriceRow)=>r.price!==null&&!/^(درصد|%|percent|per
 export const matchesCode=(a:unknown,b:unknown)=>{const x=codeKey(a),y=codeKey(b);return /^\d{5,6}$/.test(x)&&/^\d{5,6}$/.test(y)&& (x===y||x.replace(/^0+/,"")===y.replace(/^0+/,""))};
 const omit=new Set("از به با و یا در برای تا که این آن هر مورد انجام تهیه اجرای مربوط شامل شده شود است ها های نوع یک بر حسب عملیات کار لازم کامل صورت نصب ساخت تامین تأمین استفاده".split(" "));
 function lexical(s:unknown){
- return normal(s).replace(/أ|إ|آ/g,"ا").replace(/پی[.\s]*وی[.\s]*سی|pvc/g,"pvc").replace(/(فونداسیون|پی ها|پیهای)/g,"پی").replace(/بتن\s*ریزی/g,"بتن").replace(/کف\s*سازی/g,"کفسازی").replace(/شیب\s*بندی/g,"شیببندی").replace(/سنگ\s*کاری|سنگی/g,"سنگ").replace(/قرنیز/g,"قرنیز").replace(/شیرالات|شیرآلات/g,"شیر").replace(/سه\s*سیمه/g,"3 سیمه").replace(/چهار\s*سیمه/g,"4 سیمه").replace(/پنج\s*سیمه/g,"5 سیمه").replace(/ارماتور\s*بندی/g,"میلگرد").replace(/خاک\s*برداری/g,"کندن زمین خاک").replace(/خاک\s*ریزی/g,"خاکریزی").replace(/کف\s*پوش/g,"کفپوش").replace(/قالب\s*بندی/g,"قالببندی").replace(/فن\s*کویل/g,"فنکویل").replace(/الکترو\s*پمپ|سیرکولاتور/g,"پمپ").replace(/مدار\s*بسته/g,"مداربسته").replace(/کابل\s*کشی/g,"کابل").replace(/لوله\s*(کشی|گذاری)/g,"لوله").replace(/دیوار\s*چینی/g,"دیوارچینی").replace(/کاشی\s*کاری/g,"کاشی").replace(/سرامیکی/g,"سرامیک").replace(/گالوانیزه/g,"گالوانیزه").replace(/عایق\s*کاری/g,"عایق").replace(/رنگ\s*امیزی/g,"رنگ").replace(/برق\s*رسانی/g,"برقرسانی").replace(/دیوارچینی/g,"بنایی").replace(/کفپوش|فرش کف/g,"کف").replace(/اشکارساز/g,"دتکتور").replace(/نعل\s*درگاه/g,"نعلدرگاه").replace(/فاضلابی/g,"فاضلاب");
+ return normal(s).replace(/أ|إ|آ/g,"ا").replace(/پی[.\s]*وی[.\s]*سی|pvc/g,"pvc").replace(/(فونداسیون|پی ها|پیهای)/g,"پی").replace(/بتن\s*ریزی/g,"بتن").replace(/کف\s*سازی/g,"کفسازی").replace(/شیب\s*بندی/g,"شیببندی").replace(/سنگ\s*کاری|سنگی/g,"سنگ").replace(/قرنیز/g,"قرنیز").replace(/شیرالات|شیرآلات/g,"شیر").replace(/سه\s*سیمه/g,"3 سیمه").replace(/چهار\s*سیمه/g,"4 سیمه").replace(/پنج\s*سیمه/g,"5 سیمه").replace(/ارماتور\s*بندی/g,"میلگرد").replace(/خاک\s*برداری/g,"کندن زمین خاک").replace(/خاک\s*ریزی/g,"خاکریزی").replace(/کف\s*پوش/g,"کفپوش").replace(/قالب\s*بندی/g,"قالببندی").replace(/فن\s*کویل/g,"فنکویل").replace(/الکترو\s*پمپ|سیرکولاتور/g,"پمپ").replace(/مدار\s*بسته/g,"مداربسته").replace(/کابل\s*کشی/g,"کابل").replace(/لوله\s*(کشی|گذاری)/g,"لوله").replace(/دیوار\s*چینی/g,"دیوارچینی").replace(/کاشی\s*کاری/g,"کاشی").replace(/سرامیکی/g,"سرامیک").replace(/گالوانیزه/g,"گالوانیزه").replace(/عایق\s*کاری/g,"عایق").replace(/رنگ\s*امیزی/g,"رنگ").replace(/برق\s*رسانی/g,"برقرسانی").replace(/دیوارچینی/g,"بنایی").replace(/کفپوش|فرش کف/g,"کف").replace(/اشکارساز/g,"دتکتور").replace(/نعل\s*درگاه/g,"نعلدرگاه").replace(/فاضلابی/g,"فاضلاب").replace(/بتنی/g,"بتن").replace(/تابلوی/g,"تابلو").replace(/سیمانی/g,"سیمان").replace(/پلیمری|پلی\s*اتیلن|پلی\s*پروپیلن/g,"پلیمر").replace(/افقی|کف/g,"افقی").replace(/قائم|دیوار(?:ی)?/g,"قائم");
 }
 const terms=(s:unknown)=>lexical(s).split(/\s+/).map(t=>t.replace(/(های|ها)$/,"")).filter(t=>t.length>1&&!omit.has(t));
 const specs=(s:unknown)=>new Set(digits(s).replace(/٫/g,".").match(/\d+(?:\.\d+)?/g)||[]);
 const addonKind=(s:unknown)=>/^(اضافه\s*بها|کسر\s*بها)/.test(normal(s));
-export function suggest(input:Measurement,rows:PriceRow[]):Candidate[]{
- const tokens=terms(input.description),tSet=new Set(tokens),nums=specs(input.description),u=unitKey(input.unit),addon=addonKind(input.description);
+const comparisonText=(s:unknown)=>normal(s).replace(/پی[.\s]*وی[.\s]*سی/g,"pvc");
+const pair=(v:unknown)=>{const m=digits(v).replace(/٫/g,".").match(/(\d+(?:\.\d+)?)\s*[×xX*]\s*(\d+(?:\.\d+)?)/);return m?[Number(m[1]),Number(m[2])].sort((a,b)=>a-b).join("x"):""};
+function inputSpecs(description:string){
+ let n=specs(description);
+ const inches=digits(description).replace(/٫/g,".").replace(/(\d)\s*½/g,"$1.5").replace(/(\d)\s*¼/g,"$1.25").match(/(\d+(?:\.\d+)?)\s*اینچ/);
+ if(inches&&/لوله|شیر/.test(normal(description))){const dn:Record<string,string>={"0.5":"15","0.75":"20","1":"25","1.25":"32","1.5":"40","2":"50","2.5":"65","3":"80","4":"100","5":"125","6":"150","8":"200","10":"250","12":"300"};const value=dn[inches[1]];if(value)n=new Set([value]);}
+ return n;
+}
+export function suggest(input:Measurement,rows:PriceRow[],differentUnits=false):Candidate[]{
+ const tokens=terms(input.description),tSet=new Set(tokens),nums=inputSpecs(input.description),u=unitKey(input.unit),addon=addonKind(input.description),query=comparisonText(input.description),rule=matchingRule(query),qPair=pair(input.description),cable=/کابل/.test(query)&&!(/سینی/.test(query)),electricConduit=/لوله.*برق|برق.*لوله/.test(query);
  return rows.flatMap(row=>{
-   if(!u||u!==unitKey(row.unit)||!directRate(row))return [];
-   const exact=matchesCode(input.code,row.code);
+   const otherUnit=u!==unitKey(row.unit);if(!u||!unitKey(row.unit)||otherUnit!==differentUnits||!directRate(row))return [];
+   const exact=matchesCode(input.code,row.code),text=comparisonText(row.description);
    if(!exact&&addonKind(row.description)!==addon)return [];
-   const rt=terms(row.description),rSet=new Set(rt),rNums=specs(row.description);
+   if(exact)return [{row,score:60+(otherUnit?0:40),reason:otherUnit?"واحد متفاوت؛ مقدار معادل لازم است":"شماره ردیف و واحد یکسان"}];
+   const rt=terms(row.description),rSet=new Set(rt),rNums=specs(row.description),fit=semanticFit(rule,text,row,query);
    const overlap=[...tSet].filter(t=>rSet.has(t)).length;
-   const conflict=[...nums].some(n=>!rNums.has(n));
    const same=normal(input.description)===normal(row.description)||lexical(input.description)===lexical(row.description);
-   const technical=/(کابل|لوله|میلگرد|قالببندی|فنکویل|پمپ|شیر|چراغ|دوربین|دیوارچینی|سرامیک|عایق|بتن)/.test(lexical(input.description));
-   const missing=technical&&!same&&([...rNums].some(n=>!nums.has(n))||/قالببندی|میلگرد|فنکویل|پمپ|کابل|لوله|چراغ|دوربین/.test(lexical(input.description))&&(!nums.size||/قالببندی/.test(lexical(input.description))&&!/فولادی|چوبی|فلزی|نراد/.test(lexical(input.description))));
-   const specialized=/(شیلد|شیلدار|زره|زره دار)/.test(normal(row.description))&&!/(شیلد|شیلدار|زره)/.test(normal(input.description));
-   const incompatible=/(مسی|مس)/.test(normal(input.description))&&/کابل نوری|آلومینیوم|الومینیوم/.test(normal(row.description))||/pvc/.test(lexical(input.description))&&!/pvc/.test(lexical(row.description))||/میلگرد/.test(lexical(input.description))&&/بولت|مهار/.test(normal(row.description));
+   if(same)return [{row,score:otherUnit?60:96,reason:otherUnit?"واحد متفاوت؛ مقدار معادل لازم است":"شرح و واحد یکسان"}];
+   if(fit===-1||(otherUnit&&fit===null))return [];
+   const rPair=pair(row.description);
+   let conflict=[...nums].some(n=>!rNums.has(n)),nearSize=false,dimensionBonus=0;
+   if(cable&&qPair){if(rPair!==qPair)conflict=true;else{conflict=false;dimensionBonus=18}}
+   if(electricConduit&&nums.size===1){const pg=text.match(/pg\s*(\d+(?:\.\d+)?)/i),dia=Number([...nums][0]);if(pg){const distance=Math.abs(Number(pg[1])-dia);if(distance<=Math.max(2,dia*.18)){conflict=false;nearSize=distance>0;dimensionBonus=Math.max(0,15-Math.round(distance*3))}}}
+   const incompatible=/(مسی|مس)/.test(query)&&/کابل نوری|آلومینیوم|الومینیوم/.test(text)||/pvc/.test(query)&&!/pvc/.test(text)||/میلگرد/.test(query)&&/بولت|مهار/.test(text);
+   if(conflict||incompatible)return [];
+   const specialized=/(شیلد|شیلدار|زره|زره دار)/.test(text)&&!/(شیلد|شیلدار|زره)/.test(query);
+   const technical=/(کابل|لوله|میلگرد|قالب|فن|پمپ|شیر|چراغ|دوربین|دیوار|سرامیک|عایق|بتن)/.test(query);
+   const missing=technical&&[...rNums].some(n=>!nums.has(n))&&!qPair;
+   // The semantic match establishes the task category; description coverage ranks variants.
+   const coverage=Math.round(100*(.85*overlap/Math.max(tSet.size,1)+.15*overlap/Math.max(rSet.size,1)));
+   let base=fit===null?coverage:fit+Math.round(coverage*.40)+dimensionBonus;
+   if(nums.size&&[...nums].every(n=>rNums.has(n)))base+=8;
 
-   const base=exact?100:same?95:Math.round(100*(.85*overlap/Math.max(tSet.size,1)+.15*overlap/Math.max(rSet.size,1)));
-   const score=exact||same?base:conflict||incompatible?Math.min(base,39):specialized?Math.min(base,44):missing||addon?Math.min(base,64):base;
-   if(!exact&&(score<22||(!same&&overlap===0)))return [];
-   return [{row,score,reason:exact?"شماره ردیف و واحد یکسان":same?"شرح و واحد یکسان":conflict||incompatible?"مشخصات عددی متفاوت یا نوع ناسازگار؛ نیازمند بررسی":specialized?"نوع خاص تجهیز؛ مشخصات باید کنترل شود":missing?"مشخصات فنی واردشده کامل نیست":"شباهت شرح و واحد"}];
- }).sort((a,b)=>b.score-a.score||a.row.code.localeCompare(b.row.code)).slice(0,8);
+   if(/قطر.*بالاتر|قطر.*بزرگتر/.test(query)&&/قطر تا (?:[1-9]|10) میلی/.test(text))base-=9;
+   if(/قطر.*پایین/.test(query)&&/قطر تا (?:[1-9]|10) میلی/.test(text))base+=5;
+   if(fit===null&&(!overlap||base<32))return [];
+   if(base<32)return [];
+   return [{row,score:otherUnit?Math.min(60,base):Math.max(32,Math.min(94,base)-(specialized?12:0)),reason:otherUnit?"واحد متفاوت؛ مقدار معادل لازم است":nearSize?"اندازه نزدیک در سری PG؛ اندازه واقعی باید کنترل شود":specialized?"ابعاد نزدیک؛ نوع شیلد یا زره باید کنترل شود":missing?"تطبیق نوع کار؛ مشخصات فنی باید کنترل شود":fit!==null?"تطبیق نوع کار، شرح و واحد":"شباهت شرح و واحد"}];
+ }).sort((a,b)=>b.score-a.score||a.row.code.localeCompare(b.row.code)||a.row.discipline.localeCompare(b.row.discipline)).slice(0,8);
 }
 // Only a unique, strong match becomes the default; ambiguous/incomplete descriptions stay for manual review.
 export function defaultCandidate(candidates:Candidate[]){const [first,second]=candidates;if(!first)return undefined;if(first.score===100&&second?.score!==100)return first.row;if(first.reason==="شرح و واحد یکسان"&&second?.reason!=="شرح و واحد یکسان")return first.row;return first.score>=70&&(!second||first.score-second.score>=12)?first.row:undefined}
 // Choose the leading plausible proposal as an unapproved draft; do not auto-select contradictory or very weak matches.
-export function draftCandidate(candidates:Candidate[]){const strong=defaultCandidate(candidates);if(strong)return strong;const first=candidates[0];return first&&first.score>=45&&!/مشخصات عددی متفاوت|نوع خاص تجهیز/.test(first.reason)?first.row:undefined}
+export function draftCandidate(candidates:Candidate[]){if(candidates[0]?.reason.includes("واحد متفاوت"))return undefined;const strong=defaultCandidate(candidates);if(strong)return strong;const first=candidates[0];return first&&(first.score>=32||(candidates.length===1&&first.row.code==="990000"))&&!/مشخصات عددی متفاوت|نوع خاص تجهیز/.test(first.reason)?first.row:undefined}
 // Fixed-point multiplication and rounding to the last rial; no binary floating point in totals.
 function fraction(s:unknown){const t=numberText(s);if(!/^-?\d{1,22}(?:\.\d{1,9})?$/.test(t))return null;const neg=t.startsWith("-"),[a,b=""]=t.replace("-","").split(".");return {n:BigInt(a+b)*(neg?-1n:1n),d:10n**BigInt(b.length)}}
 export function amount(quantity:unknown,rate:unknown):bigint|null{const q=fraction(quantity),p=fraction(rate);if(!q||!p||q.n<=0n)return null;const n=q.n*p.n,d=q.d*p.d,abs=n<0n?-n:n;return ((abs+d/2n)/d)*(n<0n?-1n:1n)}

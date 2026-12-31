@@ -21,6 +21,9 @@ export const isExecutionRow=(r:PriceRow)=>directRate(r)&&!/(مصالح\s*پای\
 export const isEquipmentRow=(r:PriceRow)=>chap(r)==="99"||/تجهیز\s*و\s*برچیدن\s*کارگاه/.test(chapterTitle(r.discipline,chap(r)));
 export const isEstimateRow=(r:PriceRow)=>isExecutionRow(r)||isEquipmentRow(r);
 export const equipmentPrice=(r:PriceRow,rate:unknown):PriceRow=>({...r,price:validNonnegative(rate)&&String(rate).trim()!==""?numberText(rate):null});
+// Identification and cost readiness are distinct: an identified mobilization row
+// stays in detail while waiting for a user-supplied rate.
+export const hasMatch=(l:EstimateLine)=>!!l.selected&&isEstimateRow(l.selected)&&unitKey(l.unit)===unitKey(l.selected.unit);
 export const eligible=(l:EstimateLine)=>!!l.selected&&(isExecutionRow(l.selected)||isEquipmentRow(l.selected)&&validNonnegative(l.selected.price))&&unitKey(l.unit)===unitKey(l.selected.unit)&&amount(l.quantity,l.selected.price)!==null;
 
 const SCALE=1_000_000_000n;
@@ -161,7 +164,7 @@ export function buildEstimate(rows:SummaryRow[],s:EstimateSettings){
 export function measurementCandidates(input:Measurement,pool:PriceRow[],disciplines:string[]){
  const eq=equipmentInput(input);
  const direct=pool.filter(isExecutionRow),equipment=pool.filter(isEquipmentRow);
- if(!eq){const exact=input.code?suggest(input,direct.filter(r=>matchesCode(input.code,r.code))).filter(c=>c.score===100):[];if(exact.length>1){const hint=disciplineHint(input),sameDiscipline=exact.filter(c=>c.row.discipline===hint?.discipline);if(sameDiscipline.length===1)return sameDiscipline}return exact.length?exact:suggest(input,focusCatalog(input,direct,disciplines))}
+ if(!eq){const exact=input.code?suggest(input,direct.filter(r=>matchesCode(input.code,r.code))).filter(c=>c.score===100):[];if(exact.length>1){const hint=disciplineHint(input),sameDiscipline=exact.filter(c=>c.row.discipline===hint?.discipline);if(sameDiscipline.length===1)return sameDiscipline}if(exact.length)return exact;if(input.code){const wrongUnit=suggest(input,direct.filter(r=>matchesCode(input.code,r.code)),true);if(wrongUnit.length)return wrongUnit}const scoped=focusCatalog(input,direct,disciplines),first=suggest(input,scoped);if(first.length&&first[0].score>=48)return first;const hint=disciplineHint(input),broader=hint&&disciplines.includes(hint.discipline)?direct.filter(r=>r.discipline===hint.discipline):direct;const expanded=suggest(input,broader);const ranked=expanded.length&&(!first.length||expanded[0].score>first[0].score)?expanded:first;return ranked.length?ranked:suggest(input,broader,true)}
  const candidates=suggest(input,equipment.map(r=>({...r,price:"0"}))).map(c=>({...c,row:equipmentPrice(c.row,input.rate)}));
  const generic=disciplines.map(d=>({row:equipmentPrice({discipline:d,code:"990000",description:"هزینه تجهیز و برچیدن کارگاه - برآورد اختصاصی",unit:input.unit,price:null,page:null,sheetRow:null},input.rate),score:30,reason:"مبلغ اختصاصی؛ نیازمند نرخ مصوب کاربر"}));
  return candidates.length?candidates.filter((c,i,a)=>a.findIndex(x=>x.row.code===c.row.code&&normal(x.row.description)===normal(c.row.description))===i):[...generic];
