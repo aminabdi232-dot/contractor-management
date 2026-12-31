@@ -4,7 +4,7 @@ export type PriceRow={code:string;description:string;unit:string;price:string|nu
 export type PriceBook={code:string;name:string;file?:string;sha256?:string;count?:number;priced?:number;issues?:number;pages?:number;crossChecked?:number;pdfFile?:string;pdfKind?:"official"|"catalog";xlsxFile?:string;sourceType?:"xlsx"|"pdf";status:"available"|"missing"};
 export type Measurement={id:string;code:string;description:string;unit:string;quantity:string;rate?:string};
 export type Candidate={row:PriceRow;score:number;reason:string};
-export type EstimateLine=Measurement&{selected?:PriceRow;accepted:boolean;candidates:Candidate[];addonOf?:string;addonSource?:string};
+export type EstimateLine=Measurement&{selected?:PriceRow;matchOrigin?:"exact"|"suggested"|"manual";accepted:boolean;candidates:Candidate[];addonOf?:string;addonSource?:string};
 export const digits=(s:unknown)=>String(s??"").replace(/[۰-۹٠-٩]/g,c=>String(c.charCodeAt(0)-(c>="۰"?1776:1632)));
 export const normal=(s:unknown)=>digits(s).replace(/٫/g,".").toLowerCase().replace(/[يك]/g,c=>c==="ي"?"ی":"ک").replace(/[\u200c\u200d\u200e\u200f]/g," ").replace(/[ًٌٍَُِّْـ]/g,"").replace(/[^\p{L}\p{N}.]+/gu," ").trim();
 export const numberText=(s:unknown)=>digits(s).replace(/[٬,\s]/g,"").replace("٫",".").trim();

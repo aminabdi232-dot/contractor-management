@@ -26,6 +26,26 @@ export const equipmentPrice=(r:PriceRow,rate:unknown):PriceRow=>({...r,price:val
 export const hasMatch=(l:EstimateLine)=>!!l.selected&&isEstimateRow(l.selected)&&unitKey(l.unit)===unitKey(l.selected.unit);
 export const eligible=(l:EstimateLine)=>!!l.selected&&(isExecutionRow(l.selected)||isEquipmentRow(l.selected)&&validNonnegative(l.selected.price))&&unitKey(l.unit)===unitKey(l.selected.unit)&&amount(l.quantity,l.selected.price)!==null;
 
+export type EstimateLineGroup="definite"|"suggested"|"unpriced"|"none";
+export const reviewCandidates=(line:EstimateLine)=>line.selected?[]:line.candidates.filter(c=>c.score>=30&&!/مشخصات عددی متفاوت|نوع خاص تجهیز/.test(c.reason)).sort((a,b)=>b.score-a.score||a.row.code.localeCompare(b.row.code)).slice(0,2);
+export function matchOrigin(row:PriceRow|undefined,candidates:EstimateLine["candidates"]):EstimateLine["matchOrigin"]{
+ if(!row)return undefined;
+ const exact=candidates.filter(c=>c.score>=96);
+ return exact.length===1&&exact[0].row.discipline===row.discipline&&exact[0].row.code===row.code?"exact":"suggested";
+}
+// Groups are mutually exclusive; matching, choosing and financial approval are separate decisions.
+export function lineGroup(line:EstimateLine):EstimateLineGroup{
+ const row=line.selected;
+ if(row&&unitKey(line.unit)===unitKey(row.unit)){
+  if(row.price==null||row.price.trim()===""||amount("1",row.price)===null)return "unpriced";
+  if(eligible(line)){
+   const original=line.matchOrigin||(line.candidates.some(c=>c.row.discipline===row.discipline&&c.row.code===row.code)?matchOrigin(row,line.candidates):"manual");
+   return line.accepted||original==="exact"||original==="manual"?"definite":"suggested";
+  }
+ }
+ return row||reviewCandidates(line).length?"suggested":"none";
+}
+
 const SCALE=1_000_000_000n;
 function fixed(v:unknown, maxWhole=22):bigint|null{
  const s=numberText(v);if(!new RegExp("^\\d{1,"+maxWhole+"}(?:\\.\\d{1,9})?$").test(s))return null;
@@ -164,7 +184,7 @@ export function buildEstimate(rows:SummaryRow[],s:EstimateSettings){
 export function measurementCandidates(input:Measurement,pool:PriceRow[],disciplines:string[]){
  const eq=equipmentInput(input);
  const direct=pool.filter(isExecutionRow),equipment=pool.filter(isEquipmentRow);
- if(!eq){const exact=input.code?suggest(input,direct.filter(r=>matchesCode(input.code,r.code))).filter(c=>c.score===100):[];if(exact.length>1){const hint=disciplineHint(input),sameDiscipline=exact.filter(c=>c.row.discipline===hint?.discipline);if(sameDiscipline.length===1)return sameDiscipline}if(exact.length)return exact;if(input.code){const wrongUnit=suggest(input,direct.filter(r=>matchesCode(input.code,r.code)),true);if(wrongUnit.length)return wrongUnit}const scoped=focusCatalog(input,direct,disciplines),first=suggest(input,scoped);if(first.length&&first[0].score>=48)return first;const hint=disciplineHint(input),broader=hint&&disciplines.includes(hint.discipline)?direct.filter(r=>r.discipline===hint.discipline):direct;const expanded=suggest(input,broader);const ranked=expanded.length&&(!first.length||expanded[0].score>first[0].score)?expanded:first;return ranked.length?ranked:suggest(input,broader,true)}
+ if(!eq){const exact=input.code?suggest(input,direct.filter(r=>matchesCode(input.code,r.code))).filter(c=>c.score===100):[];if(exact.length>1){const hint=disciplineHint(input),sameDiscipline=exact.filter(c=>c.row.discipline===hint?.discipline);if(sameDiscipline.length===1)return sameDiscipline}if(exact.length)return exact;if(input.code){const missing=pool.filter(r=>r.price===null&&r.unit&&unitKey(r.unit)===unitKey(input.unit)&&matchesCode(input.code,r.code)&&!isEquipmentRow(r)&&!/(مصالح\s*پای\s*کار)/.test(chapterTitle(r.discipline,chap(r)))&&!/%|درصد/.test(r.unit));if(missing.length===1)return [{row:missing[0],score:100,reason:"شماره ردیف و واحد یکسان؛ فاقد نرخ پایه"}];const wrongUnit=suggest(input,direct.filter(r=>matchesCode(input.code,r.code)),true);if(wrongUnit.length)return wrongUnit}const scoped=focusCatalog(input,direct,disciplines),first=suggest(input,scoped);if(first.length&&first[0].score>=48)return first;const hint=disciplineHint(input),broader=hint&&disciplines.includes(hint.discipline)?direct.filter(r=>r.discipline===hint.discipline):direct;const expanded=suggest(input,broader);const ranked=expanded.length&&(!first.length||expanded[0].score>first[0].score)?expanded:first;return ranked.length?ranked:suggest(input,broader,true)}
  const candidates=suggest(input,equipment.map(r=>({...r,price:"0"}))).map(c=>({...c,row:equipmentPrice(c.row,input.rate)}));
  const generic=disciplines.map(d=>({row:equipmentPrice({discipline:d,code:"990000",description:"هزینه تجهیز و برچیدن کارگاه - برآورد اختصاصی",unit:input.unit,price:null,page:null,sheetRow:null},input.rate),score:30,reason:"مبلغ اختصاصی؛ نیازمند نرخ مصوب کاربر"}));
  return candidates.length?candidates.filter((c,i,a)=>a.findIndex(x=>x.row.code===c.row.code&&normal(x.row.description)===normal(c.row.description))===i):[...generic];
@@ -213,5 +233,5 @@ export function addonLine(p:AddonProposal,quantity:string):EstimateLine|null{
  if(p.percent&&(fixed(quantity)||0n)>(fixed(p.base.quantity)||0n))return null;
  const selected={...p.row,unit:p.unit,price:p.rate,description:p.row.description+(p.percent?" — "+p.row.price+"٪ از بهای واحد ردیف "+p.base.selected!.code:"")};
  // A percent item uses the referenced base unit and a derived rate; the source remains the original percentage row.
- return {id:"extra-"+p.id,code:p.row.code,description:"اضافه‌بها برای ردیف "+p.base.selected!.code+" — "+p.base.description,unit:p.unit,quantity,selected,accepted:false,candidates:[],addonOf:p.base.id,addonSource:p.reason+"؛ "+(p.percent?p.row.price+" درصد":"نرخ واحد فهرست")};
+ return {id:"extra-"+p.id,code:p.row.code,description:"اضافه‌بها برای ردیف "+p.base.selected!.code+" — "+p.base.description,unit:p.unit,quantity,selected,matchOrigin:"manual",accepted:false,candidates:[],addonOf:p.base.id,addonSource:p.reason+"؛ "+(p.percent?p.row.price+" درصد":"نرخ واحد فهرست")};
 }

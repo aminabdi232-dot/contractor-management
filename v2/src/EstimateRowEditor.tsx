@@ -1,9 +1,9 @@
 import {useEffect,useMemo,useState} from "react";
 import {X} from "lucide-react";
 import {amount,matchesCode,money,normal,sourceRef,unitKey,type EstimateLine,type PriceBook,type PriceRow} from "./priceBooks";
-import {chapterTitle,isEstimateRow,isEquipmentRow} from "./estimateBook";
+import {chapterTitle,isEstimateRow,isEquipmentRow,reviewCandidates} from "./estimateBook";
 import {disciplineHint,equipmentInput} from "./measurementRouting";
-export const closeCandidates=(line:EstimateLine)=>line.selected?[]:line.candidates.filter(c=>c.score>=35&&!/مشخصات عددی متفاوت|نوع خاص تجهیز/.test(c.reason)).sort((a,b)=>b.score-a.score||a.row.code.localeCompare(b.row.code)).slice(0,2);
+export const closeCandidates=reviewCandidates;
 export function rowHint(line:EstimateLine,disciplines:string[]){
  const hint=disciplineHint(line),candidate=closeCandidates(line)[0]?.row;
  if(line.selected)return {discipline:line.selected.discipline,chapters:[line.selected.code.slice(0,2)]};

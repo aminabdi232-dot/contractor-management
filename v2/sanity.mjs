@@ -367,7 +367,7 @@ console.log("PASS estimate import: zero footer, sequential identifiers, mixed di
 
 const wizardPanel=readFileSync("src/EstimatePanel.tsx","utf8"),wizardReview=readFileSync("src/EstimateReview.tsx","utf8"),wizardEditor=readFileSync("src/EstimateRowEditor.tsx","utf8"),wizardTable=readFileSync("src/EstimateTable.tsx","utf8");
 assert(wizardPanel.includes("estimate-stage-tabs")&&wizardPanel.includes('setStage("results")'));
-assert(wizardReview.includes('lines.filter(l=>!hasMatch(l))')&&wizardReview.includes("onRemoveLine(l.id)"));
+assert(wizardReview.includes('result[lineGroup(l)].push(l)')&&wizardReview.includes("onRemoveLine(l.id)"));
 assert(wizardEditor.includes("slice(0,2)")&&wizardEditor.includes('aria-label="فصل فهرست بها"')&&wizardEditor.includes("تأیید مقدار و انتخاب ردیف"));
 assert(wizardTable.includes("GripVertical")&&wizardTable.includes("عرض ستون "));
 console.log("PASS estimate wizard stages, unresolved queue, discipline/chapter editor, explicit widths");
@@ -381,7 +381,7 @@ assert.throws(()=>persistence.restoreEstimate({version:2}));
 console.log("PASS estimate snapshot roundtrip and dynamic floor areas");
 assert.equal(pbRepair.defaultCandidate([{row:catalog[0],score:100,reason:"شماره ردیف و واحد یکسان"},{row:catalog[1],score:99,reason:"شباهت شرح و واحد"}]).code,catalog[0].code);
 assert.equal(pbRepair.defaultCandidate([{row:catalog[0],score:100,reason:"شماره ردیف و واحد یکسان"},{row:catalog[1],score:100,reason:"شماره ردیف و واحد یکسان"}]),undefined);
-assert(readFileSync("src/EstimateRowEditor.tsx","utf8").includes("line.selected?[]:line.candidates"));
+assert(readFileSync("src/EstimateRowEditor.tsx","utf8").includes("closeCandidates=reviewCandidates"));
 console.log("PASS single confident match; alternatives only for unresolved estimates");
 const ticksUi=readFileSync("src/EstimateReview.tsx","utf8"),pickerUi=readFileSync("src/EstimateRowEditor.tsx","utf8");
 assert(ticksUi.includes("candidateTicks")&&ticksUi.includes("اعمال پیشنهادهای تیک‌خورده")&&ticksUi.includes("تأیید نهایی جداگانه"));
@@ -415,3 +415,19 @@ assert.equal(draftFor("تخریب بتن غیر مسلح","مترمکعب").sele
 assert.equal(draftFor("داربست و عملیات مرتبط با نمای مرتفع","مترمربع").selected,undefined);
 assert.equal(draftFor("داربست و عملیات مرتبط با نمای مرتفع","مترمربع").candidates.length,0);
 assert.equal(draftFor("دوربین مداربسته","دستگاه").selected?.code,"300101");
+
+// Four mutually exclusive row-review categories preserve financial approval.
+const groupedBase={...demoLines[0],selected:priceRow,accepted:false,candidates:[{row:priceRow,score:78,reason:"تطبیق نوع کار"}],matchOrigin:"suggested"};
+assert.equal(ebRepair.lineGroup(groupedBase),"suggested");
+assert.equal(ebRepair.lineGroup({...groupedBase,accepted:true}),"definite");
+assert.equal(ebRepair.lineGroup({...groupedBase,matchOrigin:"exact"}),"definite");
+assert.equal(ebRepair.lineGroup({...groupedBase,matchOrigin:"manual"}),"definite");
+assert.equal(ebRepair.lineGroup({...groupedBase,matchOrigin:undefined}),"suggested");
+assert.equal(ebRepair.lineGroup({...groupedBase,selected:{...priceRow,price:null}}),"unpriced");
+assert.equal(ebRepair.lineGroup(eqPending),"unpriced");
+assert.equal(ebRepair.lineGroup({...groupedBase,selected:undefined}),"suggested");
+assert.equal(ebRepair.lineGroup({...groupedBase,selected:undefined,candidates:[]}),"none");
+assert.equal(ebRepair.matchOrigin(priceRow,[{row:priceRow,score:100,reason:"شماره ردیف و واحد یکسان"}]),"exact");
+assert.equal(ebRepair.matchOrigin(priceRow,[{row:priceRow,score:100,reason:"شماره ردیف و واحد یکسان"},{row:{...priceRow,discipline:"12"},score:100,reason:"شماره ردیف و واحد یکسان"}]),"suggested");
+assert(wizardReview.includes("دسته‌بندی ردیف‌های متره")&&wizardReview.includes("ثبت نرخ"));
+console.log("PASS four mutually exclusive review categories, legacy provenance, unpriced rate and separate approval");
