@@ -1,3 +1,4 @@
+import type {TenderConfiguration} from "./tenderSettings";
 // Company-specific transaction guide, integrated into the tender record.
 // No national statutory thresholds are assumed: an authorized user must verify
 // the applicable internal regulation and approved limits for each governed case.
@@ -7,7 +8,7 @@ export type PolicyMethod="invoice"|"contract"|"quotes"|"few-quotes"|"public"|"li
 export type PolicyTask={id:string;label:string;fileHint?:string;responsible?:string};
 export type PolicyStep={id:string;title:string;description:string;tasks:PolicyTask[]};
 export type TenderPolicy={
- version:1;mode:"regulated"|"free";thresholds:Thresholds;confirmed:boolean;method:PolicyMethod|"";
+ version:1;mode:"regulated"|"free";thresholds:Thresholds;confirmed:boolean;method:PolicyMethod|"";configuration?:TenderConfiguration;
  evaluation:"one"|"two";work_type:string;exception_reason:string;justification:string;contract_needed:boolean;
  requesting_unit:string;request_reference:string;estimate_reference:string;budget_reference:string;request_approval:string;
  notice_date:string;exclusion_reason:string;evidence:Record<string,{reference:string;completed_at:string;completed_by:string}>;
@@ -41,6 +42,7 @@ export function classify(amount:unknown,t:Thresholds){
 export function allowedMethods(c:string):PolicyMethod[]{
  return c==="small"?["invoice","contract"]:c==="medium"?["quotes","few-quotes"]:c==="major"||c==="large"?["public","limited","waiver","exempt"]:[];
 }
+export function recommendedMethod(category:string):PolicyMethod|""{return allowedMethods(category)[0]||"";}
 export function tenderTypeFor(p:TenderPolicy):string{
  return p.method==="public"?(p.evaluation==="two"?"public_two_stage":"public_single_stage"):p.method==="limited"?"limited":p.method==="quotes"||p.method==="few-quotes"?"price_inquiry":p.method==="waiver"?"negotiated":"other";
 }

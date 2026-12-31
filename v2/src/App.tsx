@@ -30,6 +30,7 @@ const ReportsPanel=lazy(()=>import("./AdvancedPanels").then(m=>({default:m.Repor
 const TeamPanel=lazy(()=>import("./AdvancedPanels").then(m=>({default:m.TeamPanel})));
 import {RecordSource,ContractFilter,ParentLinks,relationOptions} from "./NativeRecords";
 const TenderWorkflowPanel = lazy(() => import("./TenderWorkflowPanel").then(m=>({default:m.TenderWorkflowPanel})));
+const TenderSettingsPanel = lazy(() => import("./TenderSettingsPanel").then(m=>({default:m.TenderSettingsPanel})));
 const ContractBuilderPanel = lazy(() => import("./ContractBuilderPanel").then(m=>({default:m.ContractBuilderPanel})));
 const ContractTemplateGallery = lazy(() => import("./ContractBuilderPanel").then(m=>({default:m.ContractTemplateGallery})));
 const AmendmentsPanel = lazy(() => import("./AmendmentsPanel").then(m=>({default:m.AmendmentsPanel})));
@@ -1024,8 +1025,9 @@ export default function App() {
         {activeModule.table&&(activeModule.id==="tenders"||activeModule.id==="contracts")&&!moduleScope?(
           <div className="route-grid">
             {activeModule.id==="tenders"?<>
-              <button className="route-card" onClick={()=>chooseModuleScope("regulated")}><span className="route-icon"><FileCheck2 size={26}/></span><b>مطابق آیین‌نامه معاملات</b><small>تعیین نصاب، انتخاب روش مجاز، ثبت تأییدها و مراحل الزامی معامله</small><span className="route-arrow"><ArrowRight size={17}/></span></button>
-              <button className="route-card" onClick={()=>chooseModuleScope("free")}><span className="route-icon"><Handshake size={26}/></span><b>خارج از مسیر آیین‌نامه داخلی</b><small>انتخاب مستقیم عمومی، محدود، استعلام، مذاکره یا سایر روش‌ها در موارد مجاز</small><span className="route-arrow"><ArrowRight size={17}/></span></button>
+              <div className="tender-history-links tender-settings-link"><button className="outline-button" onClick={()=>chooseModuleScope("tender_settings")}><BookOpen size={16}/> آیین‌نامه، نصاب‌ها، صاحبان امضا و کمیسیون</button></div>
+              <button className="route-card" onClick={()=>chooseModuleScope("participating")}><span className="route-icon"><Landmark size={26}/></span><b>شرکت در مناقصه</b><small>مناقصات کارفرما، تهیه پیشنهاد فنی و مالی، نتیجه و سوابق</small><span className="route-arrow"><ArrowRight size={17}/></span></button>
+              <button className="route-card" onClick={()=>chooseModuleScope("issuing")}><span className="route-icon"><Handshake size={26}/></span><b>برگزاری مناقصه</b><small>خرید، واگذاری کار و انتخاب پیمانکار</small><span className="route-arrow"><ArrowRight size={17}/></span></button>
               <div className="tender-history-links"><b>سوابق همه پرونده‌ها</b><button className="outline-button" onClick={()=>chooseModuleScope("participated_records")}><Archive size={16}/> مناقصات شرکت‌شده</button><button className="outline-button" onClick={()=>chooseModuleScope("issued_records")}><Archive size={16}/> مناقصات برگزارشده</button></div>
             </>:<>
               <button className="route-card" onClick={()=>chooseModuleScope("upstream")}><span className="route-icon"><Landmark size={26}/></span><b>قرارداد با کارفرما</b><small>قراردادهایی که شرکت شما با کارفرما منعقد می‌کند</small><span className="route-arrow"><ArrowRight size={17}/></span></button>
@@ -1033,13 +1035,16 @@ export default function App() {
               <button className="route-card" onClick={()=>chooseModuleScope("templates")}><span className="route-icon"><BookOpen size={26}/></span><b>الگوهای پیش‌فرض قرارداد</b><small>مشاهده متن کامل ۱۱ تیپ قرارداد، مواد و پیوست‌ها بدون ثبت اطلاعات</small><span className="route-arrow"><ArrowRight size={17}/></span></button>
             </>}
           </div>
-        ):activeModule.id==="tenders"&&(moduleScope==="regulated"||moduleScope==="free")?(
-          <><div className="scope-toolbar"><button className="outline-button" onClick={()=>chooseModuleScope("")}><ChevronRight size={16}/> بازگشت به مناقصات</button><span>{moduleScope==="regulated"?"مطابق آیین‌نامه معاملات":"خارج از مسیر آیین‌نامه داخلی"}</span></div><div className="route-grid">
-            <button className="route-card" onClick={()=>chooseModuleScope(moduleScope+"_issuing")}><span className="route-icon"><Handshake size={26}/></span><b>برگزاری مناقصه / انجام معامله</b><small>پرونده‌های خرید، واگذاری کار و انتخاب پیمانکار</small><span className="route-arrow"><ArrowRight size={17}/></span></button>
-            <button className="route-card" onClick={()=>chooseModuleScope(moduleScope+"_participating")}><span className="route-icon"><Landmark size={26}/></span><b>شرکت در مناقصه کارفرما</b><small>پرونده‌های دریافت دعوت یا آگهی و تهیه پیشنهاد</small><span className="route-arrow"><ArrowRight size={17}/></span></button>
+        ):activeModule.id==="tenders"&&moduleScope==="tender_settings"?(
+          <TenderSettingsPanel companyId={company.id} canManage={isCompanyAdmin} notify={notify} onBack={()=>chooseModuleScope("")}/>
+        ):activeModule.id==="tenders"&&moduleScope==="issuing"?(
+          <><div className="scope-toolbar"><button className="outline-button" onClick={()=>chooseModuleScope("")}><ChevronRight size={16}/> بازگشت به مناقصات</button><span>برگزاری مناقصه / انجام معامله</span><button className="outline-button" onClick={()=>chooseModuleScope("tender_settings")}><BookOpen size={16}/> تنظیمات معاملات</button></div><div className="route-grid">
+            <button className="route-card" onClick={()=>chooseModuleScope("regulated_issuing")}><span className="route-icon"><FileCheck2 size={26}/></span><b>مطابق آیین‌نامه معاملات</b><small>طبقه‌بندی خودکار طبق برآورد و طی مراحل اجباری</small><span className="route-arrow"><ArrowRight size={17}/></span></button>
+            <button className="route-card" onClick={()=>chooseModuleScope("free_issuing")}><span className="route-icon"><Handshake size={26}/></span><b>خارج از مسیر آیین‌نامه داخلی</b><small>انتخاب مستقیم نوع معامله و مراحل متناسب</small><span className="route-arrow"><ArrowRight size={17}/></span></button>
+            <div className="tender-history-links"><button className="outline-button" onClick={()=>chooseModuleScope("issued_records")}><Archive size={16}/> همه سوابق برگزاری</button></div>
           </div></>
         ):activeModule.id==="tenders"&&moduleScope?(
-          <TenderWorkflowPanel userId={user.id} companyId={company.id} companyName={company.name} regime={moduleScope.startsWith("regulated_")?"regulated":moduleScope.startsWith("free_")?"free":"all"} mode={moduleScope==="participating"||moduleScope==="participated_records"||moduleScope.endsWith("_participating")?"participating":"issuing"} archiveOnly={moduleScope==="participated_records"||moduleScope==="issued_records"} canCreate={!!modulePermissions.tenders?.can_create} canUpdate={!!modulePermissions.tenders?.can_update} canDelete={!!modulePermissions.tenders?.can_delete} canManageDefaults={isCompanyAdmin} notify={notify} onBack={()=>{setModuleScope(moduleScope.startsWith("regulated_")?"regulated":moduleScope.startsWith("free_")?"free":null);setRows([]);setQuery("");}}/>
+          <TenderWorkflowPanel userId={user.id} companyId={company.id} companyName={company.name} regime={moduleScope.startsWith("regulated_")?"regulated":moduleScope.startsWith("free_")?"free":"all"} mode={moduleScope==="participating"||moduleScope==="participated_records"||moduleScope.endsWith("_participating")?"participating":"issuing"} archiveOnly={moduleScope==="participated_records"||moduleScope==="issued_records"} canCreate={!!modulePermissions.tenders?.can_create} canUpdate={!!modulePermissions.tenders?.can_update} canDelete={!!modulePermissions.tenders?.can_delete} canManageDefaults={isCompanyAdmin} notify={notify} onSettings={()=>chooseModuleScope("tender_settings")} onBack={()=>{setModuleScope(moduleScope.startsWith("regulated_")||moduleScope.startsWith("free_")?"issuing":null);setRows([]);setQuery("");}}/>
         ):activeModule.id==="contracts"&&moduleScope==="templates"?(
           <ContractTemplateGallery companyId={company.id} canManage={isCompanyAdmin} notify={notify} onBack={()=>{setModuleScope(null);setRows([]);setQuery("");}}/>
         ):activeModule.id==="contracts"&&moduleScope==="downstream"?(

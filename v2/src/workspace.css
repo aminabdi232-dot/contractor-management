@@ -531,3 +531,75 @@ th[aria-sort]:not([aria-sort=none]) .sort-cell{color:var(--accent)}
 .tender-workspace{grid-template-columns:minmax(0,1fr)}
 .tender-workspace>*{min-width:0;max-width:100%}
 .tender-workspace .table-scroll{max-width:100%;overflow-x:auto}
+
+/* Layered workspaces: distinguish the canvas, raised cards, section headers and editable fields. */
+@media screen{
+ .app-shell .main-area{background:#e1e7ee}
+ .app-shell .home-content,.app-shell .module-workspace{background:transparent}
+ .app-shell .module-workspace{--accent-line:color-mix(in srgb,var(--accent) 40%,#e1e6ed);--module-border:var(--accent-line);--card-shadow:0 3px 9px #172b3f12,0 1px 2px #172b3f0b}
+ .app-shell .module-workspace .section-heading{background:linear-gradient(125deg,#fff 0%,color-mix(in srgb,var(--accent) 12%,white) 100%)!important;border:1px solid var(--accent-line)!important;border-inline-start:5px solid var(--accent)!important;box-shadow:var(--card-shadow)!important;border-radius:13px;padding:15px 19px}
+ .app-shell .module-workspace :is(.route-card,.table-card,.advanced-card,.report-card,.record-card,.coming-soon,.tender-step,.td-card,.policy-intake,.form-card,.report-options,.contract-suggestion-card,.amendment-signers-card,.legal-template-banner,.template-edit-panel){border-color:var(--accent-line)!important;box-shadow:var(--card-shadow)!important}
+ .app-shell .module-workspace :is(.table-card,.advanced-card,.report-card,.record-card,.coming-soon,.td-card,.policy-intake,.form-card,.report-options,.template-edit-panel){background:#fff!important}
+ .app-shell .module-workspace .route-card{background:linear-gradient(145deg,#fff,color-mix(in srgb,var(--accent) 12%,#fff))!important;border-inline-start:4px solid var(--accent)!important}
+ .app-shell .module-workspace .route-card:hover{border-color:var(--accent)!important}
+ .app-shell .module-workspace :is(.scope-toolbar,.toolbar,.tender-list-toolbar,.tender-tabs,.tender-progress,.tender-workspace-head,.tender-route-summary,.settings-state){background:#f6f8fb!important;border:1px solid var(--accent-line)!important;border-radius:12px;padding:12px 15px;box-shadow:0 2px 4px #26384b09!important}
+ .app-shell .module-workspace :is(.tender-workspace-head,.td-card-head,.tender-route-summary){border-inline-start:4px solid var(--accent)!important;background:color-mix(in srgb,var(--accent) 14%,white)!important}
+ .app-shell .module-workspace .tender-workspace{background:transparent!important;border:0!important}
+ .app-shell .module-workspace :is(.tender-step-toggle,.td-card-head,.policy-block h3,.settings-section-head){background:color-mix(in srgb,var(--accent) 12%,#fff)!important;color:var(--accent-ink)!important}
+ .app-shell .module-workspace .td-card-head{padding:10px 12px;margin:-2px -2px 12px;border-radius:8px}
+ .app-shell .module-workspace :is(.tender-step-body,.policy-block){border:1px solid var(--accent-line)!important;background:#f7f9fc!important;border-radius:11px}
+ .app-shell .module-workspace .tender-step-toggle:disabled{background:#dce3eb!important;opacity:.78;color:#435266!important}
+ .app-shell .module-workspace .tender-task{background:#fff!important;border:1px solid #b9c5d1!important;border-radius:10px;margin-block:7px;padding:12px!important}
+ .app-shell .module-workspace .tender-summary-grid{padding:16px;border:1px solid var(--accent-line);border-radius:13px;background:#fff;box-shadow:var(--card-shadow)}
+ .app-shell :is(.module-workspace,.record-dialog) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),select,textarea){border:1px solid #a1afbd!important;background:#fff!important;color:#1e3042!important}
+ .app-shell :is(.module-workspace,.record-dialog) :is(input,select,textarea):is(:disabled,[readonly]){background:#e5eaf0!important;color:#44566a!important}
+ .app-shell :is(.module-workspace,.record-dialog) :is(input,select,textarea):focus-visible{border-color:var(--accent)!important;outline:2px solid var(--accent)!important;outline-offset:1px}
+ .app-shell .module-workspace :is(.table-card,.advanced-table) th{background:var(--accent-ink)!important;color:white!important}
+ .app-shell .module-workspace :is(.table-card,.advanced-table) td{border-bottom-color:#cbd5e1!important}
+ .app-shell .module-workspace .policy-validation.pending{background:#fff4df!important;color:#744510!important;border-color:#c4934c!important}
+ .app-shell .module-workspace .policy-validation.complete{background:#e6f4e8!important;color:#205d36!important;border-color:#8db69a!important}
+}
+.tender-settings-link{padding:0 0 3px;justify-content:flex-start}
+.tender-settings h2,.settings-block h3{display:flex;align-items:center;gap:8px}
+.settings-state{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;font-size:13px}
+.settings-state span{display:flex;align-items:center;gap:6px}
+.settings-ok{color:#17623a;font-weight:700}.settings-warn{color:#805115;font-weight:700}
+.settings-fields{border:0;min-inline-size:0;margin:0;padding:0;display:grid;gap:14px}
+.settings-fields:disabled{opacity:.85}
+.settings-block{display:grid;gap:12px;padding:18px;background:#fff!important;border:1px solid var(--accent-line);box-shadow:var(--card-shadow)}
+.settings-block>h3,.settings-section-head{margin:0;padding:10px 12px;border-radius:8px}
+.settings-section-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.settings-section-head h3{padding:0;margin:0;background:none!important}
+.settings-block label{display:grid;gap:5px;font-size:13px;color:var(--ink);min-width:0}
+.settings-block label input,.settings-block label textarea{width:100%;padding:9px 10px;border-radius:8px;min-width:0}
+.settings-block .policy-check,.policy-check{display:flex;flex-direction:row;align-items:center;gap:7px}
+.settings-block .policy-check input{width:auto}
+.settings-classes{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:7px}
+.settings-classes span{padding:8px;background:#e8eef6;border:1px solid #b3c2d1;border-radius:7px;font-size:12px;text-align:center}
+.settings-person{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.2fr) auto;align-items:end;gap:10px;background:#fff;padding:12px;border:1px solid #b9c5d1;border-radius:10px}
+.settings-board{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto}
+.settings-person .danger-outline{min-height:39px;display:grid;place-items:center}
+.tender-estimate-label{display:grid;gap:8px;max-width:540px}
+.tender-estimate-label input{font-size:22px!important;min-height:53px;padding:10px 15px!important;font-weight:700;text-align:right}
+.policy-reference{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;color:#38566a}
+.policy-reference .text-button{margin-inline-start:auto}
+.policy-route-result,.tender-route-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,175px),1fr));gap:10px}
+.policy-route-result>div,.tender-route-summary>div{display:grid;gap:5px;border:1px solid var(--accent-line);background:#fff;padding:13px;border-radius:10px;overflow-wrap:anywhere}
+.policy-route-result small,.tender-route-summary small{color:#495d73;font-size:12px}
+.policy-route-result strong,.tender-route-summary b{color:var(--accent-ink);font-size:15px}
+.policy-next{justify-self:end}
+.tender-detail-heading{margin:2px 0;padding:9px 12px;background:var(--accent-pale);border-inline-start:4px solid var(--accent);border-radius:6px}
+.policy-regulation-reference{border:1px solid var(--accent-line);padding:12px;border-radius:8px}
+.policy-regulation-reference p{white-space:pre-wrap;max-height:320px;overflow:auto}
+.tender-config-hint{padding:8px;border-radius:6px;background:#e7edf6;color:#354b62!important}
+@media(max-width:650px){
+ .settings-person,.settings-board{grid-template-columns:minmax(0,1fr)}
+ .settings-person .danger-outline{justify-self:end}
+ .settings-block{padding:12px}
+ .app-shell .module-workspace .tender-summary-grid{padding:10px}
+ .policy-next{justify-self:stretch}
+ .app-shell .module-workspace .section-heading{padding:12px}
+}
+.policy-intake>label:not(.policy-check),.policy-grid>label{display:grid;gap:6px;min-width:0}
+.policy-intake>label select,.policy-grid :is(input,select,textarea){width:100%;padding:9px 11px;min-height:42px;border-radius:8px}
+.policy-intake>label:has(select){max-width:540px}
