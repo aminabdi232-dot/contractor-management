@@ -15,7 +15,7 @@ Sources:
   matched. The 33rd schedule, 26 (کلان راه‌سازی), is extracted from the actual 40-page
   circular: https://www.saeedasgarii.ir/downloads/02-Zavabete-Sazman-barnameh/01-a/KalanRah1404.pdf
 - The application serves all documents locally, under `public/price-books/1404/documents`.
-  Thirteen original circular PDFs are included unchanged (including 103 and 218);
+  Fourteen original circular PDFs are included unchanged (including 103 and 218);
   the other twenty PDFs are **generated table reports**, not official circulars;
   their titles and UI explicitly disclose that limitation. All report row codes
   were checked against the catalog. Thirty-two source worksheets are included

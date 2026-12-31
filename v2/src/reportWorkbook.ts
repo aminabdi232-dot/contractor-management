@@ -47,14 +47,14 @@ export function reportCell(column:ReportColumn,row:any):ReportCell{
 }
 const colName=(index:number):string=>index<26?String.fromCharCode(65+index):colName(Math.floor(index/26)-1)+colName(index%26);
 const safeNumeric=(s:string)=>decimal.test(s)&&s.replace(/^-?/,"").replace(".","").replace(/^0+/,"").replace(/0+$/,"").length<=15&&Number.isFinite(Number(s));
-type WorkbookOptions={company:string;title:string;date:string;scope:string;raw?:boolean;columns:ReportColumn[];records:any[]};
-export function professionalWorkbook({company,title,date,scope,raw=false,columns,records}:WorkbookOptions){
+type WorkbookOptions={company:string;title:string;date:string;scope:string;note?:string;raw?:boolean;columns:ReportColumn[];records:any[]};
+export function professionalWorkbook({company,title,date,scope,note,raw=false,columns,records}:WorkbookOptions){
  const last=colName(columns.length-1),head=raw?1:5,end=head+records.length;
  const header='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',ns="http://schemas.openxmlformats.org/spreadsheetml/2006/main";
  const cell=(i:number,j:number,value:ReportCell,style=0,number=false,formula?:string)=>'<c r="'+colName(j)+i+'" s="'+style+'"'+(number?'><v>'+xml(value)+'</v>' : formula?'><f>'+xml(formula)+'</f><v>'+xml(value)+'</v>':' t="inlineStr"><is><t xml:space="preserve">'+xml(value)+'</t></is>')+'</c>';
  const row=(i:number,values:string[],height=24)=>'<row r="'+i+'" ht="'+height+'" customHeight="1">'+values.join("")+'</row>';
  const data:string[]=[];
- if(!raw){data.push(row(1,[cell(1,0,company,1)],34),row(2,[cell(2,0,title,2)],29),row(3,[cell(3,0,"تاریخ: "+date+"  |  "+scope+"  |  تعداد: "+records.length,3)],24),row(4,[cell(4,0,"مبالغ به واحد پول هر ردیف؛ جمع‌ها به تفکیک واحد پول",3)],21));}
+ if(!raw){data.push(row(1,[cell(1,0,company,1)],34),row(2,[cell(2,0,title,2)],29),row(3,[cell(3,0,"تاریخ: "+date+"  |  "+scope+"  |  تعداد: "+records.length,3)],24),row(4,[cell(4,0,note||"مبالغ به واحد پول هر ردیف؛ جمع‌ها به تفکیک واحد پول",3)],21));}
  data.push(row(head,columns.map((c,j)=>cell(head,j,c.label,4)),32));
  const numericAmounts=new Map<string,boolean>();
  const values=records.map((record,i)=>columns.map((c,j)=>{
