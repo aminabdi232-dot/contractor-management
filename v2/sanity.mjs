@@ -367,7 +367,7 @@ console.log("PASS estimate import: zero footer, sequential identifiers, mixed di
 
 const wizardPanel=readFileSync("src/EstimatePanel.tsx","utf8"),wizardReview=readFileSync("src/EstimateReview.tsx","utf8"),wizardEditor=readFileSync("src/EstimateRowEditor.tsx","utf8"),wizardTable=readFileSync("src/EstimateTable.tsx","utf8");
 assert(wizardPanel.includes("estimate-stage-tabs")&&wizardPanel.includes('setStage("results")'));
-assert(wizardReview.includes('lines.filter(l=>!eligible(l))')&&wizardReview.includes("onRemoveLine(l.id)"));
+assert(wizardReview.includes('lines.filter(l=>!hasMatch(l))')&&wizardReview.includes("onRemoveLine(l.id)"));
 assert(wizardEditor.includes("slice(0,2)")&&wizardEditor.includes('aria-label="فصل فهرست بها"')&&wizardEditor.includes("تأیید مقدار و انتخاب ردیف"));
 assert(wizardTable.includes("GripVertical")&&wizardTable.includes("عرض ستون "));
 console.log("PASS estimate wizard stages, unresolved queue, discipline/chapter editor, explicit widths");
@@ -400,3 +400,18 @@ assert.equal(pbRepair.draftCandidate([{row:catalog[0],score:62,reason:"شباه�
 assert.equal(pbRepair.draftCandidate([{row:catalog[0],score:39,reason:"مشخصات عددی متفاوت"}]),undefined);
 assert(ticksUi.includes("approveUnresolved")&&ticksUi.includes("estimate-factor-tabs")&&ticksUi.includes("تأیید آیتم‌های صفحه"));
 console.log("PASS factor tabs, searchable regions, special chapter defaults and explicit equipment precedence, draft and bulk approval protections");
+
+// Domain-aware ranking must identify the right task without manufacturing prices or converting quantities.
+const draftFor=(description,unit)=>{const r={id:"test",description,unit,quantity:"1",code:""};const candidates=ebRepair.measurementCandidates(r,threeCatalogs,["11","12","13"]);return {r,candidates,selected:pbRepair.draftCandidate(candidates)}};
+for(const [desc,unit,discipline,expected] of [
+ ["تخریب بتن مسلح","مترمکعب","11","010406"],["دیوارچینی بلوک ۲۰ سانتی متر","مترمربع","11","120503"],["فرش کف با سرامیک","مترمربع","11","200321"],["کاشی‌کاری دیوار سرویس ها","مترمربع","11","200121"],["لوله فولادی آتش نشانی قطر ۲½ اینچ","مترطول","12","010107"],["لوله کشی فاضلاب PVC قطر ۱۱۰","مترطول","12","030306"],["آشکارساز اعلام حریق","دستگاه","13","260601"]]){const {selected}=draftFor(desc,unit);assert.equal(selected?.discipline,discipline,desc);assert.equal(selected?.code,expected,desc)}
+const duct=draftFor("ساخت و نصب کانال گالوانیزه","کیلوگرم");assert.equal(duct.selected,undefined);assert(duct.candidates.length&&duct.candidates.every(c=>c.row.unit!=="کیلوگرم"&&c.reason.includes("واحد متفاوت")&&c.row.description.startsWith("کانال هوا")));
+assert.equal(draftFor("تابلو برق توزیع","دستگاه").selected,undefined);
+assert.equal(draftFor("اضافه‌بهای بتن‌ریزی با پمپ در ارتفاع","مترمکعب").selected,undefined);
+const cable4=draftFor("کابل کشی مسی ۴×۶","مترطول");assert(cable4.selected&&!/نوری|شیلد|زره/.test(cable4.selected.description));
+const eqPending={...eqLine,selected:{...equipmentRow,price:null},accepted:false};assert(ebRepair.hasMatch(eqPending));assert(!ebRepair.eligible(eqPending));
+console.log("PASS semantic task/size/orientation ranking, blocked incompatible units, no invented rate and identified equipment separated from rate entry");
+assert.equal(draftFor("تخریب بتن غیر مسلح","مترمکعب").selected?.code,"010405");
+assert.equal(draftFor("داربست و عملیات مرتبط با نمای مرتفع","مترمربع").selected,undefined);
+assert.equal(draftFor("داربست و عملیات مرتبط با نمای مرتفع","مترمربع").candidates.length,0);
+assert.equal(draftFor("دوربین مداربسته","دستگاه").selected?.code,"300101");
