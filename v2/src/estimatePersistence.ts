@@ -4,7 +4,7 @@ import type {Measurement,EstimateLine} from "./priceBooks";
 export type EstimateStage="books"|"factors"|"entry"|"results";
 export type EstimateReviewState={settings:EstimateSettings;dismissed:string[];addonQuantities:Record<string,string>;area:{ground:string;basement:string;upper:string;lower:string;upperCount?:number;lowerCount?:number}};
 export const initialReviewState=():EstimateReviewState=>({settings:initialSettings(),dismissed:[],addonQuantities:{},area:{ground:"",basement:"",upper:"",lower:"",upperCount:0,lowerCount:0}});
-export type EstimateSnapshot={version:1;priceYear:1404;disciplines:string[];catalogVersions:Record<string,string>;inputs:Measurement[];lines:EstimateLine[];review:EstimateReviewState;importSource:string;entryMode:"manual"|"file";stage:EstimateStage;manuallySelected:boolean};
+export type EstimateSnapshot={drawing?:import("./takeoff/Takeoff").Drawing;version:1;priceYear:1404;disciplines:string[];catalogVersions:Record<string,string>;inputs:Measurement[];lines:EstimateLine[];review:EstimateReviewState;importSource:string;entryMode:"manual"|"file";stage:EstimateStage;manuallySelected:boolean};
 export type SavedEstimateMeta={id:string;company_id:string;project_id:string|null;contract_id:string|null;title:string;price_year:number;revision:number;created_at:string;updated_at:string};
 export const META_COLUMNS="id,company_id,project_id,contract_id,title,price_year,revision,created_at,updated_at";
 const object=(x:unknown):x is Record<string,unknown>=>!!x&&typeof x==="object"&&!Array.isArray(x);
@@ -13,6 +13,10 @@ export function restoreEstimate(value:unknown):EstimateSnapshot{
  const s=value as unknown as EstimateSnapshot;
  const validRow=(x:Measurement)=>object(x)&&[x.id,x.code,x.description,x.unit,x.quantity].every(t=>typeof t==="string");
  if(!s.inputs.every(validRow)||!s.lines.every(x=>validRow(x)&&Array.isArray(x.candidates)&&typeof x.accepted==="boolean")||!Array.isArray(s.review.dismissed)||!object(s.review.addonQuantities)||!object(s.review.area)||!["books","factors","entry","results"].includes(s.stage)||!["manual","file"].includes(s.entryMode)||typeof s.importSource!=="string")throw Error("اطلاعات متره یا تنظیمات ذخیره‌شده نامعتبر است.");
+ const d=s.drawing;
+ if(d!==undefined&&(!d||!Array.isArray(d.sheets)||!Array.isArray(d.marks)||!Array.isArray(d.ignored)||d.marks.length>1000||
+  !d.sheets.every(sh=>sh&&sh.width>0&&sh.height>0&&Array.isArray(sh.shapes)&&(sh.image===undefined||typeof sh.image==="string"&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(sh.image)))||
+  !d.marks.every(m=>m&&m.shape&&Array.isArray(m.shape.points)&&d.sheets.some(sh=>sh.id===m.sheet))))throw Error("اطلاعات نقشه ذخیره‌شده معتبر نیست.");
  // Preserve stored historical row prices, not prices from the current catalog.
  return structuredClone(s);
 }

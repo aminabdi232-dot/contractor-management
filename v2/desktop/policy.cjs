@@ -3,7 +3,7 @@ const path = require("node:path");
 
 const page = "engineering://desktop/index.html";
 const allowedTypes = {
-  ".js":"text/javascript", ".css":"text/css", ".png":"image/png",
+  ".js":"text/javascript", ".mjs":"text/javascript", ".css":"text/css", ".png":"image/png",
   ".jpg":"image/jpeg", ".jpeg":"image/jpeg", ".webp":"image/webp",
   ".svg":"image/svg+xml", ".ttf":"font/ttf", ".woff2":"font/woff2",
   ".webmanifest":"application/manifest+json", ".json":"application/json",
@@ -12,7 +12,7 @@ const allowedTypes = {
 };
 
 function assetType(file) {
-  if (!["index.html","manifest.webmanifest","icon.svg","brand-icon-32.png","brand-icon-192.png","brand-icon-512.png","brand-mark-32.png","brand-mark-192.png","brand-mark-512.png","runtime-config.json","fonts/OFL.txt"].includes(file)
+  if (!/^assets\/pdf\.worker\.min-[a-zA-Z0-9_-]+\.m?js$/.test(file) && !/^assets\/(?:cad|estimateMatch)\.worker-[a-zA-Z0-9_-]+\.js$/.test(file) && !["index.html","manifest.webmanifest","icon.svg","brand-icon-32.png","brand-icon-192.png","brand-icon-512.png","brand-mark-32.png","brand-mark-192.png","brand-mark-512.png","runtime-config.json","fonts/OFL.txt"].includes(file)
     && !/^(?:fonts|assets)\/[a-zA-Z0-9_-]+\.(?:js|css|png|jpe?g|webp|svg|ttf|woff2)$/.test(file)
     && !/^price-books\/1404\/(?:index\.json|\d{2,3}\.json\.gz\.b64|documents\/\d{2,3}(?:-catalog)?\.pdf|documents\/\d{2,3}\.xlsx|documents\/regional-94\.pdf)$/.test(file)) return null;
   return allowedTypes[path.posix.extname(file)] || null;

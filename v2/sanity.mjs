@@ -497,3 +497,4 @@ assert.equal(ebRepair.syncAddonQuantity(addonTest,groupedBase).quantity,groupedB
 assert.equal(ebRepair.syncAddonQuantity(addonTest,groupedBase).accepted,false);
 assert.equal(ebRepair.syncAddonQuantity(addonTest,{...groupedBase,unit:"کیلوگرم"}).quantity,"1");
 console.log("PASS bulk custom price primitives and linked add-on quantity safeguards");
+await import("./takeoff.test.mjs");

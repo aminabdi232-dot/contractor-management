@@ -9,9 +9,12 @@
     "preview": "vite preview --host 0.0.0.0"
   },
   "dependencies": {
+    "@node-projects/acad-ts": "4.0.0",
     "@supabase/supabase-js": "2.57.0",
+    "dxf-parser": "1.1.2",
     "fflate": "0.8.4",
     "lucide-react": "0.468.0",
+    "pdfjs-dist": "5.4.624",
     "react": "18.3.1",
     "react-dom": "18.3.1"
   },

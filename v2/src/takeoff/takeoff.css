@@ -1,0 +1,5 @@
+.takeoff{margin:0;min-inline-size:0}.takeoff .plan-scroll{overflow:auto;max-height:62vh;border:1px solid var(--accent-line);border-radius:12px;background:white;direction:ltr}
+.plan-scroll svg{display:block;cursor:crosshair;max-width:none}.plan-scroll g:hover polyline{stroke:#d5751f;stroke-width:3}
+.takeoff .plan-selected td{background:#ffefd6}.takeoff td input,.plan-delivery td input{min-width:92px!important}.takeoff td:nth-child(2) input,.plan-delivery td textarea{min-width:210px!important}
+.plan-delivery td,.takeoff td{white-space:normal;min-width:85px}.plan-delivery td:nth-child(2){min-width:180px}.plan-delivery textarea{line-height:2}.plan-delivery .table-scroll,.takeoff .table-scroll{overflow:auto;max-width:100%}
+.takeoff button,.plan-delivery button{white-space:normal;max-width:100%}.takeoff label,.takeoff select{min-width:0;max-width:100%}.takeoff summary{cursor:pointer}.takeoff details>div{margin-top:10px}
