@@ -13,6 +13,8 @@ test("only packaged assets can be read through the local protocol", () => {
   assert.equal(assetPath(page), "index.html");
   assert.equal(assetType("assets/font-ab_123.woff2"),"font/woff2");
   assert.equal(assetType("runtime-config.json"),"application/json");
+  for (const size of [32,192,512]) assert.equal(assetType("brand-icon-"+size+".png"),"image/png");
+  assert.equal(assetType("brand-icon-1024.png"),null);
   assert.equal(assetType("price-books/1404/index.json"),"application/json");
   assert.equal(assetType("price-books/1404/11.json.gz.b64"),"text/plain");
   assert.equal(assetType("price-books/1404/documents/11.pdf"),"application/pdf");
