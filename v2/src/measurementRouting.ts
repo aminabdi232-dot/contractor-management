@@ -35,7 +35,7 @@ const rules:[RegExp,string,string[]][]=[
  [/قرنیز|سنگ\s*کاری/,"11",["22"]],
  [/رنگ\s*امیزی|رنگ\s*آمیزی/,"11",["25"]]
 ];
-export function equipmentInput(input:Measurement){const s=normal(input.description);return /^99\d{4}$/.test(normal(input.code))||/تجهیز.*(?:کارگاه|ساختمان|دفاتر|محل سکونت|انبار)|برچیدن\s*کارگاه|برق.*کارگاه|نظام ایمنی|\bhse\b/.test(s)}
+export function equipmentInput(input:Measurement){const s=normal(input.description);return /^99\d{4}$/.test(normal(input.code))||/تجهیز.*(?:کارگاه|ساختمان|دفاتر|محل سکونت|انبار)|برچیدن\s*کارگاه|برق.*کارگاه|داربست.*(?:نما|مرتفع)|نظام ایمنی|\bhse\b/.test(s)}
 export function disciplineHint(input:Measurement):Hint|undefined{if(equipmentInput(input))return undefined;const s=normal(input.description);const item=rules.find(([pattern])=>pattern.test(s));return item?{discipline:item[1],chapters:item[2]}:undefined}
 export function inferredDisciplines(inputs:Measurement[]){return [...new Set(inputs.map(disciplineHint).flatMap(h=>h?[h.discipline]:[]))].sort()}
 export function focusCatalog(input:Measurement,rows:PriceRow[],disciplines:string[]){const hint=disciplineHint(input);if(!hint||!disciplines.includes(hint.discipline))return rows;const scoped=rows.filter(r=>r.discipline===hint.discipline&&hint.chapters.includes(r.code.slice(0,2)));return scoped.length?scoped:rows.filter(r=>r.discipline===hint.discipline)}

@@ -190,8 +190,19 @@ export function measurementCandidates(input:Measurement,pool:PriceRow[],discipli
  if(!eq){const exact=input.code?suggest(input,direct.filter(r=>matchesCode(input.code,r.code))).filter(c=>c.score===100):[];if(exact.length>1){const hint=disciplineHint(input),sameDiscipline=exact.filter(c=>c.row.discipline===hint?.discipline);if(sameDiscipline.length===1)return sameDiscipline}if(exact.length)return exact;if(input.code){const missing=pool.filter(r=>r.price===null&&r.unit&&unitKey(r.unit)===unitKey(input.unit)&&matchesCode(input.code,r.code)&&!isEquipmentRow(r)&&!/(مصالح\s*پای\s*کار)/.test(chapterTitle(r.discipline,chap(r)))&&!/%|درصد/.test(r.unit));if(missing.length===1)return [{row:missing[0],score:100,reason:"شماره ردیف و واحد یکسان؛ فاقد نرخ پایه"}];const wrongUnit=suggest(input,direct.filter(r=>matchesCode(input.code,r.code)),true);if(wrongUnit.length)return wrongUnit}const local=rankLocal(input,direct);
  if(local.length&&local[0].evidence.rank>=.40)return local.map(x=>x.candidate);
  const scoped=focusCatalog(input,direct,disciplines),first=suggest(input,scoped);if(first.length&&first[0].score>=48)return first.map(c=>({...c,confidence:"review" as const}));
- const hint=disciplineHint(input),broader=hint&&disciplines.includes(hint.discipline)?direct.filter(r=>r.discipline===hint.discipline):direct;return suggest(input,broader,true)}
- const candidates=suggest(input,equipment.map(r=>({...r,price:"0"}))).map(c=>({...c,row:equipmentPrice(c.row,input.rate)}));
+ const hint=disciplineHint(input),broader=hint&&disciplines.includes(hint.discipline)?direct.filter(r=>r.discipline===hint.discipline):direct;
+ const other=suggest(input,broader,true);if(other.length)return other;
+ // A work label may describe an activity measured by a separate base and supplement.
+ // Never approve the supplement automatically in lieu of the base item.
+ if(/قرنیز/.test(normal(input.description))&&/سنگ/.test(normal(input.description))){
+   const related=broader.filter(r=>/^اضافه\s*بها/.test(normal(r.description))&&/قرنیز/.test(normal(r.description))&&/سنگ/.test(normal(r.description))&&unitKey(r.unit)===unitKey(input.unit));
+   if(related.length)return related.slice(0,2).map(row=>({row,score:50,confidence:"review" as const,reason:"ردیف مرتبطِ اضافه‌بها؛ ردیف پایه سنگ باید جداگانه کنترل شود"}));
+ }
+ return []}
+ const equipmentPool=equipment.map(r=>({...r,price:"0"}));
+ const same=suggest(input,equipmentPool);
+ const other=!same.length?suggest(input,equipmentPool,true):[];
+ const candidates=(same.length?same:other).map(c=>({...c,row:equipmentPrice(c.row,input.rate),...(same.length?{}:{confidence:"review" as const})}));
  const generic=disciplines.map(d=>({row:equipmentPrice({discipline:d,code:"990000",description:"هزینه تجهیز و برچیدن کارگاه - برآورد اختصاصی",unit:input.unit,price:null,page:null,sheetRow:null},input.rate),score:30,reason:"مبلغ اختصاصی؛ نیازمند نرخ مصوب کاربر"}));
  return candidates.length?candidates.filter((c,i,a)=>a.findIndex(x=>x.row.code===c.row.code&&normal(x.row.description)===normal(c.row.description))===i):[...generic];
 }

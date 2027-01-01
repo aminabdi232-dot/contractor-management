@@ -280,6 +280,11 @@ export default function App() {
   const [rowsLoadedKey,setRowsLoadedKey] = useState<string|null>(null);
   const [lookups,setLookups] = useState<Lookup>({});
   const [statusFilter,setStatusFilter]=useState("");
+  const entityViewKey=["eng-v2-entity-view",user?.id,company?.id].join(":");
+  const [entityType,setEntityType]=useState<""|"organization"|"person">("");
+  useEffect(()=>{try{const v=localStorage.getItem(entityViewKey);setEntityType(v==="organization"||v==="person"?v:"")}catch{setEntityType("")}},[entityViewKey]);
+  function changeEntityType(v:""|"organization"|"person"){setEntityType(v);setPage(1);try{localStorage.setItem(entityViewKey,v)}catch{}}
+
   useEffect(()=>setStatusFilter(""),[moduleId,moduleScope,company?.id]);
   const [query,setQuery] = useState("");
   const [modal,setModal] = useState(false);
@@ -913,7 +918,7 @@ export default function App() {
   },[rows,!!normalized,activeModule,lookups,moduleScope]);
   const parentField=moduleId==="subcontractors"?"parent_contract_id":"contract_id";
   const filteredRows=useMemo(()=>{
-    const matches=rows.filter((r,i)=>(!index||index[i].includes(normalized))&&(!parentFilter||r[parentField]===parentFilter)&&(!statusFilter||r[activeModule?.fields?.find(f=>["status","review_status","employment_status"].includes(f.name))?.name||"status"]===statusFilter));
+    const matches=rows.filter((r,i)=>(!index||index[i].includes(normalized))&&(moduleId!=="entities"||!entityType||r.entity_type===entityType)&&(!parentFilter||r[parentField]===parentFilter)&&(!statusFilter||r[activeModule?.fields?.find(f=>["status","review_status","employment_status"].includes(f.name))?.name||"status"]===statusFilter));
     if(!sort)return matches;
     const f=activeModule?.fields?.find(x=>x.name===sort.field);
     const collator=new Intl.Collator("fa",{numeric:true});
@@ -922,7 +927,7 @@ export default function App() {
       const x=score(a),y=score(b);
       return sort.dir*(typeof x==="number"&&typeof y==="number"?x-y:collator.compare(String(x),String(y)));
     });
-  },[rows,index,normalized,sort,activeModule,lookups,parentFilter,parentField,statusFilter]);
+  },[rows,index,normalized,sort,activeModule,lookups,parentFilter,parentField,statusFilter,moduleId,entityType]);
   const reportColumns:ReportColumn[]=(activeModule?.fields||[]).map(f=>({
     key:f.name,label:fieldLabel(f),
     value:r=>f.name==="contract_amount"&&r[f.name]==null&&r.contract_data?.sourceExcel?.amountText?r.contract_data.sourceExcel.amountText:f.name==="contract_no"?[...new Set([r.contract_no,r.internal_no].filter(Boolean))].join(" · "):f.type==="number"&&r[f.name]!=null&&String(r[f.name]).length<=15?Number(r[f.name]):cellLabel(f.name,r[f.name],f,r),
@@ -1077,6 +1082,7 @@ export default function App() {
           <ContractBuilderPanel onTemplates={()=>chooseModuleScope("templates")} userId={user.id} onQuantities={navigationModules.some(m=>m.id==="quantities")?id=>openModule("quantities",false,id):undefined} canDelete={!!modulePermissions.contracts?.can_delete} companyId={company.id} canCreate={!!modulePermissions.contracts?.can_create} canUpdate={!!modulePermissions.contracts?.can_update} canCreateEntity={!!modulePermissions.entities?.can_create} notify={notify} onBack={()=>{setModuleScope(null);setRows([]);setQuery("");}}/>
         ):activeModule.id==="amendments"?(<AmendmentsPanel userId={user.id} canDelete={!!modulePermissions.contracts?.can_delete} companyId={company.id} canCreate={!!modulePermissions.contracts?.can_create} canUpdate={!!modulePermissions.contracts?.can_update} isAdmin={isCompanyAdmin} notify={notify}/>
         ):activeModule.table?<>{activeModule.id==="quantities"&&moduleScope==="measurement"&&<div className="scope-toolbar"><button className="outline-button" onClick={()=>{filterByParent("");chooseModuleScope("")}}><ChevronRight size={16}/> بازگشت به متره و برآورد</button><b>متره قراردادها</b></div>}{activeModule.id==="contracts"&&moduleScope==="upstream"&&<div className="scope-toolbar"><button type="button" className="outline-button" onClick={()=>{setModuleScope(null);setRows([]);setQuery("");}}><ChevronRight size={16}/> بازگشت به انتخاب دسته</button><span>قرارداد با کارفرما</span><button type="button" className="outline-button" onClick={()=>chooseModuleScope("templates")}><BookOpen size={16}/> مشاهده الگوهای پیش‌فرض</button></div>}<div className="toolbar"><div className="searchbox"><Search size={16}/><input type="search" value={query} aria-label="جست‌وجو در فهرست" onChange={e=>{setQuery(e.target.value);setPage(1)}} placeholder="جست‌وجو در فهرست…"/></div><button type="button" className="list-refresh" aria-label="تازه‌سازی فهرست" title="تازه‌سازی فهرست" disabled={rowsLoading} onClick={()=>refetch(n=>n+1)}><RotateCw size={17}/></button><div className="view-switch"><button type="button" className={recordView==="table"?"active":""} aria-label="نمایش جدولی" aria-pressed={recordView==="table"} title="نمایش جدولی" onClick={()=>changeRecordView("table")}><ListIcon size={17}/></button><button type="button" className={recordView==="cards"?"active":""} aria-label="نمایش کارتی" aria-pressed={recordView==="cards"} title="نمایش کارتی" onClick={()=>changeRecordView("cards")}><Grid2X2 size={17}/></button></div><LearningHint first={learnedView.first} apply={v=>changeRecordView(v as "table"|"cards")}/>{activeModule.id==="settings"&&isLearningAdmin&&<button type="button" className="outline-button" onClick={()=>openModule("learning_admin")}><ShieldCheck size={16}/> مرکز یادگیری</button>}{modulePermissions[permissionKey(moduleId||"")]?.can_create&&<button className="primary" onClick={()=>openForm()}><Plus size={17}/> ثبت مورد جدید</button>}</div>
+          {activeModule.id==="entities"&&<div className="toolbar"><label>نوع نمایش <select aria-label="نوع نمایش اشخاص و سازمان‌ها" value={entityType} onChange={e=>changeEntityType(e.target.value as ""|"organization"|"person")}><option value="">همه اشخاص و سازمان‌ها</option><option value="organization">سازمان‌ها و شرکت‌ها</option><option value="person">اشخاص حقیقی</option></select></label></div>}
           {contractList?<StatusFilter value={statusFilter} onChange={v=>{setStatusFilter(v);setPage(1)}}/>:activeModule.fields?.some(f=>["status","review_status","employment_status"].includes(f.name))&&<select aria-label="فیلتر وضعیت" value={statusFilter} onChange={e=>{setStatusFilter(e.target.value);setPage(1)}}><option value="">همه وضعیت‌ها</option>{(activeModule.fields?.find(f=>["status","review_status","employment_status"].includes(f.name))?.options||[]).map(o=><option key={o.value} value={o.value}>{o.label}</option>)}</select>}
           {!rowsLoading&&!rowProblem&&["subcontractors","billing","adjustment","quantities"].includes(activeModule.id)&&
             <ContractFilter rows={rows} relation={parentField} options={lookups.contracts||[]} value={parentFilter} onChange={value=>{filterByParent(value);setPage(1)}}/>}
