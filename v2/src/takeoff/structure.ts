@@ -1,7 +1,7 @@
 import {survey,type Survey} from "./independent";
 // Metric detail sheets with dimension overrides and 1:100 framing plans.
 type Note={x:number;y:number;rot:number;t:string};
-type Dim={x:number;y:number;n:number;horizontal:boolean};
+type Dim={x:number;y:number;n:number;horizontal:boolean;limit?:string};
 export type Structural={survey?:Survey;columns:{type:string;count:number;levels:number[];width:number;bars:{count:number;diameter:number;mm:number}[];ties:number;checked:boolean;starter:number;sections:string[]}[];joistZones:number};
 const round=(x:number)=>Math.round(x*1000)/1000;
 export function structure(entities:Iterable<any>):Structural{
@@ -16,15 +16,25 @@ export function structure(entities:Iterable<any>):Structural{
   }else if(kind==="DIMENSION"&&e.firstPoint&&e.secondPoint){
    const a=e.firstPoint,b=e.secondPoint;
    const raw=String(e.text||"").trim();
-   const n=/^\d+$/.test(raw)?Number(raw):Number(String([...(e.block?.entities||[])].find(v=>v.value)?.value||"").split(";").pop());
-   if(n>0)dims.push({x:a.x,y:a.y,n,horizontal:Math.abs(a.x-b.x)>Math.abs(a.y-b.y)});
+   const n=/^\d+(\.\d+)?\s*cm\.?$/i.test(raw)?parseFloat(raw)*10:/^\d+$/.test(raw)?Number(raw):Number(String([...(e.block?.entities||[])].find(v=>v.value)?.value||"").split(";").pop());
+   const limit=/^(MIN|MAX)\.?\s*(\d+)$/i.exec(raw);
+   if(limit)dims.push({x:a.x,y:a.y,n:Number(limit[2]),horizontal:true,limit:limit[1].toUpperCase()});
+   else if(n>0)dims.push({x:a.x,y:a.y,n,horizontal:Math.abs(a.x-b.x)>Math.abs(a.y-b.y)});
   }else if(kind==="LINE"&&e.startPoint&&e.endPoint){
    const a=e.startPoint,b=e.endPoint;
    lines.push({a:[a.x,a.y],b:[b.x,b.y],l:e.layer?.name});
    if(Math.abs(a.y-b.y)<.01)segments.push({x:(a.x+b.x)/2,y:a.y,length:Math.abs(a.x-b.x)});
-  }else if(kind==="LWPOLYLINE"&&e.layer?.name==="4"&&e.isClosed){
+  }else if(kind==="LEADER"){
+   const pts=Array.from(e.vertices||[],(v:any):[number,number]=>[v.x,v.y]);
+   if(pts.length===3)lines.push({a:pts[0],b:pts[2],l:"@leader"});
+  }else if(kind==="LWPOLYLINE"&&["4","6"].includes(e.layer?.name)){
    const vs=Array.from(e.vertices||[],(v:any)=>v.location||v);
-   if(vs.length===4){
+   // Closed two-vertex polylines are bar ends in foundation sections.
+   // Open six-vertex shapes are hooked pins. Keep them out of plan edges.
+   const pt=(i:number):[number,number]=>[vs[i].x,vs[i].y];
+   if(e.layer.name==="6"&&vs.length===2&&e.isClosed)lines.push({a:pt(0),b:pt(1),l:"@dot"});
+   if(e.layer.name==="4"&&vs.length===6&&!e.isClosed)lines.push({a:pt(2),b:pt(3),l:"@pin"});
+   if(e.layer.name==="4"&&e.isClosed&&vs.length===4){
     const x=vs.map(v=>v.x),y=vs.map(v=>v.y),w=Math.max(...x)-Math.min(...x),h=Math.max(...y)-Math.min(...y);
     if(w>2&&w<3.5&&Math.abs(h-w)<.1)cols.push([Math.min(...x)+w/2,Math.min(...y)+h/2])
    }
