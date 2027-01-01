@@ -122,6 +122,21 @@ console.log("PASS styled RTL workbook, safe data, totals, integer rial and raw v
 
 const {contractTypes,legalProfile,newLegalTerms,generateLegalArticles,legalTemplateValues,renderTemplateClauses,upgradeCompanyTemplate,storedLegalRevision,validTemplateClauses,isLegalArticle,legalReviewMissing}=await tested("contractLegalTemplates");
 assert.equal(contractTypes.length,17);
+const grouping=await tested("contractTypeSelection");
+const vehicleKeys=grouping.vehicleSubtypes.map(t=>t.key);
+assert.equal(vehicleKeys.length,6);
+assert(vehicleKeys.every(t=>contractTypes.includes(t)));
+const families=grouping.contractFamilies(contractTypes);
+assert.equal(families.length,12);
+assert.equal(families.filter(t=>t===grouping.vehicleFamily).length,1);
+assert(vehicleKeys.every(t=>grouping.contractFamily(t)===grouping.vehicleFamily&&grouping.concreteContractType(grouping.vehicleFamily,t)===t));
+assert.equal(grouping.concreteContractType(grouping.vehicleFamily,"خرید کالا"),"تأمین خودرو در اختیار");
+assert.equal(grouping.concreteContractType("خرید کالا","اجاره آمبولانس"),"خرید کالا");
+assert.deepEqual(grouping.contractFamilies(["اجاره آمبولانس","خرید کالا","اجاره ماشین‌آلات"]),[grouping.vehicleFamily,"خرید کالا"]);
+assert.equal(new Set(vehicleKeys.map(t=>legalProfile(t).title)).size,6);
+assert.equal(new Set(vehicleKeys.map(t=>grouping.contractTypeDisplay(t))).size,6);
+console.log("PASS vehicle family unifies six existing keys with independent templates and stable historical type identifiers");
+
 const templateBodies=new Set();
 for(const type of contractTypes){
  const f={contract_type:type,title:"عنوان آزمایشی",scope:"شرح آزمایشی",location:"کارگاه نمونه",amount:"1234",currency:"IRR",sign_date:"2026-01-01",start_date:"2026-01-02",end_date:"2026-01-03",duration:"۲ روز",vat_mode:"طبق شمول قانونی",description:"",employer_name:"شرکت نمونه",contractor_name:"طرف نمونه",...newLegalTerms(type)};
