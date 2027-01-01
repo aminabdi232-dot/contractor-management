@@ -36,3 +36,12 @@ const plan=schedule([a,a],"2027-01-07",4,true);assert.equal(plan.tasks[0].to,"20
 assert.throws(()=>schedule(rows,"2027-01-07",4,true));
 assert(projectXml(plan,"A & B").includes("A &amp; B"));assert(projectXml(plan,"X").includes("<PredecessorUID>1"));
 console.log("PASS DWG roundtrip, IFC SI, quantity, conflict, scale, method, calendar and Project XML");
+const {structure,structuralRows}=await load("structure");
+const label=(x,y,value)=>({type:"TEXT",insertPoint:{x,y},value});
+const steel=[label(0,0,"BAR STEEL SCHEDULE"),label(15,-20,"PROFILE"),label(50,-20,"WEIGHT"),label(15,-40,"T 12"),label(50,-40,"125"),label(50,-70,"125 KG")];
+assert.equal(structure(steel).total,125);
+assert.equal(structure([...steel.slice(0,-1),label(50,-70,"200 KG")]).steel.length,0);
+const incomplete=structure([label(0,0,"COLUMNS LAYOUT"),label(5,25,"C8"),label(0,-300,"SEC. OF COL. C8")]);
+assert.equal(structuralRows(incomplete).length,1);
+assert.equal(incomplete.columns[0].checked,false);
+console.log("PASS structural schedule reconciliation and missing section guard");

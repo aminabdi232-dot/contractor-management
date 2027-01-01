@@ -1,3 +1,4 @@
+import {StructureReview} from "./StructureReview";
 import {useEffect,useState,useMemo} from "react";
 import {distance,measure,quantity,conflicts,type Mark,type Point,type Sheet,type Shape} from "./geometry";
 import {loadSheet} from "./loadSheet";
@@ -102,6 +103,7 @@ export function Takeoff({data,change,company,canLearn,allowSend,send,busy}:{data
  <div className="estimate-form"><label>شیت<select value={sheet.id} onChange={e=>reset(e.target.value)}>{sheets.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
  <label>رشته شیت<select value={sheet.trade} disabled={marks.some(m=>m.sheet===sheet.id)} onChange={e=>editSheet({trade:e.target.value})}>{trades.map(t=><option key={t}>{t}</option>)}</select></label></div>
  <div className="estimate-actions"><small>{sheet.notice}</small><button className="outline-button" disabled={marks.some(m=>m.sheet===sheet.id)} onClick={()=>{if(confirm("شیت بدون برداشت حذف شود؟")){update({sheets:sheets.filter(s=>s!==sheet)});reset("")}}}>حذف شیت</button></div>
+ {sheet.structure&&<StructureReview sheet={sheet} sheets={sheets}/>}
  <section className="estimate-card"><strong>تشخیص اولیه • {sheet.shapes.length} مورد</strong>
  {!sheet.scale&&<p>برای محاسبه طول و مساحت، ابتدا مقیاس را با دو نقطه و فاصله معلوم ثبت کنید.</p>}
  {!!detected.length&&<><small>پیش‌نویس هندسی است. خطوط کمکی و کادر نقشه ممکن است جزو کار نباشند.</small>

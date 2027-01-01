@@ -1,6 +1,6 @@
 export type Point=[number,number];
 export type Shape={points:Point[],closed:boolean,layer:string,source?:string,value?:number,unit?:string};
-export type Sheet={id:string,name:string,width:number,height:number,scale:number,shapes:Shape[],image?:string,notice:string,trade:string};
+export type Sheet={structure?:import("./structure").Structural;id:string,name:string,width:number,height:number,scale:number,shapes:Shape[],image?:string,notice:string,trade:string};
 export type Mark={id:string,sheet:string,shape:Shape,description:string,unit:string,base:number,factor:number,times:number,deduct:number,trade:string,zone:string};
 export const distance=(a:Point,b:Point)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
 export const length=(p:Point[])=>p.slice(1).reduce((sum,b,i)=>sum+distance(p[i],b),0);

@@ -1,3 +1,4 @@
+import {structure} from "./structure";
 import {DwgReader} from "@node-projects/acad-ts";
 import DxfParser from "dxf-parser";
 import {geometry,ifc} from "./cad";
@@ -5,7 +6,13 @@ self.onmessage=({data:{bytes,name}})=>{
  try{
  if(/\.dwg$/i.test(name)){
   const doc=DwgReader.readFromStream(bytes);
-  self.postMessage(geometry(doc.modelSpace?.entities||[],name,doc.header?.insUnits||0));
+  const entities=Array.from(doc.modelSpace?.entities||[]);
+  const sheet=geometry(entities,name,doc.header?.insUnits||0);
+  try{
+   const report=structure(entities);
+   if(report.columns.length||report.total||report.joistZones)sheet.structure=report;
+  }catch{sheet.notice+=" • تحلیل جزئیات سازه انجام نشد."}
+  self.postMessage(sheet);
  }else{
  const text=new TextDecoder().decode(bytes);
  if(/\.ifc$/i.test(name))self.postMessage(ifc(text,name));
