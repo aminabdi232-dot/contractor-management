@@ -1,5 +1,5 @@
 import {StructureReview} from "./StructureReview";
-import {useEffect,useState,useMemo} from "react";
+import {useEffect,useState,useMemo,useRef} from "react";
 import {distance,measure,quantity,conflicts,type Mark,type Point,type Sheet,type Shape} from "./geometry";
 import {loadSheet} from "./loadSheet";
 import {fingerprint,recordFeedback,readRankings} from "../suggestionMemory";
@@ -21,6 +21,8 @@ export function Takeoff({data,change,company,canLearn,allowSend,send,busy}:{data
  const [format,setFormat]=useState("");
  const formats=[[".pdf","PDF یا PDF اسکن‌شده"],[".dwg","DWG"],[".dxf","DXF"],[".ifc","IFC"],[".png,.jpg,.jpeg,.webp","تصویر اسکن‌شده"]];
  const [current,select]=useState(""),[page,setPage]=useState(1),[mode,tool]=useState("pick"),[pts,draw]=useState<Point[]>([]),[shape,pick]=useState<Shape>(),[known,setKnown]=useState(""),[unit,setUnit]=useState("متر"),[text,describe]=useState(""),[factor,setFactor]=useState("1"),[zone,setZone]=useState(""),[zoom,setZoom]=useState(1),[status,message]=useState(""),[loading,wait]=useState(false),[active,focus]=useState(""),[offset,setOffset]=useState(0),[filter,search]=useState(""),[limit,setLimit]=useState(0),[learned,hint]=useState("");
+ const [progress,setProgress]=useState("");const pending=useRef<AbortController|null>(null);
+ useEffect(()=>()=>pending.current?.abort(),[]);
  const sheet=sheets.find(s=>s.id===current)||sheets[0],issues=conflicts(marks),start=Math.min(offset,Math.max(0,Math.floor((marks.length-1)/20)*20));
  const update=(patch:Partial<Drawing>)=>change({...data,...patch});
  const editSheet=(patch:Partial<Sheet>)=>update({sheets:sheets.map(s=>s===sheet?{...s,...patch}:s)});
@@ -28,9 +30,9 @@ export function Takeoff({data,change,company,canLearn,allowSend,send,busy}:{data
  function reset(id:string){select(id);pick(undefined);draw([]);tool("pick");focus("");search("");setLimit(0);setZoom(1);message("");hint("")}
  async function upload(f:File){
   if(!format.split(",").some(ext=>f.name.toLowerCase().endsWith(ext))){message("نوع فایل با انتخاب شما مطابقت ندارد.");return}
-  wait(true);message("");try{const result=await loadSheet(f,page);if(sheets.some(s=>s.name===result.name)&&!confirm("این نام قبلاً وارد شده است. شیت دیگری با همین نام اضافه شود؟"))return;
+  const controller=new AbortController();pending.current=controller;wait(true);message("");setProgress("در حال خواندن فایل…");try{const result=await loadSheet(f,page,setProgress,controller.signal);if(controller.signal.aborted)return;if(sheets.some(s=>s.name===result.name)&&!confirm("این نام قبلاً وارد شده است. شیت دیگری با همین نام اضافه شود؟"))return;
   update({sheets:[...sheets,result]});reset(result.id);
-  }catch(e){message(String((e as Error).message))}finally{wait(false)}
+  }catch(e){message(String((e as Error).message))}finally{pending.current=null;wait(false);setProgress("")}
  }
  const choose=(s:Shape)=>{pick(s);focus("");draw([]);tool("pick");hint("");message("");
  const match=options.find(o=>o[3].test(s.layer.toLowerCase()));
@@ -93,12 +95,14 @@ export function Takeoff({data,change,company,canLearn,allowSend,send,busy}:{data
   update({marks:[...marks,...batch.map(m=>({...m,id:crypto.randomUUID()}))]});
   setOffset(Math.floor(marks.length/20)*20);message("پیش‌نویس افزوده شد. خطوط کمکی، مرزها و سطوح تکراری را قبل از تأیید بررسی کنید.");
  }
- return <fieldset disabled={busy||loading} className="estimate-card takeoff"><h2>برداشت از نقشه</h2>
+ return <section className="estimate-card takeoff"><h2>برداشت از نقشه</h2>
+ {loading&&<div className="estimate-actions"><p role="status">{progress||"در حال پردازش…"}</p>{pending.current&&/\.(dwg|dxf|ifc)$/i.test(format)&&<button type="button" className="outline-button" onClick={()=>pending.current?.abort()}>لغو پردازش</button>}</div>}
+ <fieldset disabled={busy||loading} style={{border:0,padding:0,minWidth:0,margin:0}}>
  <div className="estimate-form"><label>نوع ورودی<select value={format} onChange={e=>{setFormat(e.target.value);setPage(1);message("")}}><option value="">انتخاب نوع نقشه</option>{formats.map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>
  {format===".pdf"&&<label>شماره صفحه PDF<input type="number" min="1" value={page} onChange={e=>setPage(+e.target.value)}/></label>}
  {format&&<label>افزودن شیت یا مدل<input type="file" accept={format} onChange={e=>{const f=e.target.files?.[0];e.target.value="";if(f)void upload(f)}}/></label>}</div>
  <small>برای Revit خروجی IFC با مقادیر پایه یا DWG بگیرید. پردازش روی دستگاه انجام می‌شود. در صورت ذخیره متره، تصویر شیت و برداشت‌ها در پرونده شرکت ذخیره می‌شوند.</small>
- {loading&&<p role="status">در حال پردازش…</p>}{status&&<p role="status" className="estimate-warning">{status}</p>}
+ {status&&<p role="status" className="estimate-warning">{status}</p>}
  {sheet&&<>
  <div className="estimate-form"><label>شیت<select value={sheet.id} onChange={e=>reset(e.target.value)}>{sheets.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
  <label>رشته شیت<select value={sheet.trade} disabled={marks.some(m=>m.sheet===sheet.id)} onChange={e=>editSheet({trade:e.target.value})}>{trades.map(t=><option key={t}>{t}</option>)}</select></label></div>
@@ -147,5 +151,5 @@ export function Takeoff({data,change,company,canLearn,allowSend,send,busy}:{data
  <details open={issues.length>0}><summary>کنترل تکرار و اختلاف ابعاد متناظر • {issues.length}</summary>
  {issues.map(i=><div key={i.key} className="estimate-actions"><span>{i.text}</span>{i.ids.map(id=><button className="outline-button" key={id} onClick={()=>show(marks.find(m=>m.id===id)!)}>ردیف {marks.findIndex(m=>m.id===id)+1}</button>)}{i.ids.length>1&&<button className="outline-button" onClick={()=>update({ignored:ignored.includes(i.key)?ignored.filter(k=>k!==i.key):[...ignored,i.key]})}>{ignored.includes(i.key)?"بررسی مجدد":"نادیده گرفتن موقت"}</button>}</div>)}</details>
  <button className="primary" onClick={()=>void submit()}>تأیید برداشت‌ها و تطبیق با فهارس منتخب</button></>}
- </fieldset>
+ </fieldset></section>
 }

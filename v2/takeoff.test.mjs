@@ -24,7 +24,18 @@ for(let i=1;i<=10;i++){
 }
 const doc=new CadDocument();doc.header.insUnits=6;doc.modelSpace.entities.add(new Line(new XYZ(1,1,0),new XYZ(4,5,0)));
 const binary=DwgWriter.writeToBuffer(doc);
-const read=DwgReader.readFromStream(new Uint8Array(binary).buffer);assert(Math.abs(length(geometry(read.modelSpace.entities,"dwg",6).shapes[0].points)-5)<1e-8);
+const {readDwg,setDwgBitPosition}=await load("dwgReader");
+const read=readDwg(new Uint8Array(binary).buffer);assert(Math.abs(length(geometry(read.modelSpace.entities,"dwg",6).shapes[0].points)-5)<1e-8);
+// DWG pages can expand well past the signed 32-bit bit-address limit.
+for(const byte of [0,2**28-1,2**28,2**29,604270873]){
+ for(const shift of [0,3,7]){
+  const mock={stream:{length:604270874},position:0,bitShift:0,advanceByte(){this.position++}};
+  setDwgBitPosition.call(mock,byte*8+shift);
+  assert.equal(mock.position,byte+(shift>0?1:0));assert.equal(mock.bitShift,shift);
+ }
+}
+for(const invalid of [-1,Infinity,604270874*8+1,1.5])assert.throws(()=>setDwgBitPosition.call({stream:{length:604270874}},invalid));
+console.log("PASS DWG bit positions across 256 MiB, 512 MiB, and invalid boundaries");
 const model=ifc("ISO-10303-21;#1=IFCSIUNIT(*,.LENGTHUNIT.,.MILLI.,.METRE.);#2=IFCUNITASSIGNMENT((#1));#3=IFCQUANTITYLENGTH('Length',$,$,3450.,$);","model");
 assert.equal(model.shapes[0].value,3.45);
 const m={base:50,factor:.2,times:2,deduct:1,shape:{points:[[0,1],[1,1]]},description:"بتن",unit:"مترمکعب",zone:"A",sheet:"a",id:"a"};

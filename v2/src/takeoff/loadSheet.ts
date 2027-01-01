@@ -1,16 +1,23 @@
 import {regions,type Sheet} from "./geometry";
-export async function loadSheet(file:File,page:number):Promise<Sheet>{
+export async function loadSheet(file:File,page:number,onProgress?:(message:string)=>void,signal?:AbortSignal):Promise<Sheet>{
  if(file.size>64*1024*1024)throw Error("حجم هر فایل حداکثر ۶۴ مگابایت است.");
+ if(signal?.aborted)throw Error("پردازش لغو شد.");
  const name=file.name;
  if(/\.rvt$/i.test(name))throw Error("برای مدل Revit خروجی IFC با Base Quantities یا پلان DWG بگیرید. خواندن مستقیم RVT در این نسخه فراهم نیست.");
  if(/\.(dwg|dxf|ifc)$/i.test(name)){
   const bytes=await file.arrayBuffer();
+  if(signal?.aborted)throw Error("پردازش لغو شد.");
   const worker=new Worker(new URL("./cad.worker.ts",import.meta.url),{type:"module"});
   return new Promise<Sheet>((resolve,reject)=>{
-   const stop=()=>{clearTimeout(timer);worker.terminate()};
-   const timer=setTimeout(()=>{stop();reject(Error("مهلت پردازش تمام شد. فایل را تفکیک کنید."))},60000);
-   worker.onerror=()=>{stop();reject(Error("خطای خواندن نقشه. خروجی DXF یا PDF را بررسی کنید."))};
-   worker.onmessage=e=>{stop();if(e.data.error)reject(Error(e.data.error));else resolve(e.data)};
+   const stop=()=>{clearTimeout(timer);signal?.removeEventListener("abort",cancel);worker.terminate()};
+   const cancel=()=>{stop();reject(Error("پردازش لغو شد."))};
+   // Compressed DWG size is not a reliable measure of its decoded size.
+   // Keep a bounded longer window for DWG while allowing cancellation.
+   const timer=setTimeout(()=>{stop();reject(Error("پردازش در زمان مجاز پایان نیافت. روی دستگاه دارای حافظه بیشتر دوباره امتحان کنید."))},/\.dwg$/i.test(name)?240000:60000);
+   signal?.addEventListener("abort",cancel,{once:true});
+   if(signal?.aborted){cancel();return}
+   worker.onerror=()=>{stop();reject(Error("خطای خواندن نقشه یا کمبود حافظه دستگاه. فایل DWG را بررسی کنید."))};
+   worker.onmessage=e=>{if(typeof e.data.progress==="string"){onProgress?.(e.data.progress);return}stop();if(e.data.error)reject(Error(e.data.error));else resolve(e.data)};
    worker.postMessage({bytes,name},[bytes]);
   });
  }
