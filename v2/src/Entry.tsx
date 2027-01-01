@@ -3,7 +3,7 @@ import {ArrowLeft, Eye, EyeOff, KeyRound, UserRound, CircleAlert} from "lucide-r
 import {Recovery} from "./Recovery";
 
 export function Identity(){
-  return <div className="firm-brand"><img width="40" height="40" alt="" src="./brand-icon-192.png"/>سامانه فنی و مهندسی</div>;
+  return <div className="firm-brand"><img width="40" height="40" alt="" src="./brand-mark-192.png"/>سامانه فنی و مهندسی</div>;
 }
 export function CopyrightFooter({className=""}:{className?:string}){
  const year=new Intl.DateTimeFormat("fa-IR-u-ca-persian",{year:"numeric",timeZone:"Asia/Tehran"}).format(new Date());

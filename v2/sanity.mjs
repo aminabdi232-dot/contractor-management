@@ -48,7 +48,7 @@ await import("./forms.test.mjs");
 await import("./src/ledgers/ledger.test.mjs");
 await import("./invite.test.mjs");
 
-const {palettes,paletteFor,columnCount,columnThemes}=await tested("moduleTheme");
+const {palettes,paletteFor,columnCount,columnThemes,moduleAccents}=await tested("moduleTheme");
 const luminosity=hex=>{
   const [r,g,b]=hex.slice(1).match(/../g).map(pair=>{
     const v=parseInt(pair,16)/255;
@@ -62,20 +62,28 @@ for(const palette of palettes){
     assert(luminosity(tint)/luminosity("#405367")>=4.5);
     assert(luminosity("#ffffff")/luminosity(accent)>=4.5);
   }
+  const list=Object.keys(moduleAccents);
+  const original=columnThemes(palette,6,list,list);
+  assert.equal(new Set(list.map(id=>original.style(id)["--accent"])).size,list.length);
+  for(const id of list){
+    const accent=original.style(id)["--accent"],tint=original.style(id)["--tint"];
+    assert(luminosity("#ffffff")/luminosity(accent)>=4.5,id+" accent contrast");
+    assert(luminosity(tint)/luminosity("#405367")>=4.5,id+" tint contrast");
+  }
   for(const width of [320,599,600,789,790,960,961,1239,1240,1519,1520,1920]){
     const count=columnCount(width);
-    const list=Array.from({length:23},(_,i)=>String(i));
     const visible=list.slice(1).reverse();
     const t=columnThemes(palette,count,visible,list);
-    assert.equal(new Set(visible.map(id=>t.style(id)["--tint"])).size,count);
     visible.forEach((id,i)=>{
-      assert.equal(t.style(id)["--tint"],palette.columns[i%count][1]);
+      assert.deepEqual(t.style(id),original.style(id));
+      assert.equal(t.column(id),i%count);
       assert.equal(t.shell(id)["--accent"],t.style(id)["--accent"]);
     });
-    assert(t.style(list[0])["--accent"]);
+    assert.deepEqual(t.style(list[0]),original.style(list[0]));
+    assert.deepEqual(columnThemes(palette,count,visible,visible).style(list[0]),original.style(list[0]));
   }
 }
-console.log("PASS responsive column palettes, hidden shortcuts and label contrast");
+console.log("PASS stable module palettes across screen sizes, reorder, visibility and label contrast");
 const {sourceFacts,displayInteger}=await tested("sourceFacts");
 assert.deepEqual(sourceFacts(undefined),[]);
 assert.deepEqual(sourceFacts({terms:[null,{}],warnings:"broken"}),[]);

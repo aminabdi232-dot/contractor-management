@@ -631,3 +631,139 @@ th[aria-sort]:not([aria-sort=none]) .sort-cell{color:var(--accent)}
 .policy-intake>label:not(.policy-check),.policy-grid>label{display:grid;gap:6px;min-width:0}
 .policy-intake>label select,.policy-grid :is(input,select,textarea){width:100%;padding:9px 11px;min-height:42px;border-radius:8px}
 .policy-intake>label:has(select){max-width:540px}
+
+/* Engineering identity — shared dark slate navigation, quiet working canvas,
+   stable module accents and subtly raised surfaces. Screen only: exports and
+   the actual contract documents retain their own presentation. */
+@media screen {
+ .app-shell{
+   --ink:#192f3d;--quiet:#526574;--line:#c5d0d7;
+   --sun:#e6c696;--card-shadow:0 2px 0 #233c4d12,0 6px 15px #172e3b12;
+   --accent-line:color-mix(in srgb,var(--accent) 32%,#d1dce3);
+   --accent-pale:color-mix(in srgb,var(--accent) 9%,#f7f9fa);
+ }
+ .app-shell .sidebar{
+   background:linear-gradient(155deg,color-mix(in srgb,var(--nav) 80%,#35515f),var(--nav) 48%,color-mix(in srgb,var(--nav) 70%,#091722));
+   box-shadow:-3px 0 16px #13263114;
+ }
+ .app-shell .sidebar .side-brand{border-color:#e6c69630}
+ .app-shell .sidebar .firm-brand img{outline-color:#e6c69670}
+ .app-shell .sidebar .side-link:not(.selected) svg{color:color-mix(in srgb,var(--accent) 43%,#e0e6ea)}
+ .app-shell .sidebar .side-link.selected{
+   background:linear-gradient(135deg,var(--accent),color-mix(in srgb,var(--accent) 70%,#162735));
+   box-shadow:inset -3px 0 #e6c696,0 3px 7px #09172230;
+ }
+ .app-shell .profile-letter{background:linear-gradient(145deg,#f0d7b1,#c8a576);color:#142733}
+ .app-shell .main-area{
+   background:linear-gradient(145deg,color-mix(in srgb,var(--paper) 66%,#c5d0d7),var(--paper) 55%,color-mix(in srgb,var(--paper) 74%,#c5d0d7));
+ }
+ .app-shell .topbar{
+   background:linear-gradient(130deg,color-mix(in srgb,var(--nav) 75%,#35515f),var(--nav));
+   color:#e4edf1;border-bottom:1px solid #e6c69632;
+   box-shadow:0 3px 9px #13263126;
+ }
+ .app-shell .topbar .find-open{
+   background:#ffffff0b;border-color:#aabfcb40;color:#e0e9ed;
+ }
+ .app-shell .topbar .find-open:hover{background:#ffffff17;color:#fff}
+ .app-shell .topbar :is(.company-switch,.top-date){color:#e0e9ed;border-color:#aabfcb40}
+ .app-shell .topbar .company-switch:hover{color:#f0d7b1}
+ .app-shell .topbar :is(.find-open>svg,.top-date svg,.company-switch svg:first-child){color:#e6c696}
+ .app-shell .topbar .find-open kbd{background:#ffffff12;border-color:#aabfcb40;color:#d4e0e6}
+ .app-shell .topbar .nav-open{color:#ecd1a8;background:#ffffff0b}
+ .app-shell .topbar :is(.find-open,.company-switch,.nav-open):focus-visible{outline-color:#f0cea0}
+ .app-shell .welcome-line p::before,.app-shell .launch-heading h2::before{background:#aa8050}
+ .app-shell .home-content .company-tools button[aria-expanded],.app-shell .launch-heading>:is(.theme-open,.customize-open){
+   background:linear-gradient(#fff,#eaf0f3);border-color:#aebdc7;color:#294654;
+   box-shadow:inset 0 1px 0 #fff,0 2px 0 #b8c5cd70;
+ }
+ .app-shell .home-content .company-tools button[aria-expanded=true]{background:linear-gradient(#f0d7b1,#dfbf8c);color:#392b1e}
+ .app-shell .summary-link,.app-shell .module-tile,.app-shell .module-workspace .route-card{
+   --tile-top:color-mix(in srgb,var(--tint) 42%,#fafbfc);
+   --tile-bottom:color-mix(in srgb,var(--tint) 87%,#d4dfe5);
+   background:linear-gradient(145deg,var(--tile-top),var(--tile-bottom))!important;
+   border:1px solid color-mix(in srgb,var(--accent) 32%,#c9d4dc)!important;
+   border-bottom-color:color-mix(in srgb,var(--accent) 45%,#bbc9d1)!important;
+   box-shadow:0 3px 0 color-mix(in srgb,var(--accent) 25%,#bdc9d0),0 6px 13px #14273317,inset 0 1px 0 #ffffffc9!important;
+ }
+ .app-shell .module-tile :is(.tile-icon),.app-shell .summary-link .summary-icon,.app-shell .route-card .route-icon{
+   background:linear-gradient(145deg,color-mix(in srgb,var(--accent) 88%,#9fb0b8),color-mix(in srgb,var(--accent) 76%,#142733));
+   color:#fff;border:1px solid color-mix(in srgb,var(--accent) 90%,#142733);
+   box-shadow:inset 0 1px 0 #ffffff42,0 3px 5px #14273320;
+ }
+ .app-shell .module-tile b,.app-shell .route-card b{color:var(--accent-ink)}
+ .app-shell .module-tile small,.app-shell .route-card small{color:#435967}
+ .app-shell .module-tile :is(.tile-arrow),.app-shell .route-arrow{color:var(--accent)}
+ .app-shell :is(.module-tile,.summary-link,.route-card):active{transform:translateY(2px);filter:none;box-shadow:inset 0 2px 5px #172e3b20!important}
+ @media(hover:hover){
+  .app-shell :is(.module-tile,.summary-link,.route-card):hover{
+    border-color:var(--accent)!important;
+    box-shadow:0 4px 0 color-mix(in srgb,var(--accent) 35%,#bdc9d0),0 9px 18px #14273320,inset 0 1px 0 #fff!important;
+  }
+ }
+ .app-shell .theme-picker{background:#f8fafb}
+ .app-shell .module-workspace{
+   --surface:#fff;--border:var(--accent-line);--muted:var(--quiet);--module-ink:var(--accent-ink);
+   --raised-panel:linear-gradient(155deg,#fff 52%,color-mix(in srgb,var(--tint) 38%,#f2f5f7));
+   --panel-shadow:0 2px 0 #233c4d0d,0 5px 13px #172e3b11,inset 0 1px 0 #fff;
+ }
+ .app-shell .module-workspace .section-heading{
+   background:linear-gradient(145deg,var(--accent),color-mix(in srgb,var(--accent) 74%,#142733))!important;
+   border:1px solid color-mix(in srgb,var(--accent) 80%,#142733)!important;
+   border-inline-start:4px solid #dfbf8c!important;
+   box-shadow:0 3px 0 #14273333,0 7px 15px #14273314,inset 0 1px 0 #ffffff35!important;
+ }
+ .app-shell .module-workspace .section-heading :is(h1,p){color:#fff!important}
+ .app-shell .section-heading .section-icon{background:#ffffff18;color:#fff;border:1px solid #ffffff36;box-shadow:inset 0 1px 0 #ffffff35}
+ .app-shell .section-heading .home-button{background:#ffffff19;color:#fff;border:1px solid #ffffff55}
+ .app-shell .section-heading .home-button:hover{background:#ffffff2e;color:#fff;border-color:#fff9}
+ .app-shell .section-heading .home-button:focus-visible{outline-color:#f0d7b1}
+ .app-shell .module-workspace :is(.advanced-card,.record-card,.report-card,.coming-soon,.td-card,.policy-intake,.form-card,.template-edit-panel,.estimate-card,.reference-item,.settings-block,.learning-summary>div,.estimate-stats>div){
+   background:var(--raised-panel)!important;border-color:var(--accent-line)!important;box-shadow:var(--panel-shadow)!important;
+ }
+ .app-shell .module-workspace :is(.table-card,.report-options,.report-toolbar,.scope-toolbar,.toolbar){
+   border-color:var(--accent-line)!important;box-shadow:var(--panel-shadow)!important;
+ }
+ .app-shell .module-workspace :is(.scope-toolbar,.toolbar,.tender-list-toolbar,.tender-tabs,.tender-progress,.settings-state){
+   background:linear-gradient(145deg,#f9fbfc,color-mix(in srgb,var(--tint) 40%,#edf1f3))!important;
+ }
+ .app-shell .module-workspace :is(.table-card,.advanced-table,.offer-lines) th{
+   background:linear-gradient(180deg,var(--accent),color-mix(in srgb,var(--accent) 83%,#142733))!important;
+   color:#fff!important;border-inline-end:1px solid #ffffff38;
+   box-shadow:inset 0 1px 0 #ffffff30,inset 0 -2px 0 #14273326;
+ }
+ /* The estimate grid keeps the same satin header on every column, with a
+    visible resizing handle and restrained, module-colored controls. */
+ .app-shell .module-workspace .estimate-panel .estimate-config-table th{
+   background:linear-gradient(180deg,color-mix(in srgb,var(--tint) 40%,#f8fafb),color-mix(in srgb,var(--accent) 23%,#dce4e8))!important;
+   color:var(--accent-ink)!important;
+   border-inline-end:1px solid color-mix(in srgb,var(--accent) 48%,#a7bac5)!important;
+ }
+ .app-shell .module-workspace .estimate-panel .estimate-resize-handle{color:var(--accent-ink);border-inline-end-color:var(--accent)!important}
+ .app-shell .module-workspace .estimate-panel :is(.estimate-stage-tabs,.estimate-factor-tabs,.estimate-tabs,.estimate-row-tabs){
+   background:color-mix(in srgb,var(--tint) 72%,#e3eaee);border-color:var(--accent-line);
+ }
+ .app-shell .module-workspace .estimate-panel :is(.estimate-stage-tabs,.estimate-factor-tabs,.estimate-tabs,.estimate-row-tabs) button:not(.active){
+   background:linear-gradient(#fff,var(--accent-pale));color:var(--accent-ink);border-color:var(--accent-line);
+ }
+ .app-shell .module-workspace .estimate-panel :is(.estimate-stage-tabs,.estimate-factor-tabs,.estimate-tabs,.estimate-row-tabs) button.active,
+ .app-shell .module-workspace .estimate-panel .estimate-entry-tabs button[aria-selected=true]{
+   background:linear-gradient(var(--accent),color-mix(in srgb,var(--accent) 85%,#142733));color:#fff;border-color:var(--accent);
+ }
+ .app-shell .module-workspace .estimate-panel .estimate-section-toggle{
+   background:linear-gradient(145deg,var(--accent-pale),var(--tint));color:var(--accent-ink);
+ }
+ .app-shell .module-workspace .estimate-panel .estimate-collapsible{border-color:var(--accent-line);box-shadow:var(--panel-shadow)}
+ .app-shell .module-workspace .estimate-panel .estimate-book-total>div.grand{background:var(--accent);border-color:var(--accent)}
+ .app-shell .module-workspace .wide-contracts .wide-contract{
+   background:linear-gradient(145deg,#fff 45%,color-mix(in srgb,var(--tint) 48%,#f5f7f8))!important;
+   box-shadow:var(--panel-shadow)!important;
+ }
+ .app-shell .module-workspace .learning-summary b{color:var(--accent-ink)}
+ .app-shell .module-workspace .settings-section-head h3{background:transparent!important}
+ .app-shell .module-workspace .records-content th[aria-sort]:not([aria-sort=none]) .sort-cell{color:#fff}
+ .workspace-copyright{color:#48616e;border-color:#77909c48}
+}
+@media (prefers-reduced-motion:reduce){
+ .app-shell :is(.module-tile,.summary-link,.route-card){transition:none!important}
+}
