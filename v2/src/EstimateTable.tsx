@@ -1,18 +1,20 @@
+import {usePreferences} from "./workspacePreferences";
 import {useLearningOptions,LearningHint} from "./ModuleLearning";
 import {Children,cloneElement,isValidElement,useState,type ReactElement,type ReactNode,type PointerEvent} from "react";
 import {Columns3,ChevronUp,ChevronDown,GripVertical} from "lucide-react";
 type Pref={order:number[];hidden:number[];widths:Record<number,number>};
 const limit=(n:number)=>Math.max(55,Math.min(800,Math.round(n)));
 export function EstimateTable({storageKey,labels,widths,required=[],insertAfter,className="",children}:{storageKey:string;labels:string[];widths:number[];required?:number[];insertAfter?:[number,number];className?:string;children:ReactNode}){
+ const preferences=usePreferences();
  const key="eng-v2-estimate-table:"+storageKey,all=labels.map((_,i)=>i);
  if(insertAfter){const [column,anchor]=insertAfter;all.splice(all.indexOf(column),1);all.splice(all.indexOf(anchor)+1,0,column)}
  const defaults=():Pref=>({order:all,hidden:[],widths:{}});
- function load():Pref{try{const p=JSON.parse(localStorage.getItem(key)||"null");if(!p)return defaults();
+ function load():Pref{try{const p=JSON.parse(preferences.getItem(key)||"null");if(!p)return defaults();
  if(insertAfter&&Array.isArray(p.order)&&!p.order.includes(insertAfter[0]))p.order.splice(p.order.indexOf(insertAfter[1])+1,0,insertAfter[0]);
  return {order:[...new Set([...(Array.isArray(p.order)?p.order.filter((i:unknown)=>typeof i==="number"&&all.includes(i)):[]),...all])] as number[],hidden:Array.isArray(p.hidden)?p.hidden.filter((i:number)=>all.includes(i)&&!required.includes(i)):[],widths:Object.fromEntries(Object.entries(p.widths||{}).filter(([i,v])=>all.includes(+i)&&typeof v==="number"&&Number.isFinite(v)).map(([i,v])=>[i,limit(v as number)]))}}catch{return defaults()}}
  const [state,setState]=useState<{key:string;p:Pref}>(()=>({key,p:load()})),[open,setOpen]=useState(false);
  const p=state.key===key?state.p:load(),visible=p.order.filter(i=>!p.hidden.includes(i));
- const save=(next:Pref)=>{setState({key,p:next});try{localStorage.setItem(key,JSON.stringify(next))}catch{}};
+ const save=(next:Pref)=>{setState({key,p:next});try{preferences.setItem(key,JSON.stringify(next))}catch{}};
  const columnLearning=useLearningOptions("estimate-columns:"+storageKey.split(":").slice(1).join(":"),"اولین ستون جدول برآورد",labels.map((label,i)=>({value:String(i),label})).filter(o=>!required.includes(Number(o.value))),true);
  const saveOrder=(order:number[])=>{save({...p,order});const first=order.find(i=>!required.includes(i)&&!p.hidden.includes(i));if(first!==undefined)void columnLearning.remember(String(first))};
  const width=(i:number)=>Math.max(p.widths[i]??widths[i]??140,

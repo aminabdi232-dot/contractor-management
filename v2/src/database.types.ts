@@ -1743,6 +1743,29 @@ export type Database = {
           {"foreignKeyName":"tenders_project_fk","columns":["project_id","company_id"],"isOneToOne":false,"referencedRelation":"projects","referencedColumns":["id","company_id"]},
         ]
       }
+      user_workspace_preferences: {
+        Row: {
+          user_id: string
+          company_id: string
+          preference_key: string
+          preference_value: string
+        }
+        Insert: {
+          user_id?: string
+          company_id: string
+          preference_key: string
+          preference_value: string
+        }
+        Update: {
+          user_id?: string
+          company_id?: string
+          preference_key?: string
+          preference_value?: string
+        }
+        Relationships: [
+          {"foreignKeyName":"user_workspace_preferences_company_id_fkey","columns":["company_id"],"isOneToOne":false,"referencedRelation":"companies","referencedColumns":["id"]},
+        ]
+      }
     }
     Views: { [_ in never]: never }
     Functions: {

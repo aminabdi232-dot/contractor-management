@@ -7,9 +7,9 @@ const scalar = async (sql,args=[]) => (await db.query(sql,args)).rows[0].v;
 const sql=freshSQL();
 try {
   await db.exec(sql);
-  assert.equal(await scalar("select count(*)::int v from pg_tables where schemaname='public' and rowsecurity"),36);
+  assert.equal(await scalar("select count(*)::int v from pg_tables where schemaname='public' and rowsecurity"),37);
   assert.equal(await scalar("select count(*)::int v from storage.buckets where not public"),3);
-  console.log("PASS clean install, 36 RLS tables, 3 private buckets");
+  console.log("PASS clean install, 37 RLS tables, 3 private buckets");
   const uid = n => "00000000-0000-4000-8000-"+String(n).padStart(12,"0");
   const [owner,viewer,external] = [1,2,3].map(uid);
   const asUser = async id => {
@@ -25,6 +25,7 @@ try {
   await denied(db.query("select * from public.companies"));
   await denied(db.query("select * from public.company_contract_templates"));
   await denied(db.query("select * from public.saved_estimates"));
+  await denied(db.query("select * from public.user_workspace_preferences"));
   await denied(db.query("select public.create_company_with_owner('anon')"));
   await asUser(owner);
   const company = await scalar("select public.create_company_with_owner('QA') v");
@@ -115,6 +116,8 @@ try {
   await db.query("insert into public.company_retirement_requests(company_id,requested_by) values ($1,$2)",[company,owner]);
   assert.equal(await scalar("select cardinality(file_buckets)::int v from public.company_retirement_requests"),3);
   await db.query("insert into public.company_journal(company_id,module,title,project_id) values ($1,'projects','test',$2)",[company,one]);
+  await db.query("insert into public.user_workspace_preferences(company_id,preference_key,preference_value) values($1,'eng-v2-record-view','cards')",[company]);
+  assert.equal(await count("public.user_workspace_preferences"),1);
   await denied(db.query("insert into public.company_history(company_id,owner_id,source_table,source_id,original) values ($1,$2,'test','01','{}')",[company,owner]));
   await db.exec("reset role");
   await db.query("insert into public.company_history(company_id,owner_id,source_table,source_id,original) values ($1,$2,'test','01','{}')",[company,owner]);
@@ -123,6 +126,7 @@ try {
   await db.query("insert into storage.objects(bucket_id,name) values('contract-amendments',$1),('project-documents',$2),('project-documents',$3)",[company+"/"+amendment+"/signed.pdf",company+"/"+one+"/a/ok.pdf",company+"/"+two+"/b/other.pdf"]);
   await asUser(viewer);
   assert.equal(await count("public.saved_estimates"),1);
+  assert.equal(await count("public.user_workspace_preferences"),0);
   assert.equal(await scalar("select title v from public.saved_estimates"),"saved");
   assert.equal((await db.query("update public.saved_estimates set title='forbidden' returning id")).rows.length,0);
   await denied(makeEstimate(one,null,"forbidden"));

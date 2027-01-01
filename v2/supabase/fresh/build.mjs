@@ -23,7 +23,7 @@ export function freshSQL() {
   const body = parts.join("\n\n");
   const tableNames = [...new Set([...body.matchAll(/^\s*create table (?:if not exists )?public\.(\w+)/gim)].map(m=>m[1]))];
   const fnNames = [...new Set([...body.matchAll(/^\s*create (?:or replace )?function ((?:public|private)\.\w+)\(/gim)].map(m=>m[1]))];
-  assert.equal(tableNames.length,36);
+  assert.equal(tableNames.length,37);
   assert(fnNames.length>=25);
   const list = names => names.map(name => "'"+name+"'").join(",");
   const guard = read("./preflight.sql").replaceAll("@FUNCTIONS@",list(fnNames));

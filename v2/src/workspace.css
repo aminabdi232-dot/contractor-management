@@ -793,3 +793,44 @@ th[aria-sort]:not([aria-sort=none]) .sort-cell{color:var(--accent)}
 .app-shell .module-workspace .records-content .table-scroll th{height:auto!important;min-height:0;padding:5px 8px!important;white-space:nowrap!important;line-height:1.3!important}
 .app-shell .module-workspace .records-content .sort-cell{padding:2px 0;min-height:0;white-space:nowrap}
 .app-shell .module-workspace .records-content .table-scroll td{word-break:normal;overflow-wrap:break-word;white-space:normal;line-height:1.55}
+
+/* Keep print documents independent from the user's workspace colours. */
+@media screen{
+ .ui-save-status{font-size:.74rem;color:#395763;line-height:1.45}
+ .ui-sync-warning{margin:8px 14px;padding:8px 14px;background:#ffefcb;color:#684519;border-radius:9px;font-size:.88rem}
+ .app-shell .main-area:has(.module-workspace){
+   background:linear-gradient(138deg,var(--desk),color-mix(in srgb,var(--desk) 67%,var(--paper)) 70%,var(--desk))!important
+ }
+ .app-shell .module-workspace{
+  --surface:var(--sheet-field);--accent-line:var(--sheet-edge);--border:var(--sheet-edge);
+  --raised-panel:linear-gradient(145deg,var(--sheet-field),var(--sheet) 78%);
+  --panel-shadow:inset 0 1px 0 #ffffffb0,0 2px 0 #20334112,0 5px 14px #12273510
+ }
+ .app-shell .module-workspace :is(.records-panel,.tender-workspace,.reference-panel,.flow-draft,.tender-summary-grid,.tender-step,.advanced-card,.wide-contracts .wide-contract,.report-options,.estimate-collapsible,.table-card,.form-modal,.settings-block){
+  background:var(--raised-panel)!important;border-color:var(--sheet-edge)!important;color:var(--ink)
+ }
+ .app-shell .module-workspace :is(.scope-toolbar,.toolbar,.report-toolbar,.tender-list-toolbar,.tender-workspace-head,.tender-progress,.settings-state,.estimate-stats>div,.estimate-column-toolbar,.estimate-section-toggle,.td-card-head,.tender-step-toggle,.estimate-import-guide){
+  background:linear-gradient(160deg,var(--sheet),var(--sheet-tools))!important;border-color:var(--sheet-edge)!important;color:var(--sheet-ink)!important
+ }
+ .app-shell .module-workspace :is(.estimate-stage-tabs,.estimate-factor-tabs,.estimate-tabs,.estimate-row-tabs,.estimate-entry-tabs,.contract-builder-tabs,.tender-tabs) button:not(.active):not([aria-current=step]):not([aria-selected=true]){
+  color:var(--sheet-ink)!important;background:linear-gradient(var(--sheet-field),var(--sheet))!important;border-color:var(--sheet-edge)!important
+ }
+ .app-shell .module-workspace :is(.estimate-stage-tabs,.estimate-factor-tabs,.estimate-tabs,.estimate-row-tabs,.estimate-entry-tabs,.contract-builder-tabs,.tender-tabs) button:is(.active,[aria-current=step],[aria-selected=true]){
+  color:var(--sheet-ink)!important;background:linear-gradient(180deg,var(--sheet-selected) 0%,var(--sheet-selected) 65%,var(--sheet) 100%)!important;
+  border-color:var(--sheet-edge)!important;border-bottom:none!important;box-shadow:inset 0 3px 0 var(--accent)!important;font-weight:750
+ }
+ .app-shell .module-workspace .estimate-row-tabs button.active b{background:var(--sheet-ink);color:white}
+ .app-shell .module-workspace :is(.estimate-sheet,.estimate-sheet>.estimate-card,.estimate-sub-sheet,.estimate-factor-group,.contract-builder-tabs+*,.tender-tabs+*){
+  background:var(--sheet)!important;border-color:var(--sheet-edge)!important
+ }
+ .app-shell .module-workspace :is(.view-switch,.scope-switch) button:is(.active,[aria-pressed=true]){
+  background:var(--sheet-selected)!important;color:var(--sheet-ink)!important;box-shadow:inset 0 -3px var(--accent)!important
+ }
+ .app-shell .module-workspace :is(.records-content,.estimate-panel,.advanced-table) tbody tr:not(.approved-row):nth-child(even) td{background-color:var(--sheet)!important}
+ .app-shell .module-workspace :is(.records-content,.estimate-panel,.advanced-table) tbody tr:not(.approved-row):nth-child(odd) td{background-color:var(--sheet-field)!important}
+ .app-shell .module-workspace :is(.records-content,.estimate-panel,.advanced-table) tbody tr:not(.approved-row):hover td{background-color:var(--sheet-tools)!important}
+ .app-shell .module-workspace :is(.estimate-card,.advanced-card,.tender-workspace,.form-card,.settings-block,.report-options) :is(input:not([type=checkbox],[type=radio],[type=range],[type=color]),textarea,select):not(:disabled):not([aria-invalid=true]){
+  background-color:var(--sheet-field);border-color:var(--sheet-edge)
+ }
+ .app-shell .module-workspace :is(input,textarea,select):focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+}

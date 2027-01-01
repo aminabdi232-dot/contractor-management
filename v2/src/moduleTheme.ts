@@ -62,7 +62,13 @@ export function columnThemes(palette:Palette,count:number,visible:readonly strin
     const [altAccent,altTint]=palette.columns[stableIndex%palette.columns.length];
     const accent=palette.id==="slate"?base:blend(base,altAccent,.30);
     const tint=blend(accent,palette.id==="slate"?neutral:blend(altTint,neutral,.60),.82);
-    return {"--accent":accent,"--tint":tint} as CSSProperties;
+    const hue=blend(base,accent,.50);
+    const page=blend(palette.paper,blend(palette.nav,accent,.28),.105);
+    const sheet=blend("#ffffff",hue,.115);
+    return {"--accent":accent,"--tint":tint,"--desk":page,"--sheet":sheet,
+     "--sheet-edge":blend(palette.paper,hue,.38),"--sheet-selected":blend(sheet,hue,.23),
+     "--sheet-ink":blend(hue,"#0c1c28",.48),"--sheet-tools":blend(sheet,hue,.078),
+     "--sheet-field":blend("#ffffff",hue,.025)} as CSSProperties;
   }
   return {column,style,shell:(id?:string)=>({
     "--nav":palette.nav,"--paper":palette.paper,"--home-columns":count,...style(id)
