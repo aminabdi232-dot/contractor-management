@@ -3,7 +3,7 @@ import {matchingRule,semanticFit} from "./matchSemantics";
 export type PriceRow={code:string;description:string;unit:string;price:string|null;page:number|null;sheetRow:number|null;discipline:string;priceSource?:"manual"|"starred";priceBasis?:string};
 export type PriceBook={code:string;name:string;file?:string;sha256?:string;count?:number;priced?:number;issues?:number;pages?:number;crossChecked?:number;pdfFile?:string;pdfKind?:"official"|"catalog";xlsxFile?:string;sourceType?:"xlsx"|"pdf";status:"available"|"missing"};
 export type Measurement={id:string;code:string;description:string;unit:string;quantity:string;rate?:string};
-export type Candidate={row:PriceRow;score:number;reason:string};
+export type Candidate={row:PriceRow;score:number;reason:string;confidence?:"high"|"review"};
 export type EstimateLine=Measurement&{selected?:PriceRow;matchOrigin?:"exact"|"suggested"|"manual";accepted:boolean;candidates:Candidate[];addonOf?:string;addonSource?:string};
 export const digits=(s:unknown)=>String(s??"").replace(/[۰-۹٠-٩]/g,c=>String(c.charCodeAt(0)-(c>="۰"?1776:1632)));
 export const normal=(s:unknown)=>digits(s).replace(/٫/g,".").toLowerCase().replace(/[يك]/g,c=>c==="ي"?"ی":"ک").replace(/[\u200c\u200d\u200e\u200f]/g," ").replace(/[ًٌٍَُِّْـ]/g,"").replace(/[^\p{L}\p{N}.]+/gu," ").trim();
@@ -61,9 +61,9 @@ export function suggest(input:Measurement,rows:PriceRow[],differentUnits=false):
  }).sort((a,b)=>b.score-a.score||a.row.code.localeCompare(b.row.code)||a.row.discipline.localeCompare(b.row.discipline)).slice(0,8);
 }
 // Only a unique, strong match becomes the default; ambiguous/incomplete descriptions stay for manual review.
-export function defaultCandidate(candidates:Candidate[]){const [first,second]=candidates;if(!first)return undefined;if(first.score===100&&second?.score!==100)return first.row;if(first.reason==="شرح و واحد یکسان"&&second?.reason!=="شرح و واحد یکسان")return first.row;return first.score>=70&&(!second||first.score-second.score>=12)?first.row:undefined}
+export function defaultCandidate(candidates:Candidate[]){const [first,second]=candidates;if(!first)return undefined;if(first.confidence)return first.confidence==="high"?first.row:undefined;if(first.score===100&&second?.score!==100)return first.row;if(first.reason==="شرح و واحد یکسان"&&second?.reason!=="شرح و واحد یکسان")return first.row;return first.score>=70&&(!second||first.score-second.score>=12)?first.row:undefined}
 // Choose the leading plausible proposal as an unapproved draft; do not auto-select contradictory or very weak matches.
-export function draftCandidate(candidates:Candidate[]){if(candidates[0]?.reason.includes("واحد متفاوت"))return undefined;const strong=defaultCandidate(candidates);if(strong)return strong;const first=candidates[0];return first&&(first.score>=32||(candidates.length===1&&first.row.code==="990000"))&&!/مشخصات عددی متفاوت|نوع خاص تجهیز/.test(first.reason)?first.row:undefined}
+export function draftCandidate(candidates:Candidate[]){if(candidates[0]?.reason.includes("واحد متفاوت")||candidates[0]?.confidence==="review")return undefined;const strong=defaultCandidate(candidates);if(strong)return strong;const first=candidates[0];return first&&(first.score>=32||(candidates.length===1&&first.row.code==="990000"))&&!/مشخصات عددی متفاوت|نوع خاص تجهیز/.test(first.reason)?first.row:undefined}
 // Fixed-point multiplication and rounding to the last rial; no binary floating point in totals.
 function fraction(s:unknown){const t=numberText(s);if(!/^-?\d{1,22}(?:\.\d{1,9})?$/.test(t))return null;const neg=t.startsWith("-"),[a,b=""]=t.replace("-","").split(".");return {n:BigInt(a+b)*(neg?-1n:1n),d:10n**BigInt(b.length)}}
 export function amount(quantity:unknown,rate:unknown):bigint|null{const q=fraction(quantity),p=fraction(rate);if(!q||!p||q.n<=0n)return null;const n=q.n*p.n,d=q.d*p.d,abs=n<0n?-n:n;return ((abs+d/2n)/d)*(n<0n?-1n:1n)}
@@ -102,12 +102,23 @@ export function measurementRows(grid:string[][]):Measurement[]{
  const rows=actual.map(r=>({...newMeasurement(),code:serial?"":cell(r,cols.code),description:cell(r,cols.description),unit:cell(r,cols.unit),quantity:numberText(cell(r,cols.quantity)),rate:numberText(cell(r,cols.rate))})).filter(r=>r.description||r.code||r.unit||r.quantity);
  if(!rows.length)throw Error("ردیف متره‌ای پیدا نشد.");if(rows.length>1000)throw Error("حداکثر ۱۰۰۰ ردیف در هر برآورد قابل بررسی است.");return rows;
 }
+// Excel numeric cells have at most 15 significant decimal digits. Normalize
+// binary-double XML tails (e.g. 641.4400000000001) and exponent notation on
+// numeric cells only; textual values retain their exact precision.
+export function excelNumericText(v:string){
+ if(!/^[+-]?\d+(?:\.\d+)?(?:e[+-]?\d+)?$/i.test(v))return v;
+ const n=Number(v);if(!Number.isFinite(n)||n===0)return n===0?"0":v;
+ const [m,exp="0"]=Math.abs(n).toPrecision(15).split("e"),[a,b=""]=m.split("."),digits=a+b,at=a.length+Number(exp);
+ if(at>308||at< -308)return v;
+ const result=(at<=0?"0."+"0".repeat(-at)+digits:at>=digits.length?digits+"0".repeat(at-digits.length):digits.slice(0,at)+"."+digits.slice(at)).replace(/(\.\d*?)0+$/,"$1").replace(/\.$/,"");
+ return (n<0?"-":"")+result;
+}
 function parseXml(data:Uint8Array){const x=new DOMParser().parseFromString(strFromU8(data),"application/xml");if(x.querySelector("parsererror"))throw Error("فایل اکسل معتبر نیست.");return x}
 export async function readMeasurement(file:File){if(file.size>12*1024*1024)throw Error("حجم فایل باید کمتر از ۱۲ مگابایت باشد.");if(/\.(csv|tsv|txt)$/i.test(file.name))return measurementRows(parseDelimited(await file.text()));if(!/\.xlsx$/i.test(file.name))throw Error("فرمت مجاز XLSX، CSV و TSV است.");
  const zip=unzipSync(new Uint8Array(await file.arrayBuffer()),{filter:f=>f.originalSize<=25*1024*1024&&(/^xl\/worksheets\/sheet\d+\.xml$/.test(f.name)||f.name==="xl/sharedStrings.xml")});
- const shared=zip["xl/sharedStrings.xml"]?Array.from(parseXml(zip["xl/sharedStrings.xml"]).getElementsByTagName("si"),n=>Array.from(n.getElementsByTagName("t"),t=>t.textContent||"").join("")):[];
+ const shared=zip["xl/sharedStrings.xml"]?Array.from(parseXml(zip["xl/sharedStrings.xml"]).getElementsByTagNameNS("*","si"),n=>Array.from(n.getElementsByTagNameNS("*","t"),t=>t.textContent||"").join("")):[];
  let err:unknown;for(const name of Object.keys(zip).filter(k=>/^xl\/worksheets\/sheet\d+\.xml$/.test(k)).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}))){try{
- const grid=Array.from(parseXml(zip[name]).getElementsByTagName("row"),r=>{const row:string[]=[];for(const c of Array.from(r.getElementsByTagName("c"))){const ref=c.getAttribute("r")||"",chars=ref.match(/^[A-Z]+/)?.[0]||"A";const col=[...chars].reduce((a,v)=>a*26+v.charCodeAt(0)-64,0)-1;if(col>199)continue;const t=c.getAttribute("t"),v=c.getElementsByTagName("v")[0]?.textContent||"";row[col]=t==="s"?shared[Number(v)]||"":t==="inlineStr"?Array.from(c.getElementsByTagName("t"),x=>x.textContent||"").join(""):v}return row});return measurementRows(grid)
+ const grid=Array.from(parseXml(zip[name]).getElementsByTagNameNS("*","row"),r=>{const row:string[]=[];for(const c of Array.from(r.getElementsByTagNameNS("*","c"))){const ref=c.getAttribute("r")||"",chars=ref.match(/^[A-Z]+/)?.[0]||"A";const col=[...chars].reduce((a,v)=>a*26+v.charCodeAt(0)-64,0)-1;if(col>199)continue;const t=c.getAttribute("t"),v=c.getElementsByTagNameNS("*","v")[0]?.textContent||"";row[col]=t==="s"?shared[Number(v)]||"":t==="inlineStr"?Array.from(c.getElementsByTagNameNS("*","t"),x=>x.textContent||"").join(""):t==="n"||t===null?excelNumericText(v):v}return row});return measurementRows(grid)
  }catch(e){err=e}}
  throw err||Error("کاربرگ دارای متره پیدا نشد.");
 }

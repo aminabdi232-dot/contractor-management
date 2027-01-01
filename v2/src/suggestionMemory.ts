@@ -14,9 +14,9 @@ export async function recordFeedback(company:string,module:LearningModule,items:
  if(!items.length)return;
  const {error}=await supabase.rpc("record_suggestion_choices",{c:company,m:module,items});if(error)throw error;
 }
-export async function readRankings(company:string,module:LearningModule,keys:string[]):Promise<Rankings>{
+export async function readRankings(company:string,module:LearningModule,keys:string[],signal?:AbortSignal):Promise<Rankings>{
  const result:Rankings=new Map();if(!keys.length)return result;
- const {data,error}=await supabase.rpc("rank_suggestion_choices",{c:company,m:module,keys:[...new Set(keys)]});
+ let query=supabase.rpc("rank_suggestion_choices",{c:company,m:module,keys:[...new Set(keys)]});if(signal)query=query.abortSignal(signal);const {data,error}=await query;
  if(error)throw error;
  for(const r of data||[]){const scores=result.get(r.context_key)||new Map();scores.set(r.choice_key,Number(r.votes));result.set(r.context_key,scores)}
  return result;

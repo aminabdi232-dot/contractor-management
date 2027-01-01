@@ -1,5 +1,6 @@
 import {equipmentInput,focusCatalog,disciplineHint} from "./measurementRouting";
 import {amount, directRate, numberText, unitKey, normal, digits, suggest, matchesCode, type Measurement, type EstimateLine, type PriceRow} from "./priceBooks";
+import {rankLocal} from "./catalogMatcher";
 import names from "./estimateChapters.json";
 import regionData from "./estimateRegions.json";
 
@@ -27,10 +28,10 @@ export const hasMatch=(l:EstimateLine)=>!!l.selected&&isEstimateRow(l.selected)&
 export const eligible=(l:EstimateLine)=>!!l.selected&&(isExecutionRow(l.selected)||isEquipmentRow(l.selected)&&validNonnegative(l.selected.price))&&unitKey(l.unit)===unitKey(l.selected.unit)&&amount(l.quantity,l.selected.price)!==null;
 
 export type EstimateLineGroup="definite"|"suggested"|"unpriced"|"none";
-export const reviewCandidates=(line:EstimateLine)=>line.selected?[]:line.candidates.filter(c=>c.score>=30&&!/مشخصات عددی متفاوت|نوع خاص تجهیز/.test(c.reason)).sort((a,b)=>b.score-a.score||a.row.code.localeCompare(b.row.code)).slice(0,2);
+export const reviewCandidates=(line:EstimateLine)=>line.selected?[]:line.candidates.filter(c=>c.score>=30&&!/مشخصات عددی متفاوت|نوع خاص تجهیز/.test(c.reason)).slice(0,2);
 export function matchOrigin(row:PriceRow|undefined,candidates:EstimateLine["candidates"]):EstimateLine["matchOrigin"]{
  if(!row)return undefined;
- const exact=candidates.filter(c=>c.score>=96);
+ const exact=candidates.filter(c=>c.score>=96||c.confidence==="high");
  return exact.length===1&&exact[0].row.discipline===row.discipline&&exact[0].row.code===row.code?"exact":"suggested";
 }
 // Groups are mutually exclusive; matching, choosing and financial approval are separate decisions.
@@ -181,10 +182,15 @@ export function buildEstimate(rows:SummaryRow[],s:EstimateSettings){
 
 
 // Match mobilization separately: an unpriced catalog row is never given an invented price.
+const matchPools=new WeakMap<PriceRow[],{direct:PriceRow[];equipment:PriceRow[]}>();
 export function measurementCandidates(input:Measurement,pool:PriceRow[],disciplines:string[]){
  const eq=equipmentInput(input);
- const direct=pool.filter(isExecutionRow),equipment=pool.filter(isEquipmentRow);
- if(!eq){const exact=input.code?suggest(input,direct.filter(r=>matchesCode(input.code,r.code))).filter(c=>c.score===100):[];if(exact.length>1){const hint=disciplineHint(input),sameDiscipline=exact.filter(c=>c.row.discipline===hint?.discipline);if(sameDiscipline.length===1)return sameDiscipline}if(exact.length)return exact;if(input.code){const missing=pool.filter(r=>r.price===null&&r.unit&&unitKey(r.unit)===unitKey(input.unit)&&matchesCode(input.code,r.code)&&!isEquipmentRow(r)&&!/(مصالح\s*پای\s*کار)/.test(chapterTitle(r.discipline,chap(r)))&&!/%|درصد/.test(r.unit));if(missing.length===1)return [{row:missing[0],score:100,reason:"شماره ردیف و واحد یکسان؛ فاقد نرخ پایه"}];const wrongUnit=suggest(input,direct.filter(r=>matchesCode(input.code,r.code)),true);if(wrongUnit.length)return wrongUnit}const scoped=focusCatalog(input,direct,disciplines),first=suggest(input,scoped);if(first.length&&first[0].score>=48)return first;const hint=disciplineHint(input),broader=hint&&disciplines.includes(hint.discipline)?direct.filter(r=>r.discipline===hint.discipline):direct;const expanded=suggest(input,broader);const ranked=expanded.length&&(!first.length||expanded[0].score>first[0].score)?expanded:first;return ranked.length?ranked:suggest(input,broader,true)}
+ let prepared=matchPools.get(pool);if(!prepared){prepared={direct:pool.filter(isExecutionRow),equipment:pool.filter(isEquipmentRow)};matchPools.set(pool,prepared)}
+ const {direct,equipment}=prepared;
+ if(!eq){const exact=input.code?suggest(input,direct.filter(r=>matchesCode(input.code,r.code))).filter(c=>c.score===100):[];if(exact.length>1){const hint=disciplineHint(input),sameDiscipline=exact.filter(c=>c.row.discipline===hint?.discipline);if(sameDiscipline.length===1)return sameDiscipline}if(exact.length)return exact;if(input.code){const missing=pool.filter(r=>r.price===null&&r.unit&&unitKey(r.unit)===unitKey(input.unit)&&matchesCode(input.code,r.code)&&!isEquipmentRow(r)&&!/(مصالح\s*پای\s*کار)/.test(chapterTitle(r.discipline,chap(r)))&&!/%|درصد/.test(r.unit));if(missing.length===1)return [{row:missing[0],score:100,reason:"شماره ردیف و واحد یکسان؛ فاقد نرخ پایه"}];const wrongUnit=suggest(input,direct.filter(r=>matchesCode(input.code,r.code)),true);if(wrongUnit.length)return wrongUnit}const local=rankLocal(input,direct);
+ if(local.length&&local[0].evidence.rank>=.40)return local.map(x=>x.candidate);
+ const scoped=focusCatalog(input,direct,disciplines),first=suggest(input,scoped);if(first.length&&first[0].score>=48)return first.map(c=>({...c,confidence:"review" as const}));
+ const hint=disciplineHint(input),broader=hint&&disciplines.includes(hint.discipline)?direct.filter(r=>r.discipline===hint.discipline):direct;return suggest(input,broader,true)}
  const candidates=suggest(input,equipment.map(r=>({...r,price:"0"}))).map(c=>({...c,row:equipmentPrice(c.row,input.rate)}));
  const generic=disciplines.map(d=>({row:equipmentPrice({discipline:d,code:"990000",description:"هزینه تجهیز و برچیدن کارگاه - برآورد اختصاصی",unit:input.unit,price:null,page:null,sheetRow:null},input.rate),score:30,reason:"مبلغ اختصاصی؛ نیازمند نرخ مصوب کاربر"}));
  return candidates.length?candidates.filter((c,i,a)=>a.findIndex(x=>x.row.code===c.row.code&&normal(x.row.description)===normal(c.row.description))===i):[...generic];

@@ -80,3 +80,5 @@
 .estimate-row-tabs button.active b{background:#ffffff26;color:#fff}
 .estimate-rate-edit{display:grid;gap:5px;margin-top:7px}
 @media(max-width:700px){.estimate-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}.estimate-row-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}.estimate-row-tabs button{font-size:.8rem}}
+
+.estimate-match-progress{display:grid;gap:8px;color:var(--module-ink,#233e52);font-size:.88rem}.estimate-match-progress progress{width:100%;height:10px;accent-color:#417e70}

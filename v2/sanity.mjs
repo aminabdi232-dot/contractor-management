@@ -363,6 +363,7 @@ const demo=imported.map(r=>ebRepair.measurementCandidates(r,threeCatalogs,["11",
 assert.equal(demo[0][0].row.code,"010406");assert(demo[1].length&&demo[1].every(c=>c.row.discipline==="12"&&c.row.code.startsWith("21")));assert.equal(pbRepair.defaultCandidate(demo[1]),undefined);
 assert(demo[2].length&&demo[2].every(c=>c.row.discipline==="13"));assert.equal(pbRepair.defaultCandidate(demo[2]),undefined);
 assert(!pbRepair.matchesCode("1","000001"));
+assert.equal(pbRepair.excelNumericText("641.4400000000001"),"641.44");assert.equal(pbRepair.excelNumericText("84.45999999999999"),"84.46");assert.equal(pbRepair.excelNumericText("1.23E+6"),"1230000");assert.equal(pbRepair.excelNumericText("1.23E-4"),"0.000123");
 console.log("PASS estimate import: zero footer, sequential identifiers, mixed disciplines, missing specifications, equipment separation");
 
 const wizardPanel=readFileSync("src/EstimatePanel.tsx","utf8"),wizardReview=readFileSync("src/EstimateReview.tsx","utf8"),wizardEditor=readFileSync("src/EstimateRowEditor.tsx","utf8"),wizardTable=readFileSync("src/EstimateTable.tsx","utf8");
@@ -404,17 +405,17 @@ console.log("PASS factor tabs, searchable regions, special chapter defaults and 
 // Domain-aware ranking must identify the right task without manufacturing prices or converting quantities.
 const draftFor=(description,unit)=>{const r={id:"test",description,unit,quantity:"1",code:""};const candidates=ebRepair.measurementCandidates(r,threeCatalogs,["11","12","13"]);return {r,candidates,selected:pbRepair.draftCandidate(candidates)}};
 for(const [desc,unit,discipline,expected] of [
- ["تخریب بتن مسلح","مترمکعب","11","010406"],["دیوارچینی بلوک ۲۰ سانتی متر","مترمربع","11","120503"],["فرش کف با سرامیک","مترمربع","11","200321"],["کاشی‌کاری دیوار سرویس ها","مترمربع","11","200121"],["لوله فولادی آتش نشانی قطر ۲½ اینچ","مترطول","12","010107"],["لوله کشی فاضلاب PVC قطر ۱۱۰","مترطول","12","030306"],["آشکارساز اعلام حریق","دستگاه","13","260601"]]){const {selected}=draftFor(desc,unit);assert.equal(selected?.discipline,discipline,desc);assert.equal(selected?.code,expected,desc)}
+ ["تخریب بتن مسلح","مترمکعب","11","010406"],["دیوارچینی بلوک ۲۰ سانتی متر","مترمربع","11","120503"],["فرش کف با سرامیک","مترمربع","11","200321"],["کاشی‌کاری دیوار سرویس ها","مترمربع","11","200121"],["لوله فولادی آتش نشانی قطر ۲½ اینچ","مترطول","12","010107"],["لوله کشی فاضلاب PVC قطر ۱۱۰","مترطول","12","030306"],["آشکارساز اعلام حریق","دستگاه","13","260601"]]){const {selected,candidates}=draftFor(desc,unit);assert.equal((selected||candidates[0]?.row)?.discipline,discipline,desc);assert.equal((selected||candidates[0]?.row)?.code,expected,desc)}
 const duct=draftFor("ساخت و نصب کانال گالوانیزه","کیلوگرم");assert.equal(duct.selected,undefined);assert(duct.candidates.length&&duct.candidates.every(c=>c.row.unit!=="کیلوگرم"&&c.reason.includes("واحد متفاوت")&&c.row.description.startsWith("کانال هوا")));
 assert.equal(draftFor("تابلو برق توزیع","دستگاه").selected,undefined);
 assert.equal(draftFor("اضافه‌بهای بتن‌ریزی با پمپ در ارتفاع","مترمکعب").selected,undefined);
-const cable4=draftFor("کابل کشی مسی ۴×۶","مترطول");assert(cable4.selected&&!/نوری|شیلد|زره/.test(cable4.selected.description));
+const cable4=draftFor("کابل کشی مسی ۴×۶","مترطول");assert(cable4.candidates[0]&&!/نوری|شیلد|زره/.test(cable4.candidates[0].row.description));
 const eqPending={...eqLine,selected:{...equipmentRow,price:null},accepted:false};assert(ebRepair.hasMatch(eqPending));assert(!ebRepair.eligible(eqPending));
 console.log("PASS semantic task/size/orientation ranking, blocked incompatible units, no invented rate and identified equipment separated from rate entry");
-assert.equal(draftFor("تخریب بتن غیر مسلح","مترمکعب").selected?.code,"010405");
+assert.equal(draftFor("تخریب بتن غیر مسلح","مترمکعب").candidates[0]?.row.code,"010405");
 assert.equal(draftFor("داربست و عملیات مرتبط با نمای مرتفع","مترمربع").selected,undefined);
 assert.equal(draftFor("داربست و عملیات مرتبط با نمای مرتفع","مترمربع").candidates.length,0);
-assert.equal(draftFor("دوربین مداربسته","دستگاه").selected?.code,"300101");
+assert.equal(draftFor("دوربین مداربسته","دستگاه").candidates[0]?.row.code,"300101");
 
 // Four mutually exclusive row-review categories preserve financial approval.
 const groupedBase={...demoLines[0],selected:priceRow,accepted:false,candidates:[{row:priceRow,score:78,reason:"تطبیق نوع کار"}],matchOrigin:"suggested"};
@@ -448,3 +449,5 @@ assert.equal(ebRepair.lineGroup(starLine),"definite");
 assert.equal(ebRepair.summarize([starLine])[0].total,"2500");
 assert.equal(ebRepair.lineGroup({...starLine,selected:{...rowA,price:null},accepted:false}),"unpriced");
 console.log("PASS learned catalog choice priority, exact code protection, unit guard, manual star rate and totals");
+
+await import("./tools/match-benchmark.mjs");
