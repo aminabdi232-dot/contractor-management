@@ -5,15 +5,20 @@ import {Recovery} from "./Recovery";
 export function Identity(){
   return <div className="firm-brand"><img width="40" height="40" alt="" src="./icon.svg"/>سامانه فنی و مهندسی</div>;
 }
+export function CopyrightFooter({className=""}:{className?:string}){
+ const year=new Intl.DateTimeFormat("fa-IR-u-ca-persian",{year:"numeric",timeZone:"Asia/Tehran"}).format(new Date());
+ return <footer className={"copyright-footer "+className}><span>© {year} سامانه فنی و مهندسی</span><span>تمامی حقوق مادی و معنوی محفوظ است.</span></footer>;
+}
 export function Entrance({children}:{children:ReactNode}){
   return <main className="entrance">
     <section className="entry-side">
       <Identity/>
       <div className="entry-body">{children}</div>
+      <CopyrightFooter className="entry-copyright"/>
     </section>
-    <div className="blueprint" aria-hidden="true">
-      <div className="plan-art"/>
-      <div className="plan-key"><i/>مدیریت پروژه‌های عمرانی</div>
+    <div className="blueprint">
+      <div className="plan-art" role="img" aria-label="تصویر گذار از ساخت‌وساز سنتی به مهندسی دیجیتال، مدل‌سازی اطلاعات ساختمان و شهرهای آینده"/>
+      <div className="plan-key"><i aria-hidden="true"/><div><strong>از ساخت‌وساز سنتی تا مهندسی آینده</strong><span>مهندسی عمران، دفتر فنی و مدل‌سازی اطلاعات ساختمان (BIM)</span></div></div>
     </div>
   </main>
 }

@@ -11,7 +11,7 @@ import {currencyLabel} from "./contractPresentation";
 import {CompanyRecords} from "./CompanyRecords";
 import {retirementRequests,setRetirement} from "./companyRepository";
 import {callbackURL} from "./Recovery";
-import {Identity, Account, Entrance, authMessage} from "./Entry";
+import {Identity, Account, Entrance, CopyrightFooter, authMessage} from "./Entry";
 import {Connection, QuickFind, Overview, SectionBoundary} from "./Workspace";
 import {arrange,asPhone,collectPages,persianCount,searchText,todayLabel} from "./workspaceData";
 import {todayInTehran} from "./jalali";
@@ -1126,6 +1126,7 @@ export default function App() {
         :<div className="coming-soon"><div className="empty-icon"><activeModule.icon size={30}/></div><h2>این ماژول در حال توسعه است</h2><p>ساختار اصلی نرم‌افزار و اتصال به پایگاه داده آماده شده است. امکانات تخصصی این بخش در مرحله بعد تکمیل می‌شود.</p><button className="outline-button" onClick={()=>{{setModuleId(null);setModuleScope(null);}}}>بازگشت به صفحه اصلی</button></div>}
         </Suspense></SectionBoundary>
       </section>}
+      <CopyrightFooter className="workspace-copyright"/>
     </main>
     {copyingContract&&<div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget&&!copyBusy)setCopyingContract(null);}}><div className="form-modal"><div className="modal-header"><div><div className="eyebrow">کپی قرارداد</div><h2>انتخاب قرارداد مادر مقصد</h2><p>قرارداد جدید مستقل ایجاد می‌شود؛ قرارداد مبنا تغییر نمی‌کند.</p></div><button type="button" className="icon-button" disabled={copyBusy} onClick={()=>setCopyingContract(null)}><X size={19}/></button></div><div className="form-grid"><label className="wide">قرارداد مادر مقصد *<select value={copyParentId} onChange={e=>setCopyParentId(e.target.value)}><option value="">انتخاب قرارداد مادر</option>{copyParentOptions.map(p=><option key={p.id} value={p.id}>{contractReference(p)}</option>)}</select></label></div><div className="modal-footer"><button type="button" className="primary" disabled={copyBusy||!copyParentId} onClick={()=>void confirmContractCopy()}>{copyBusy?"در حال ایجاد...":"ایجاد قرارداد جدید"}</button><button type="button" className="outline-button" disabled={copyBusy} onClick={()=>setCopyingContract(null)}>انصراف</button></div></div></div>}
     {modal&&activeModule?.fields&&<dialog className="record-dialog" aria-label={activeModule.title} ref={recordDialog} onCancel={e=>{e.preventDefault();closeForm()}} onClick={e=>{if(e.target===e.currentTarget)closeForm()}}><form className={"form-modal "+(viewOnly?"record-view-only":"")} onSubmit={saveRecord}><div className="modal-header"><div><div className="eyebrow">{viewOnly?"مشاهده اطلاعات":editing?"ویرایش اطلاعات":"فرم ثبت اطلاعات"}</div><h2>{activeModule.title}</h2></div><button type="button" className="icon-button" aria-label="بستن فرم" onClick={closeForm}><X size={19}/></button></div>{editing&&(moduleId==="contracts"||moduleId==="subcontractors")&&viewOnly&&<ParentLinks subcontract={moduleId==="subcontractors"} allowed={navigationModules} go={id=>openModule(id,false,editing.id)}/>}
