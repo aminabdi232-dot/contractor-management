@@ -767,3 +767,9 @@ th[aria-sort]:not([aria-sort=none]) .sort-cell{color:var(--accent)}
 @media (prefers-reduced-motion:reduce){
  .app-shell :is(.module-tile,.summary-link,.route-card){transition:none!important}
 }
+@media(min-width:1120px){.route-grid.takeoff-menu{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.measure-entry{min-inline-size:0;margin:0}
+.measure-entry input{width:100%;min-width:85px}
+.measure-entry td:nth-child(3) input{min-width:230px}
+.measure-entry td:last-child{min-width:140px}
+.measure-entry tr:has([aria-invalid=true]) td{background:color-mix(in srgb,#dc652a 8%,var(--surface,#fff))}

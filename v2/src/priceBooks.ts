@@ -88,7 +88,7 @@ export function parseDelimited(text:string):string[][]{
  if(quoted)throw Error("علامت نقل‌قول فایل CSV بسته نشده است.");row.push(v);result.push(row);return result;
 }
 export function measurementRows(grid:string[][]):Measurement[]{
- const headers={description:["شرح","شرح کار","شرح عملیات","شرح ردیف","شرح آیتم","description","item description"],unit:["واحد","واحد اندازه گیری","واحد سنجش","unit"],quantity:["مقدار","مقدار کل","مقدار متره","مقدار کار","تعداد","حجم","quantity","qty"],rate:["بهای واحد","قیمت واحد","نرخ واحد","unit price","rate"],code:["شماره ردیف","کد ردیف","ردیف فهرست بها","کد","item code","code","شماره آیتم"]};
+ const headers={description:["شرح","شرح کار","شرح عملیات","شرح ردیف","شرح آیتم","description","item description"],unit:["واحد","واحد اندازه گیری","واحد سنجش","unit"],quantity:["مقدار","مقدار کل","مقدار متره","مقدار کار","تعداد","حجم","quantity","qty"],rate:["بهای واحد","قیمت واحد","نرخ واحد","unit price","rate"],code:["شماره ردیف","ردیف فهرست پیشنهادی","کد ردیف","ردیف فهرست بها","کد","item code","code","شماره آیتم"]};
  let header=-1;let cols:Record<string,number>={};
  for(let i=0;i<Math.min(grid.length,35);i++){const vals=Array.from(grid[i],normal);const c=Object.fromEntries(Object.entries(headers).map(([k,v])=>[k,vals.findIndex(x=>v.some(y=>normal(y)===x))]));if(c.description>=0&&c.unit>=0&&c.quantity>=0){header=i;cols=c;break}}
  if(header<0)throw Error("ستون‌های شرح، واحد و مقدار پیدا نشدند؛ از عنوان‌های «شرح»، «واحد» و «مقدار» استفاده کنید.");

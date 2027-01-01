@@ -1,9 +1,10 @@
+import {MeasureEntry} from "./MeasureEntry";
 import {Quantities} from "./takeoff/Quantities";
 import {Takeoff,initialDrawing,type Drawing} from "./takeoff/Takeoff";
 import {Delivery,initialDelivery} from "./takeoff/Delivery";
 import {useEffect,useRef,useState} from "react";
 import {ChevronRight,FileSpreadsheet,Plus,Search,Trash2,Upload,Download,Save,FolderOpen} from "lucide-react";
-import {getBooks,getBook,matchesCode,draftCandidate,amount,unitKey,newMeasurement,measurementRows,parseDelimited,readMeasurement,type PriceBook,type PriceRow,type Measurement,type EstimateLine} from "./priceBooks";
+import {numberText,getBooks,getBook,matchesCode,draftCandidate,amount,unitKey,newMeasurement,measurementRows,parseDelimited,readMeasurement,type PriceBook,type PriceRow,type Measurement,type EstimateLine} from "./priceBooks";
 import {supabase} from "./supabase";
 import {Collapsed,PageBar,PAGE_SIZE,EstimateReview,type EstimateStage} from "./EstimateReview";
 import {eligible,isEquipmentRow,equipmentPrice,measurementCandidates,matchOrigin,validNonnegative,isExecutionRow,applyCustomPrice,syncAddonQuantity} from "./estimateBook";
@@ -16,14 +17,14 @@ import {estimateContext,recordFeedback,readRankings} from "./suggestionMemory";
 import {catalogChoice} from "./suggestionRanking";
 import {matchInBackground} from "./estimateMatchClient";
 import "./estimate.css";
-type Props={onPricing:(active:boolean)=>void;drawingMode?:boolean;companyId:string;companyName:string;canCreate:boolean;canUpdate:boolean;onBack:()=>void};
-export function EstimatePanel({onPricing,drawingMode=false,companyId,companyName,canCreate,canUpdate,onBack}:Props){
+type Props={intake?:"manual"|"excel";onRecords:()=>void;onPricing:(active:boolean)=>void;drawingMode?:boolean;companyId:string;companyName:string;canCreate:boolean;canUpdate:boolean;onBack:()=>void};
+export function EstimatePanel({intake,onRecords,onPricing,drawingMode=false,companyId,companyName,canCreate,canUpdate,onBack}:Props){
  const [drawing,setDrawing]=useState<Drawing|undefined>(()=>drawingMode?initialDrawing():undefined);
- const [view,setDrawingView]=useState<"regular"|"plan"|"delivery"|"catalog"|"sheet">(drawingMode?"catalog":"regular");
- const measuring=view==="catalog"||view==="plan"||view==="sheet";
+ const [view,setDrawingView]=useState<"regular"|"plan"|"delivery"|"catalog"|"sheet"|"intake">(intake?"intake":drawingMode?"catalog":"regular");
+ const measuring=view==="intake"||view==="catalog"||view==="plan"||view==="sheet";
  useEffect(()=>{onPricing(!measuring);return()=>onPricing(false)},[measuring,onPricing]);
  const wording=(t:string)=>measuring?t.replaceAll("برآورد","متره"):t;
- const [books,setBooks]=useState<PriceBook[]>([]),[loading,setLoading]=useState(true),[error,setError]=useState(""),[disciplines,setDisciplines]=useState<string[]>(drawingMode?["11","12","13"]:[]),[pool,setPool]=useState<PriceRow[]>([]),[inputs,setInputs]=useState<Measurement[]>([newMeasurement()]),[lines,setLines]=useState<EstimateLine[]>([]),[paste,setPaste]=useState(""),[title,setTitle]=useState(drawingMode?"متره نقشه":"برآورد پایه"),[busy,setBusy]=useState(false),[contractId,setContractId]=useState(""),[contracts,setContracts]=useState<{id:string;title:string;contract_no:string;project_id:string|null}[]>([]);
+ const [books,setBooks]=useState<PriceBook[]>([]),[loading,setLoading]=useState(true),[error,setError]=useState(""),[disciplines,setDisciplines]=useState<string[]>(drawingMode?["11","12","13"]:[]),[pool,setPool]=useState<PriceRow[]>([]),[inputs,setInputs]=useState<Measurement[]>([newMeasurement()]),[lines,setLines]=useState<EstimateLine[]>([]),[paste,setPaste]=useState(""),[title,setTitle]=useState(intake?"متره":drawingMode?"متره نقشه":"برآورد پایه"),[busy,setBusy]=useState(false),[contractId,setContractId]=useState(""),[contracts,setContracts]=useState<{id:string;title:string;contract_no:string;project_id:string|null}[]>([]);
  const [stage,setStage]=useState<EstimateStage>("books");
  const [matchProgress,setMatchProgress]=useState<{done:number;total:number}|null>(null);
  const [review,setReview]=useState(initialReviewState),[reviewKey,setReviewKey]=useState(0),[projects,setProjects]=useState<{id:string;name:string}[]>([]);
@@ -40,7 +41,7 @@ export function EstimatePanel({onPricing,drawingMode=false,companyId,companyName
  const buildSnapshot=():EstimateSnapshot=>({drawing,version:1,priceYear:1404,disciplines:[...disciplines],catalogVersions:Object.fromEntries(disciplines.map(d=>[d,versions[d]||books.find(b=>b.code===d)?.sha256||""])),inputs,lines,review,importSource,entryMode,stage,manuallySelected:manuallySelected.current});
  const fingerprint=(s:EstimateSnapshot,t:string,p:string,c:string)=>JSON.stringify([t,p,c,{...s,stage:"books"}]);
  const currentFingerprint=fingerprint(buildSnapshot(),title,projectLink,contractLink);
- const dirty=saved?baseline!==currentFingerprint:!!drawing?.sheets.length||!!drawing?.delivery||inputs.some(r=>r.description||r.quantity||r.code||r.unit)||lines.length>0||title!==(drawingMode?"متره نقشه":"برآورد پایه")||!!projectLink||!!contractLink||JSON.stringify(review)!==JSON.stringify(initialReviewState());
+ const dirty=saved?baseline!==currentFingerprint:!!drawing?.sheets.length||!!drawing?.delivery||inputs.some(r=>r.description||r.quantity||r.code||r.unit)||lines.length>0||title!==(intake?"متره":drawingMode?"متره نقشه":"برآورد پایه")||!!projectLink||!!contractLink||JSON.stringify(review)!==JSON.stringify(initialReviewState());
  useEffect(()=>{if(!dirty)return;const warn=(e:BeforeUnloadEvent)=>{e.preventDefault();e.returnValue=""};window.addEventListener("beforeunload",warn);return()=>window.removeEventListener("beforeunload",warn)},[dirty]);
  const allowDiscard=()=>!dirty||window.confirm(wording("تغییرات ذخیره‌نشده برآورد جاری کنار گذاشته شوند؟"));
  function pickProject(id:string){setProjectLink(id);if(contractLink&&contracts.find(c=>c.id===contractLink)?.project_id!==id)setContractLink("")}
@@ -56,13 +57,13 @@ export function EstimatePanel({onPricing,drawingMode=false,companyId,companyName
    const meta=data as SavedEstimateMeta;setSaved(meta);setTitle(payload.title);setBaseline(fingerprint(snap,payload.title,projectLink,contractLink));setSaveNotice("برآورد ذخیره شد؛ نسخه "+meta.revision.toLocaleString("fa-IR"));setSavedList(a=>[meta,...a.filter(x=>x.id!==meta.id)]);
   }catch(e){setSaveNotice("ذخیره ناموفق بود: "+String((e as Error).message||e))}finally{setSaveBusy(false)}
  }
- async function openSaved(id:string){if(!allowDiscard())return;setSaveBusy(true);setSaveNotice("");try{const {data,error}=await supabase.from("saved_estimates").select(META_COLUMNS+",snapshot").eq("company_id",companyId).eq("id",id).single();if(error||!data)throw error||Error("برآورد در دسترس نیست.");const meta=data as unknown as SavedEstimateMeta&{snapshot:unknown};const snap=restoreEstimate(meta.snapshot);if(measuring&&!snap.drawing)throw Error("این پرونده نقشه ندارد. از بخش مالی باز کنید.");
+ async function openSaved(id:string){if(!allowDiscard())return;setSaveBusy(true);setSaveNotice("");try{const {data,error}=await supabase.from("saved_estimates").select(META_COLUMNS+",snapshot").eq("company_id",companyId).eq("id",id).single();if(error||!data)throw error||Error("برآورد در دسترس نیست.");const meta=data as unknown as SavedEstimateMeta&{snapshot:unknown};const snap=restoreEstimate(meta.snapshot);if(intake&&measuring&&snap.drawing)throw Error("این پرونده را از متره نقشه باز کنید.");if(drawingMode&&measuring&&!snap.drawing)throw Error("این پرونده نقشه ندارد. از بخش مالی باز کنید.");
   const changed=snap.disciplines.filter(d=>snap.catalogVersions[d]&&books.find(b=>b.code===d)?.sha256!==snap.catalogVersions[d]);
   const loaded=await Promise.all(snap.disciplines.map(async d=>{try{return await loadCatalog(d)}catch{return []}}));
   if(loaded.some(x=>!x.length))throw Error("بانک یکی از رشته‌های این برآورد بارگذاری نشد؛ اطلاعات جاری تغییر نکرد. دوباره تلاش کنید.");
-  const {snapshot:_,...row}=meta;setDrawing(snap.drawing);setDrawingView(drawingMode&&snap.drawing?(snap.lines.length&&!snap.drawing.changed?"sheet":"plan"):"regular");setSaved(row);setTitle(meta.title);setProjectLink(meta.project_id||"");setContractLink(meta.contract_id||"");setDisciplines(snap.disciplines);setVersions(snap.catalogVersions);setInputs(snap.inputs);setLines(snap.lines);setPool(loaded.flat());setReview(snap.review);setReviewKey(k=>k+1);setImportSource(snap.importSource);setEntryMode(snap.entryMode);manuallySelected.current=snap.manuallySelected;setStage(snap.stage==="results"&&!snap.lines.length?"entry":snap.stage);setInputsOpen(false);setInputPage(1);setImportNotice("");setLibraryOpen(false);setBaseline(fingerprint(snap,meta.title,meta.project_id||"",meta.contract_id||""));setSaveNotice(changed.length?"نسخه ردیف‌های قبلی حفظ شد؛ بانک برخی رشته‌ها تغییر کرده و قبل از تطبیق مجدد باید کنترل شود.":"برآورد ذخیره‌شده با تمام متره، ضرایب و تأییدها بازیابی شد.");
+  const {snapshot:_,...row}=meta;setDrawing(snap.drawing);setDrawingView(intake&&measuring?(snap.lines.length?"sheet":"intake"):drawingMode&&snap.drawing?(snap.lines.length&&!snap.drawing.changed?"sheet":"plan"):"regular");setSaved(row);setTitle(meta.title);setProjectLink(meta.project_id||"");setContractLink(meta.contract_id||"");setDisciplines(snap.disciplines);setVersions(snap.catalogVersions);setInputs(snap.inputs);setLines(snap.lines);setPool(loaded.flat());setReview(snap.review);setReviewKey(k=>k+1);setImportSource(snap.importSource);setEntryMode(snap.entryMode);manuallySelected.current=snap.manuallySelected;setStage(snap.stage==="results"&&!snap.lines.length?"entry":snap.stage);setInputsOpen(false);setInputPage(1);setImportNotice("");setLibraryOpen(false);setBaseline(fingerprint(snap,meta.title,meta.project_id||"",meta.contract_id||""));setSaveNotice(changed.length?"نسخه ردیف‌های قبلی حفظ شد؛ بانک برخی رشته‌ها تغییر کرده و قبل از تطبیق مجدد باید کنترل شود.":"برآورد ذخیره‌شده با تمام متره، ضرایب و تأییدها بازیابی شد.");
  }catch(e){setSaveNotice("بازکردن ناموفق بود: "+String((e as Error).message||e))}finally{setSaveBusy(false)}}
- function newEstimate(){if(!allowDiscard())return;setDrawing(drawingMode?initialDrawing():undefined);setDrawingView(drawingMode?"catalog":"regular");setSaved(null);setProjectLink("");setContractLink("");setTitle(drawingMode?"متره نقشه":"برآورد پایه");setInputs([newMeasurement()]);setLines([]);setPool([]);setReview(initialReviewState());setReviewKey(k=>k+1);setStage("books");setDisciplines(books.some(b=>b.code==="11"&&b.status==="available")?["11"]:books.filter(b=>b.status==="available").slice(0,1).map(b=>b.code));setVersions({});setImportSource("");setEntryMode("file");setPaste("");setImportNotice("");setInputsOpen(false);setInputPage(1);setBaseline("");setLibraryOpen(false);setSaveNotice("");manuallySelected.current=false}
+ function newEstimate(){if(!allowDiscard())return;setDrawing(drawingMode?initialDrawing():undefined);setDrawingView(intake?"intake":drawingMode?"catalog":"regular");setSaved(null);setProjectLink("");setContractLink("");setTitle(intake?"متره":drawingMode?"متره نقشه":"برآورد پایه");setInputs([newMeasurement()]);setLines([]);setPool([]);setReview(initialReviewState());setReviewKey(k=>k+1);setStage("books");setDisciplines(books.some(b=>b.code==="11"&&b.status==="available")?["11"]:books.filter(b=>b.status==="available").slice(0,1).map(b=>b.code));setVersions({});setImportSource("");setEntryMode("file");setPaste("");setImportNotice("");setInputsOpen(false);setInputPage(1);setBaseline("");setLibraryOpen(false);setSaveNotice("");manuallySelected.current=false}
  const effectiveInputPage=Math.min(inputPage,Math.max(1,Math.ceil(inputs.length/PAGE_SIZE)));
  const inputStart=(effectiveInputPage-1)*PAGE_SIZE;
 
@@ -85,7 +86,7 @@ export function EstimatePanel({onPricing,drawingMode=false,companyId,companyName
  const rankings=await readRankings(companyId,"quantities",contexts,abort.signal).catch(()=>new Map()).finally(()=>clearTimeout(timer));
  const matched=await matchInBackground({rows:resolved,catalog:all,disciplines,votes:resolved.map((_,i)=>rankings.get(contexts[i]))},(done,total)=>setMatchProgress({done,total}));
  setLines(matched);setStage("results");setDrawingView(takeoff?"sheet":"regular")}catch(e){
- if(takeoff){setLines(takeoff.map(r=>({...r,accepted:false,candidates:[]})));setStage("results");setDrawingView("sheet");setError("تطبیق فهرست بها انجام نشد. خروجی متره بدون پیشنهاد آماده است. برای تطبیق دوباره به برداشت برگردید.");return}
+ if(takeoff){setLines(takeoff.map(r=>({...r,accepted:false,candidates:[]})));setStage("results");setDrawingView("sheet");setError("تطبیق فهرست بها انجام نشد. خروجی متره بدون پیشنهاد آماده است. برای تطبیق دوباره به ویرایش متره برگردید.");return}
  setError(e instanceof Error?e.message:String(e))}finally{setBusy(false);setMatchProgress(null)}}
  function choose(id:string,row:PriceRow,quantity?:string){
   const line=lines.find(l=>l.id===id);if(!line)return;
@@ -115,7 +116,7 @@ export function EstimatePanel({onPricing,drawingMode=false,companyId,companyName
  </section>
 ;
  return <div className="estimate-panel" dir="rtl">
- <div className="scope-toolbar"><button className="outline-button" onClick={()=>{if(allowDiscard())onBack()}}><ChevronRight size={16}/> {drawingMode?"بازگشت به متره":"بازگشت به متره و برآورد"}</button><b>{measuring?"متره از نقشه":"تهیه برآورد از متره"}</b></div>
+ <div className="scope-toolbar"><button className="outline-button" onClick={()=>{if(allowDiscard())onBack()}}><ChevronRight size={16}/> {drawingMode||intake?"بازگشت به متره":"بازگشت به متره و برآورد"}</button><b>{measuring?intake?"متره":"متره از نقشه":"تهیه برآورد از متره"}</b></div>
  {loading?<div className="panel-loading">در حال بارگذاری فهارس بها…</div>:<>
  {error&&<div className="section-error" role="alert">{wording(error)}<button className="outline-button" onClick={()=>{setError("");if(!books.length)setRetry(n=>n+1)}}>بستن / تلاش مجدد</button></div>}
  {measuring&&drawing&&<div className="estimate-actions">
@@ -128,13 +129,22 @@ export function EstimatePanel({onPricing,drawingMode=false,companyId,companyName
  <button className={view==="delivery"?"primary":"outline-button"} disabled={busy||!lines.length||drawing.changed} onClick={()=>setDrawingView("delivery")}>روش اجرا و زمان‌بندی</button></div>}
  {drawing?.changed&&!measuring&&lines.length>0&&<p role="alert">برداشت تغییر کرده است. پیش از استفاده از برآورد قبلی، برداشت‌ها را دوباره تأیید و تطبیق دهید.</p>}
  {measuring&&matchProgress&&<p role="status">تطبیق ردیف‌ها {matchProgress.done} از {matchProgress.total}</p>}
- {drawing&&view==="catalog"?<section className="estimate-card"><h2>از کدام فهارس بها برای متره استفاده می‌کنید؟</h2>
+ {intake&&view!=="intake"&&<button className="outline-button" disabled={busy} onClick={()=>setDrawingView("intake")}>بازگشت به ویرایش متره</button>}
+ {intake&&view==="intake"?<>
+ <MeasureEntry excel={intake==="excel"} source={importSource} rows={inputs} busy={busy} ready={!!disciplines.length}
+ change={rows=>{setInputs(rows);resetLines();setError("")}} records={()=>{if(allowDiscard())onRecords()}}
+ upload={file=>{if(!/\.xlsx$/i.test(file.name)){setError("فایل XLSX انتخاب کنید.");return}setEntryMode("file");void fromFile(file)}}
+ review={()=>{if(lines.length&&!confirm("تطبیق و تأییدهای قبلی دوباره محاسبه شوند؟"))return;
+ setStage("entry");setEntryMode(importSource?"file":"manual");void match(inputs.map(r=>({...r,description:r.description.trim(),unit:r.unit.trim(),quantity:numberText(r.quantity)})))}}/>
+ <details className="estimate-card"><summary>فهارس تطبیق • {available.filter(b=>disciplines.includes(b.code)).map(b=>b.name).join("، ")||"یک رشته انتخاب کنید"}</summary>
+ <div className="estimate-disciplines">{available.map(b=><label key={b.code}><input type="checkbox" disabled={busy} checked={disciplines.includes(b.code)} onChange={e=>toggleDiscipline(b.code,e.target.checked)}/>{b.name}</label>)}</div></details>
+ </>:drawing&&view==="catalog"?<section className="estimate-card"><h2>از کدام فهارس بها برای متره استفاده می‌کنید؟</h2>
  <div className="estimate-disciplines">{available.map(b=><label key={b.code}><input type="checkbox" checked={disciplines.includes(b.code)} onChange={e=>{
  if(lines.length&&!confirm("پیشنهادها با فهارس تازه دوباره محاسبه شوند؟ برداشت‌ها باقی می‌مانند."))return;
  const checked=e.target.checked;resetLines();setDisciplines(prev=>checked?[...prev,b.code]:prev.filter(x=>x!==b.code))
  }}/>{b.name}</label>)}</div>
  <button className="primary" disabled={!disciplines.length} onClick={()=>setDrawingView("plan")}>ادامه به برداشت نقشه</button></section>
- :drawing&&view==="sheet"?<Quantities lines={lines} company={companyName} title={title} transfer={()=>{setDrawingView("regular");setStage("factors")}}/>
+ :(intake||drawing)&&view==="sheet"?<Quantities lines={lines} company={companyName} title={title} transfer={()=>{setDrawingView("regular");setStage("factors")}}/>
  :drawing&&view==="plan"?<Takeoff company={companyId} canLearn={canCreate||canUpdate} data={drawing} change={next=>setDrawing({...next,changed:next.marks!==drawing.marks||drawing.changed})} busy={busy}
  allowSend={()=>!(lines.length||inputs.some(r=>r.description||r.quantity))||window.confirm("تطبیق‌های جاری با برداشت‌های نقشه جایگزین شوند؟")} send={rows=>{
  setDrawing({...drawing,changed:false});
