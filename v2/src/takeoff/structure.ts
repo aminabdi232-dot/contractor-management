@@ -1,17 +1,18 @@
-// Recognize model-space schedules and column elevations in metric detail sheets.
-// Use printed dimension overrides and cut lengths, never raw paper lengths.
-type Note={x:number;y:number;t:string};
+import {survey,type Survey} from "./independent";
+// Metric detail sheets with dimension overrides and 1:100 framing plans.
+type Note={x:number;y:number;rot:number;t:string};
 type Dim={x:number;y:number;n:number;horizontal:boolean};
-export type Structural={steel:{diameter:number;kg:number}[];total:number;columns:{type:string;count:number;levels:number[];width:number;bars:{count:number;diameter:number;mm:number}[];ties:number;checked:boolean;starter:number;sections:string[]}[];joistZones:number};
+export type Structural={survey?:Survey;columns:{type:string;count:number;levels:number[];width:number;bars:{count:number;diameter:number;mm:number}[];ties:number;checked:boolean;starter:number;sections:string[]}[];joistZones:number};
 const round=(x:number)=>Math.round(x*1000)/1000;
 export function structure(entities:Iterable<any>):Structural{
+ const lines:Parameters<typeof survey>[3]=[],cols:Parameters<typeof survey>[4]=[];
  const notes:Note[]=[],dims:Dim[]=[],segments:{x:number;y:number;length:number}[]=[];
  for(const e of entities){
   if(e.inPaperSpace||e.isInvisible||e.layer?.isOff||e.layer?.isFrozen)continue;
   const kind=e.type||e.objectName;
   if(kind==="TEXT"&&e.insertPoint){
    const t=String(e.value||"").replace(/%%U/ig,"").trim().toUpperCase().replace(/\s+/g," ");
-   if(t)notes.push({x:e.insertPoint.x,y:e.insertPoint.y,t});
+   if(t)notes.push({rot:e.rotation||0,x:e.insertPoint.x,y:e.insertPoint.y,t});
   }else if(kind==="DIMENSION"&&e.firstPoint&&e.secondPoint){
    const a=e.firstPoint,b=e.secondPoint;
    const raw=String(e.text||"").trim();
@@ -19,26 +20,19 @@ export function structure(entities:Iterable<any>):Structural{
    if(n>0)dims.push({x:a.x,y:a.y,n,horizontal:Math.abs(a.x-b.x)>Math.abs(a.y-b.y)});
   }else if(kind==="LINE"&&e.startPoint&&e.endPoint){
    const a=e.startPoint,b=e.endPoint;
+   lines.push({a:[a.x,a.y],b:[b.x,b.y],l:e.layer?.name});
    if(Math.abs(a.y-b.y)<.01)segments.push({x:(a.x+b.x)/2,y:a.y,length:Math.abs(a.x-b.x)});
-  }
- }
- const out:Structural={steel:[],total:0,columns:[],joistZones:notes.filter(n=>/^J\d+$/.test(n.t)).length};
- const header=notes.find(n=>/BAR STEEL SCHED/.test(n.t));
- if(header){
-  const below=notes.filter(n=>n.y<header.y&&n.y>header.y-170&&Math.abs(n.x-header.x)<150);
-  const weight=below.find(n=>n.t.startsWith("WEIGHT")),profile=below.find(n=>n.t==="PROFILE");
-  const total=below.find(n=>/^[\d,]+\s*KG$/.test(n.t));
-  if(weight&&profile&&total){
-   for(const n of below.filter(n=>n.y<profile.y&&n.y>total.y&&Math.abs(n.x-profile.x)<15&&/^T *\d+$/.test(n.t))){
-    const v=below.find(b=>Math.abs(n.y-b.y)<3&&Math.abs(b.x-weight.x)<20&&/^[\d,]+$/.test(b.t));
-    if(v)out.steel.push({diameter:+n.t.slice(1),kg:Number(v.t.replaceAll(",",""))});
+  }else if(kind==="LWPOLYLINE"&&e.layer?.name==="4"&&e.isClosed){
+   const vs=Array.from(e.vertices||[],(v:any)=>v.location||v);
+   if(vs.length===4){
+    const x=vs.map(v=>v.x),y=vs.map(v=>v.y),w=Math.max(...x)-Math.min(...x),h=Math.max(...y)-Math.min(...y);
+    if(w>2&&w<3.5&&Math.abs(h-w)<.1)cols.push([Math.min(...x)+w/2,Math.min(...y)+h/2])
    }
-   if(out.steel.reduce((a,b)=>a+b.kg,0)===parseInt(total.t.replaceAll(",","")))out.total=out.steel.reduce((a,b)=>a+b.kg,0);
-   else out.steel=[];
   }
  }
+ const out:Structural={columns:[],joistZones:notes.filter(n=>/^J\d+$/.test(n.t)).length};
  const layout=notes.find(n=>/COLUMNS? LAYOUT$/.test(n.t));
- if(!layout)return out;
+ if(!layout){out.survey=survey(out,notes,dims,lines,cols);return out}
  const plan=notes.filter(n=>n.y>layout.y&&n.y<layout.y+235&&Math.abs(n.x-layout.x)<200&&/^C\d+$/.test(n.t));
  for(const a of notes.filter(n=>/^SEC\. OF COL\. C\d+$/.test(n.t))){
   const type=a.t.split(" ").pop()!,count=plan.filter(n=>n.t===type).length;
@@ -69,13 +63,12 @@ export function structure(entities:Iterable<any>):Structural{
   const starter=local.some(n=>n.t==="DOWELS")?local.filter(n=>n.y<a.y+26&&/^\d{3,4}$/.test(n.t)).reduce((sum,n)=>sum+Number(n.t),0):0;
   out.columns.push({type,count,levels,width,bars,ties,checked,starter,sections});
  }
- return out;
+ out.survey=survey(out,notes,dims,lines,cols);return out;
 }
 
 export function structuralRows(result:Structural){
  const rows:{description:string;unit:string;quantity:number;source:string}[]=[];
  const add=(description:string,unit:string,q:number,source:string)=>{if(q>0)rows.push({description,unit,quantity:round(q),source})};
- for(const s of result.steel)add("میلگرد قطر "+s.diameter+" • جدول کل نقشه","کیلوگرم",s.kg,"جدول طراح، شامل ستون‌ها");
  for(const c of result.columns){
   const label="ستون "+c.type;
   add(label,"عدد",c.count,"پلان ستون‌گذاری");

@@ -10,7 +10,7 @@ self.onmessage=({data:{bytes,name}})=>{
   const sheet=geometry(entities,name,doc.header?.insUnits||0);
   try{
    const report=structure(entities);
-   if(report.columns.length||report.total||report.joistZones)sheet.structure=report;
+   if(report.columns.length||report.survey?.items.length||report.joistZones)sheet.structure=report;
   }catch{sheet.notice+=" • تحلیل جزئیات سازه انجام نشد."}
   self.postMessage(sheet);
  }else{
