@@ -506,3 +506,16 @@ assert.equal(checkedIssues[0].issues.length,0);
 assert.equal(checkedIssues[1].duplicate,1);
 assert.equal(checkedIssues[2].issues.length,2);
 console.log("PASS manual and XLSX quantity checks, optional codes and duplicate warnings");
+
+const serialWithFooter=measurementRows([["شرح","واحد","مقدار","شماره ردیف"],["عملیات اول","عدد","0","1"],["عملیات دوم","عدد","3","2"],["","","",""],["","","","پایان"]]);
+assert.equal(serialWithFooter.length,2);
+assert(serialWithFooter.every(r=>r.code===""));
+const {provisional:allowsReview}=await tested("reviewMatch");
+const example={description:"اجرای بتن با مقاومت ۳۰ مگاپاسکال",unit:"مترمکعب",code:"",quantity:"5"};
+const option={row:{...priceRow,discipline:"11",code:"080107",description:example.description,unit:example.unit,price:"12000"},score:65,reason:"شرح و واحد",confidence:"review"};
+assert(allowsReview(example,option));
+assert(!allowsReview({...example,unit:"مترمربع"},option));
+assert(!allowsReview({...example,description:"اجرای بتن با مقاومت ۳۵ مگاپاسکال"},option));
+assert(!allowsReview({...example,description:"اضافه‌بهای "+example.description},option));
+assert.equal(ebRepair.lineGroup({...example,selected:option.row,matchOrigin:"provisional",accepted:false,candidates:[option]}),"definite");
+console.log("PASS serial footer, pending matches, unit, numeric and surcharge guards");

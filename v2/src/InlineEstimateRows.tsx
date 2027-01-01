@@ -41,6 +41,7 @@ export function InlineEditor({line,index,disciplines,books,pool,loadCatalog,onCh
   const exact=q?choices.filter(r=>matchesCode(q,r.code)):[];
   const chosen=draft.code?choices.find(r=>r.code===draft.code):exact.length===1?exact[0]:undefined;
   const convert=chosen&&unitKey(chosen.unit)!==unitKey(line.unit);
+  const alternatives=line.candidates.filter(({row})=>isEstimateRow(row)&&!(line.selected?.code===row.code&&line.selected.discipline===row.discipline));
   function apply(row:PriceRow){
    if(convert&&!confirm("واحد و مقدار این ردیف تغییر کند؟"))return;
    onChoose(line.id,row,convert?draft.quantity:undefined);
@@ -60,6 +61,12 @@ export function InlineEditor({line,index,disciplines,books,pool,loadCatalog,onCh
   };
  return <div className="estimate-inline-editor" onKeyDown={e=>{if(e.key==="Escape")onCancel()}}>
   <strong>اصلاح ردیف {index.toLocaleString("fa-IR")} · {line.description} · {money(line.quantity)} {line.unit} {line.selected&&<b dir="ltr">{line.selected.code}</b>}</strong>
+  {!!alternatives.length&&<section className="estimate-alternatives" aria-label="پیشنهادهای فهرست بها">
+   {alternatives.map(({row})=><button type="button" key={row.discipline+":"+row.code} aria-pressed={chosen?.code===row.code&&chosen.discipline===row.discipline}
+    onClick={()=>patch({book:row.discipline,chapter:row.code.slice(0,2),code:row.code,query:"",quantity:""})}>
+    <b>{books.find(b=>b.code===row.discipline)?.name} · {row.code}</b> {row.description} · {row.unit} · {row.price===null?"بدون قیمت":money(row.price)+" ریال"}
+   </button>)}
+  </section>}
   <div>رشته{fields.discipline}</div><div>فصل{fields.chapter}</div><div>شماره آیتم یا شرح{fields.item}</div>
   <footer>{fields.action}<button type="button" className="outline-button" onClick={onCancel}>انصراف</button></footer>
  </div>

@@ -119,3 +119,6 @@
  .estimate-panel .inline-estimate .estimate-row-actions button{width:auto;flex:1 1 80px}
  .estimate-inline-editor{grid-template-columns:minmax(0,1fr)}
 }
+.estimate-alternatives{grid-column:1/-1;display:grid;gap:5px}
+.estimate-alternatives button{font:inherit;font-size:.83rem;text-align:right;padding:7px;background:#fff;border:1px solid #a5bac6;color:#244255;border-radius:6px;cursor:pointer}
+.estimate-alternatives button[aria-pressed=true]{background:#e0f3eb;border-color:#32815e}

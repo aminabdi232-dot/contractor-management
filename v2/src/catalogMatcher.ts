@@ -155,12 +155,13 @@ export function rankLocal(input:Measurement,rows:PriceRow[]):{candidate:Candidat
   // Conservative multi-signal gate tested on paired catalog and field shorthand fixtures.
   // Require matching numeric and negative terms; reject missing material/type variants.
   const ambiguous=(/بلوک/.test(q.text)&&!/سیمانی|سبک|بتن|پرلیت|رس|اتوکلاو|هبلکس|لیکا/.test(q.text))||(/کابل/.test(q.text)&&/مسی|مس/.test(q.text)&&!/nyy|nymhy|nycy|nayy|ترموپلاستیک|شیلد|زره|زمینی|هوایی/.test(q.text));
-  const strong=i===0&&!ambiguous&&evidence.numericExact&&r.neg&&q.set.size>=3&&(
+  const strong=i===0&&(r.exact&&margin>0||!ambiguous&&evidence.numericExact&&r.neg&&q.set.size>=3&&(
    r.rank>=.83&&margin>=.075&&r.recall>=.82&&r.precision>=.67||
    q.nums.size>0&&r.rank>=.80&&margin>=.10&&r.recall>=.65&&r.precision>=.85||
    q.nums.size>0&&r.rank>=.76&&margin>=.17&&r.recall>=.80&&r.precision>=.68||
-   q.nums.size>0&&r.rank>=.78&&margin>=.22&&r.recall>=.73&&r.precision>=.80
-  );
+   q.nums.size>0&&r.rank>=.78&&margin>=.22&&r.recall>=.73&&r.precision>=.80||
+   r.rank>=.89&&r.recall>=.86&&r.precision>=.86&&margin>=.04&&r.char>=.82
+  ));
   // Do not interpret work labels without variant/dimensions as a definite official row.
   // Very short labels remain review candidates except a near-exact canonical equivalence.
 

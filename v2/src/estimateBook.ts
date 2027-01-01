@@ -41,7 +41,7 @@ export function lineGroup(line:EstimateLine):EstimateLineGroup{
   if(row.price==null||row.price.trim()===""||amount("1",row.price)===null)return "unpriced";
   if(eligible(line)){
    const original=line.matchOrigin||(line.candidates.some(c=>c.row.discipline===row.discipline&&c.row.code===row.code)?matchOrigin(row,line.candidates):"manual");
-   return line.accepted||original==="exact"||original==="manual"?"definite":"suggested";
+   return line.accepted||original==="provisional"||original==="exact"||original==="manual"?"definite":"suggested";
   }
  }
  return row||reviewCandidates(line).length?"suggested":"none";

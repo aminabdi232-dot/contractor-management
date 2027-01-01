@@ -1,3 +1,4 @@
+import {reviewMatch,provisional} from "./reviewMatch";
 import {measurementCandidates,matchOrigin} from "./estimateBook";
 import {draftCandidate,type Measurement,type PriceRow,type EstimateLine} from "./priceBooks";
 import {learnedCandidates} from "./suggestionRanking";
@@ -7,8 +8,9 @@ export type MatchProgress={kind:"progress";done:number;total:number};
 export type MatchReply=MatchProgress|{kind:"result";lines:EstimateLine[]}|{kind:"error";message:string};
 
 export function matchOne(request:MatchRequest,i:number):EstimateLine {
- const r=request.rows[i],candidates=learnedCandidates(r,measurementCandidates(r,request.catalog,request.disciplines),request.catalog,request.votes[i]),selected=draftCandidate(candidates);
- return {...r,candidates:selected?candidates.filter(c=>c.row===selected).slice(0,1):candidates.slice(0,2),selected,matchOrigin:matchOrigin(selected,candidates),accepted:false};
+ const r=request.rows[i],candidates=reviewMatch(r,request.catalog,learnedCandidates(r,measurementCandidates(r,request.catalog,request.disciplines),request.catalog,request.votes[i]));
+ const best=candidates[0],auto=provisional(r,best),selected=auto?best.row:draftCandidate(candidates);
+ return {...r,candidates:candidates.slice(0,2),selected,matchOrigin:auto?"provisional":matchOrigin(selected,candidates),accepted:false};
 }
 export async function matchOnMainThread(request:MatchRequest,onProgress:(done:number,total:number)=>void){
  const result:EstimateLine[]=[];

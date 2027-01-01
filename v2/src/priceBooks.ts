@@ -4,7 +4,7 @@ export type PriceRow={code:string;description:string;unit:string;price:string|nu
 export type PriceBook={code:string;name:string;file?:string;sha256?:string;count?:number;priced?:number;issues?:number;pages?:number;crossChecked?:number;pdfFile?:string;pdfKind?:"official"|"catalog";xlsxFile?:string;sourceType?:"xlsx"|"pdf";status:"available"|"missing"};
 export type Measurement={id:string;code:string;description:string;unit:string;quantity:string;rate?:string};
 export type Candidate={row:PriceRow;score:number;reason:string;confidence?:"high"|"review"};
-export type EstimateLine=Measurement&{selected?:PriceRow;matchOrigin?:"exact"|"suggested"|"manual";accepted:boolean;candidates:Candidate[];addonOf?:string;addonSource?:string};
+export type EstimateLine=Measurement&{selected?:PriceRow;matchOrigin?:"provisional"|"exact"|"suggested"|"manual";accepted:boolean;candidates:Candidate[];addonOf?:string;addonSource?:string};
 export const digits=(s:unknown)=>String(s??"").replace(/[۰-۹٠-٩]/g,c=>String(c.charCodeAt(0)-(c>="۰"?1776:1632)));
 export const normal=(s:unknown)=>digits(s).replace(/٫/g,".").toLowerCase().replace(/[يك]/g,c=>c==="ي"?"ی":"ک").replace(/[\u200c\u200d\u200e\u200f]/g," ").replace(/[ًٌٍَُِّْـ]/g,"").replace(/[^\p{L}\p{N}.]+/gu," ").trim();
 export const numberText=(s:unknown)=>digits(s).replace(/[٬,\s]/g,"").replace("٫",".").trim();
@@ -97,6 +97,13 @@ export function measurementRows(grid:string[][]):Measurement[]{
  // Formatting/export tools often append an all-zero placeholder row. Never discard real zero-quantity measurements.
  const empty=(v:string)=>!v||/^0+(?:\.0+)?$/.test(numberText(v));
  const actual=body.filter(r=>![cols.description,cols.unit,cols.quantity,cols.code,cols.rate].every(i=>empty(cell(r,i))));
+ // Ignore footer text only when the code column is the sole populated field.
+ // Keep numeric and mixed item codes as well as all zero-quantity work rows.
+ while(actual.length>1){
+  const tail=actual[actual.length-1];
+  if(!cell(tail,cols.code)||/\d/.test(digits(cell(tail,cols.code)))||[cols.description,cols.unit,cols.quantity,cols.rate].some(i=>cell(tail,i)))break;
+  actual.pop();
+ }
  const codes=actual.map(r=>numberText(cell(r,cols.code)));
  const serial=codes.length>1&&codes.every((v,i)=>/^\d+$/.test(v)&&Number(v)===i+Number(codes[0])&&v.length<5);
  const rows=actual.map(r=>({...newMeasurement(),code:serial?"":cell(r,cols.code),description:cell(r,cols.description),unit:cell(r,cols.unit),quantity:numberText(cell(r,cols.quantity)),rate:numberText(cell(r,cols.rate))})).filter(r=>r.description||r.code||r.unit||r.quantity);

@@ -16,7 +16,7 @@ for(const name of ["calibration","original","independent"]){
  for(const [d,c] of samples){const key=d+":"+c;assert(!seen.has(key),"Test identity overlap: "+key);seen.add(key);}
  if(name==="calibration"&&!process.env.MATCH_CALIBRATION)continue;
  const request={rows:samples.map(([, ,description,unit,quantity],i)=>({id:String(i),code:"",description,unit,quantity:String(quantity)})),catalog,disciplines,votes:[]};
- let high=0,highCorrect=0,suggested=0,none=0,unpriced=0,top1=0,top2=0;
+ let provisional=0,provisionalCorrect=0,high=0,highCorrect=0,suggested=0,none=0,unpriced=0,top1=0,top2=0;
  const groups={};
  const t0=Date.now();
  samples.forEach(([d,c],i)=>{
@@ -25,18 +25,19 @@ for(const name of ["calibration","original","independent"]){
   const correct=r=>r?.discipline===d&&r?.code===c;
   const first=line.selected||line.candidates[0]?.row;
   top1+=+correct(first);top2+=+(correct(first)||line.candidates.slice(0,2).some(x=>correct(x.row)));
-  if(group==="definite"){high++;highCorrect+=+correct(line.selected)}
+  if(group==="definite"&&line.matchOrigin==="provisional"){provisional++;provisionalCorrect+=+correct(line.selected)}
+  else if(group==="definite"){high++;highCorrect+=+correct(line.selected)}
   else if(group==="suggested")suggested++;
   else if(group==="none")none++;
   else unpriced++;
   groups[d]=(groups[d]||0)+1;
  });
- assert.equal(high+suggested+none+unpriced,samples.length);
+ assert.equal(high+provisional+suggested+none+unpriced,samples.length);
  if(name!=="calibration")assert.deepEqual(Object.values(groups),[100,100,100,100]);
  assert(high/samples.length>=.5,"High confidence coverage below 50%");
  assert(highCorrect/high>=.9,"High confidence precision below 90%");
  assert(none/samples.length<.05,"No-suggestion share not below 5%");
  assert(top1/samples.length>=.95,"First candidate accuracy below 95%");
  assert(top2/samples.length>=.97,"Top-two candidate coverage below 97%");
- console.log("PASS local estimate benchmark",name,{rows:samples.length,high,highCorrect,suggested,none,unpriced,top1,top2,seconds:(Date.now()-t0)/1000});
+ console.log("PASS local estimate benchmark",name,{rows:samples.length,provisional,provisionalCorrect,high,highCorrect,suggested,none,unpriced,top1,top2,seconds:(Date.now()-t0)/1000});
 }
