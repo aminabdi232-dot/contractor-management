@@ -834,3 +834,43 @@ th[aria-sort]:not([aria-sort=none]) .sort-cell{color:var(--accent)}
  }
  .app-shell .module-workspace :is(input,textarea,select):focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 }
+
+@media screen{
+ .paint-panel{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;border-bottom:1px solid #c3d4d1;padding-bottom:18px;margin-bottom:18px;align-items:stretch}
+ .paint-controls{display:grid;gap:12px;min-width:0;font-size:14px}
+ .paint-controls label,.paint-swatches,.paint-actions,.paint-actions button{display:flex;gap:9px;align-items:center}
+ .paint-controls :is(select,input[type=range]){flex:1;min-width:0;accent-color:var(--nav)}
+ .paint-controls select{background:white;color:#123b3c;padding:7px;border-radius:9px;border:1px solid #a7bfb9}
+ .paint-controls output{min-width:42px;text-align:left}
+ .paint-swatches,.paint-actions{flex-wrap:wrap}
+ .paint-swatches button,.paint-swatches input[type=color]{cursor:pointer;width:30px;height:30px;min-height:0;padding:1px;border-radius:50%;border:2px solid white;box-shadow:0 0 0 1px #abbeba}
+ .paint-swatches input[type=color]{border-radius:6px;width:39px}
+ .paint-swatches button[aria-pressed=true]{outline:2px solid var(--nav)}
+ .paint-actions button{border:1px solid #aec6c0;border-radius:9px;background:white;color:var(--nav);padding:7px 12px;font-size:13px}
+ .paint-actions button:first-child{background:var(--nav);color:white}
+ .paint-actions button:disabled{opacity:.55}
+ .paint-preview{display:grid;place-items:center;background:var(--paper);color:var(--canvas-text);min-height:130px;border:1px solid #18332b22;border-radius:14px;padding:14px}
+ .paint-preview>div{width:min(100%,290px);color:var(--sheet-ink);font-size:13px}
+ .paint-preview>div>b{display:block;background:linear-gradient(140deg,#fff,var(--tint));border-inline-start:5px solid var(--accent);padding:11px;border-radius:9px;box-shadow:0 3px 0 #132f3526;margin-bottom:15px}
+ .paint-preview span{display:inline-block;padding:6px 11px;background:var(--sheet-field);border-radius:9px 9px 0 0;margin-inline-end:4px}
+ .paint-preview span:first-of-type{background:linear-gradient(var(--sheet-selected),var(--sheet));box-shadow:inset 0 3px var(--accent);font-weight:bold}
+ .paint-preview>div>div{background:var(--sheet);padding:14px;border-radius:8px 0 8px 8px}
+ @media(max-width:780px){.paint-panel{grid-template-columns:1fr;gap:10px}.paint-swatches{gap:6px}.paint-actions button{padding:7px}.paint-preview{min-height:92px}}
+ .app-shell[data-palette=amin]{--ink:#103d39;--quiet:#395e56;--sun:#ecc571;--line:#9ebeb4}
+ .app-shell[data-palette=amin] .sidebar{background:linear-gradient(165deg,#085555,#043d3e 55%,#052f31)}
+ .app-shell[data-palette=amin] .topbar{background:linear-gradient(120deg,#043e40,#08615e);border-bottom:2px solid #c8a35b}
+ .app-shell[data-palette=amin] .main-area{background:linear-gradient(135deg,#cedfd2,var(--paper) 54%,#dfd6b9)}
+ .app-shell[data-palette=amin] .sidebar .side-link svg,.app-shell[data-palette=amin] .topbar svg{color:#f2cf82}
+ .app-shell[data-palette=amin] .sidebar .side-link.selected{box-shadow:inset -3px 0 #eec56b;background:linear-gradient(140deg,var(--accent),#053737)}
+ .app-shell[data-palette=amin] :is(.module-tile .tile-icon,.summary-link .summary-icon,.route-card .route-icon,.section-heading .section-icon){
+  background:linear-gradient(140deg,color-mix(in srgb,var(--accent) 72%,#064440),#032e30);color:#ffde93;border:1px solid #cba966
+ }
+ .app-shell[data-palette=amin] .module-workspace .section-heading{border-inline-start-color:#eac474!important}
+ .app-shell[data-palette=amin] :is(.home-customize-panel,.theme-picker,.launch-heading>.theme-open,.launch-heading>.customize-open,.company-tools button[aria-expanded=false]){
+  background:linear-gradient(135deg,#faf7e9,#dcefe8);color:#094343;border-color:#96b5a7
+ }
+ .app-shell[data-palette=amin] :is(.theme-open,.customize-open) svg{color:#88611d}
+ .app-shell[data-palette=amin] .module-workspace{--raised-panel:linear-gradient(140deg,#fffdf5,var(--sheet) 86%)}
+ .app-shell[data-custom-paper=yes] .main-area{background:var(--paper)}
+ .app-shell[data-custom-paper=yes] :is(.welcome-line h1,.welcome-line p,.launch-heading h2,.ui-save-status){color:var(--canvas-text)!important}
+}

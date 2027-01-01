@@ -83,6 +83,27 @@ for(const palette of palettes){
     assert.deepEqual(columnThemes(palette,count,visible,visible).style(list[0]),original.style(list[0]));
   }
 }
+{
+ const {paintKey,readPaint}=await tested("moduleTheme");
+ const amin=paletteFor("amin");
+ assert.equal(amin.id,"amin");
+ assert.notEqual(paintKey("amin","projects"),paintKey("coast","projects"));
+ assert.equal(readPaint('{"color":"red","strength":1}'),undefined);
+ const base=columnThemes(amin,4,[],[]);
+ for(const color of ["#ffffff","#ffff00","#000000","#c49b43","#006560"]){
+  const paint=readPaint(JSON.stringify({color,strength:85}));
+  const custom=columnThemes(amin,4,[],[],id=>id==="projects"||id==="background"?paint:undefined);
+  const card=custom.style("projects");
+  assert.equal(card["--pigment"],color);
+  assert(luminosity("#ffffff")/luminosity(card["--accent"])>=4.5);
+  assert.notEqual(custom.shell()["--paper"],base.shell()["--paper"]);
+  assert.equal(custom.style("entities")["--accent"],base.style("entities")["--accent"]);
+  for(const k of ["--sheet","--sheet-selected","--tint"]){
+   assert.equal(custom.shell("projects")[k],card[k]);
+   assert.notEqual(card[k],base.style("projects")[k]);
+  }
+ }
+}
 console.log("PASS stable module palettes across screen sizes, reorder, visibility and label contrast");
 const {sourceFacts,displayInteger}=await tested("sourceFacts");
 assert.deepEqual(sourceFacts(undefined),[]);

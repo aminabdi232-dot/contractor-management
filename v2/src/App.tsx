@@ -26,7 +26,8 @@ import {
   Users, Wallet, X, Wrench, BriefcaseBusiness, Handshake, ChartNoAxesCombined, ChevronRight, Eye, Trash2
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import {columnCount,columnThemes,paletteFor,themeKey} from "./moduleTheme";
+import {columnCount,columnThemes,paletteFor,themeKey,paintKey,readPaint,type Paint} from "./moduleTheme";
+import {PaintPanel} from "./PaintPanel";
 import {ThemePicker} from "./ThemePicker";
 import { supabase } from "./supabase";
 const LearningAdminPanel=lazy(()=>import("./LearningAdminPanel").then(m=>({default:m.LearningAdminPanel})));
@@ -385,7 +386,13 @@ export default function App() {
   },[navigationModules,moduleId,moduleScope,measureList,pricingDrawing]);
   const learningEnv=company&&user&&activeModule&&activeModule.id in learningModules?{company:company.id,account:user.id,module:activeModule.id as LearningModule,scope:String(moduleScope||""),notify:(s:string)=>notify(s)}:null;
   const learnedView=useLearningOptions("record-view","نمای فهرست",viewChoices,true,learningEnv);
-  const theme=columnThemes(palette,homeColumnCount,visibleModules.map(m=>m.id),navigationModules.map(m=>m.id));
+  const [,updatePaint]=useState(0);
+  const paint=(id:string)=>readPaint(preferences.getItem(paintKey(palette.id,id)));
+  const savePaint=(id:string,v?:Paint)=>{
+    preferences.setItem(paintKey(palette.id,id),v?JSON.stringify(v):"");
+    updatePaint(n=>n+1);
+  };
+  const theme=columnThemes(palette,homeColumnCount,visibleModules.map(m=>m.id),navigationModules.map(m=>m.id),paint);
 
 
   const fieldLabel = (field:Field) => activeModule?.id==="tenders"&&field.name==="employer_entity_id" ? (moduleScope==="issuing"?"پیمانکار جزء / شرکت دعوت‌شونده":"کارفرما") : activeModule?.id==="contracts"&&field.name==="counterparty_entity_id" ? (moduleScope==="downstream"?"پیمانکار جزء":"کارفرما") : field.label;
@@ -1018,7 +1025,7 @@ export default function App() {
     <button className="text-button logout-picker" onClick={logout}>خروج از حساب کاربری</button></div></Entrance>;
 
   if(!prefVersion)return <div className="loading-screen"><div className="spinner"/>دریافت تنظیمات شخصی…</div>;
-  return <PreferencesContext.Provider value={preferences} key={prefsKey}><LearningProvider company={company.id} account={user.id} module={learningEnv?.module||"settings"} scope={learningEnv?.scope||""} notify={notify}><div className={"app-shell"+(drawer?" drawer-open":"")} data-active-module={activeModule?.id} data-palette={palette.id} style={theme.shell(activeModule?.id)}>
+  return <PreferencesContext.Provider value={preferences} key={prefsKey}><LearningProvider company={company.id} account={user.id} module={learningEnv?.module||"settings"} scope={learningEnv?.scope||""} notify={notify}><div className={"app-shell"+(drawer?" drawer-open":"")} data-active-module={activeModule?.id} data-custom-paper={paint("background")?"yes":undefined} data-palette={palette.id} style={theme.shell(activeModule?.id)}>
     {drawer&&<div className="nav-scrim" onClick={()=>showDrawer(false)}/>}
     <aside ref={sidebar} className="sidebar" id="workspace-menu" aria-label="فهرست بخش‌ها">
       <div className="side-brand"><Identity/><button className="nav-close" aria-label="بستن فهرست" onClick={()=>showDrawer(false)}><X size={21}/></button></div>
@@ -1068,7 +1075,9 @@ export default function App() {
           permissionsStatus==="loading"?<p role="status">بررسی دسترسی‌ها…</p>:
           !permittedModules.length?<p>بخشی برای نقش شما فعال نیست. با مدیر شرکت تماس بگیرید.</p>:
           !visibleModules.length?<button className="outline-button" onClick={restoreHomeModules}>نمایش همهٔ بخش‌ها</button>:null}
-        {customizeHome&&<div className="home-customize-panel"><div className="home-customize-head"><div><b>انتخاب میان‌برهای صفحه اصلی</b><small>با مداد روی کارت نام را تغییر بده. تیک هر کارت نمایش آن را تنظیم می‌کند.</small></div><button className="text-button" onClick={restoreHomeModules}>بازگردانی همه</button></div><div className="home-customize-list">{permittedModules.map(m=><label key={m.id} className="home-module-check"><input type="checkbox" checked={homePrefs.visible.includes(m.id)} onChange={e=>toggleHomeModule(m.id,e.target.checked)}/><m.icon size={17}/><span>{m.title}</span></label>)}</div></div>}
+        {customizeHome&&<div className="home-customize-panel">
+          <PaintPanel key={palette.id} palette={palette} modules={navigationModules} paint={paint} save={savePaint}/>
+          <div className="home-customize-head"><div><b>انتخاب میان‌برهای صفحه اصلی</b><small>با مداد روی کارت نام را تغییر بده. تیک هر کارت نمایش آن را تنظیم می‌کند.</small></div><button className="text-button" onClick={restoreHomeModules}>بازگردانی همه</button></div><div className="home-customize-list">{permittedModules.map(m=><label key={m.id} className="home-module-check"><input type="checkbox" checked={homePrefs.visible.includes(m.id)} onChange={e=>toggleHomeModule(m.id,e.target.checked)}/><m.icon size={17}/><span>{m.title}</span></label>)}</div></div>}
         <div className="module-grid">{visibleModules.map((m,index)=><div className="module-tile-wrap" style={theme.style(m.id)} key={m.id} data-module-id={m.id} data-column={index%homeColumnCount} draggable onDragStart={e=>{setDraggingModule(m.id);e.dataTransfer.effectAllowed="move";e.dataTransfer.setData("text/plain",m.id);}} onDragOver={e=>{e.preventDefault();e.dataTransfer.dropEffect="move";}} onDrop={e=>{e.preventDefault();const from=e.dataTransfer.getData("text/plain")||draggingModule;if(from)moveHomeModule(from,m.id);setDraggingModule(null);}} onDragEnd={()=>setDraggingModule(null)} onContextMenu={e=>{e.preventDefault();setContextModule(contextModule===m.id?null:m.id);}}>
           <button className={"module-tile "+(draggingModule===m.id?"is-dragging":"")} onClick={()=>openModule(m.id)}><span className="tile-icon"><m.icon size={28} strokeWidth={1.75}/></span><b style={{overflowWrap:"anywhere",whiteSpace:"normal"}}>{homePrefs.names?.[m.id]||m.title}</b><small>{m.desc}</small><span className="tile-arrow"><ChevronLeft size={16}/></span></button>
           {customizeHome&&<div className="tile-arrange"><button title="تغییر نام" aria-label={"تغییر نام "+m.title} onClick={()=>renameCard(m.id,m.title)}>✎</button>

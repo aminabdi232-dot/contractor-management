@@ -36,6 +36,10 @@ export const palettes:readonly Palette[]=[
   {id:"earth",title:"خاکی",nav:"#383930",paper:"#ede9e1",columns:[
     ["#625d2f","#f0eed7"],["#8b4930","#fbe3d3"],["#3d6244","#e3eedb"],
     ["#795821","#f9edce"],["#854b4f","#f6e2e0"],["#3b5f62","#dfeeeb"]
+  ]},
+  {id:"amin",title:"تم امین",nav:"#063f40",paper:"#b4d4cc",columns:[
+    ["#006560","#d6f1e9"],["#84621c","#f8edd1"],["#12565b","#dcefea"],
+    ["#096959","#d5ede6"],["#795823","#f7eacb"],["#205e58","#d6edea"]
   ]}
 ];
 // Start the redesigned workspace with the new recommended theme. Old palettes
@@ -49,7 +53,27 @@ export function columnCount(width:number){
   if(width<1240)return 4;
   return width<1520?5:6;
 }
-export function columnThemes(palette:Palette,count:number,visible:readonly string[],allowed:readonly string[]){
+export type Paint={color:string;strength:number};
+export const paintKey=(palette:string,id:string)=>"eng-v2-paint:"+palette+":"+id;
+export function readPaint(raw:string|null):Paint|undefined{
+ try{
+  const p=JSON.parse(raw||"null");
+  if(/^#[0-9a-f]{6}$/i.test(p?.color)&&Number.isInteger(p.strength)&&p.strength>=0&&p.strength<=100)return p;
+ }catch{}
+}
+// Keep icons and white text readable even for bright custom colours.
+function readable(color:string){
+ const channels=[1,3,5].map(i=>parseInt(color.slice(i,i+2),16)/255)
+  .map(c=>c<=.04045?c/12.92:((c+.055)/1.055)**2.4);
+ return channels[0]*.2126+channels[1]*.7152+channels[2]*.0722<=.182;
+}
+function ink(color:string){
+ while(!readable(color))color=blend(color,"#000000",.06);
+ return color;
+}
+export function columnThemes(palette:Palette,count:number,visible:readonly string[],allowed:readonly string[],paint:(id:string)=>Paint|undefined=()=>undefined){
+  const amin=palette.id==="amin",bg=paint("background");
+  const paper=bg?blend("#ffffff",bg.color,bg.strength/100):palette.paper;
   const positions=new Map(visible.map((id,index)=>[id,index%count]));
   allowed.forEach((id,index)=>{if(!positions.has(id))positions.set(id,index%count)});
   const column=(id:string)=>positions.get(id)??0;
@@ -60,18 +84,24 @@ export function columnThemes(palette:Palette,count:number,visible:readonly strin
     const stableIndex=index<0?fallback:index;
     const base=moduleAccents[moduleIds[stableIndex]];
     const [altAccent,altTint]=palette.columns[stableIndex%palette.columns.length];
-    const accent=palette.id==="slate"?base:blend(base,altAccent,.30);
-    const tint=blend(accent,palette.id==="slate"?neutral:blend(altTint,neutral,.60),.82);
-    const hue=blend(base,accent,.50);
-    const page=blend(palette.paper,blend(palette.nav,accent,.28),.105);
-    const sheet=blend("#ffffff",hue,.115);
-    return {"--accent":accent,"--tint":tint,"--desk":page,"--sheet":sheet,
-     "--sheet-edge":blend(palette.paper,hue,.38),"--sheet-selected":blend(sheet,hue,.23),
-     "--sheet-ink":blend(hue,"#0c1c28",.48),"--sheet-tools":blend(sheet,hue,.078),
+    const custom=paint(id);
+    const original=amin?blend(altAccent,"#021e1b",Math.floor(stableIndex/6)*.061):palette.id==="slate"?base:blend(base,altAccent,.30);
+    const pigment=custom?.color??original;
+    const accent=custom?ink(pigment):original;
+    const depth=(custom?.strength??50)/100;
+    const soft=custom||amin;
+    const hue=soft?blend(pigment,accent,.23):blend(base,accent,.50);
+    const tint=soft?blend("#ffffff",hue,.085+.21*depth):blend(accent,palette.id==="slate"?neutral:blend(altTint,neutral,.60),.82);
+
+    const page=blend(paper,blend(palette.nav,accent,.28),bg ? .04 : .105);
+    const sheet=blend("#ffffff",hue,soft ? .055+.19*depth:.115);
+    return {"--pigment":pigment,"--accent":accent,"--tint":tint,"--desk":page,"--sheet":sheet,
+     "--sheet-edge":blend(palette.paper,accent,.38),"--sheet-selected":blend(sheet,accent,soft ? .14+.22*depth:.23),
+     "--sheet-ink":blend(soft?accent:hue,"#0c1c28",.48),"--sheet-tools":blend(sheet,hue,.078),
      "--sheet-field":blend("#ffffff",hue,.025)} as CSSProperties;
   }
   return {column,style,shell:(id?:string)=>({
-    "--nav":palette.nav,"--paper":palette.paper,"--home-columns":count,...style(id)
+    "--nav":palette.nav,"--paper":paper,"--canvas-text":readable(paper)?"#ffffff":"#102d30",...(amin?{"--accent":"#075e59","--tint":"#daeee7"}:{}),"--home-columns":count,...style(id)
   } as CSSProperties)};
 }
 export type ThemeFor=ReturnType<typeof columnThemes>["style"];

@@ -14,7 +14,7 @@ export function ThemePicker({current,select}:{current:string;select:(id:string)=
         <header><h2 id="theme-title">رنگ‌بندی سامانه</h2>
           <button type="button" aria-label="بستن" onClick={()=>dialog.current?.close()}><X size={20}/></button>
         </header>
-        <p>رنگ اختصاصی هر ماژول در تمام زیربخش‌های آن ثابت می‌ماند.</p>
+        <p>رنگ کارت‌ها و پس‌زمینه را در «سفارشی‌سازی» برای هر تم جدا تنظیم کنید.</p>
         {palettes.map((palette,i)=><button className="palette-row" key={palette.id}
           aria-pressed={palette.id===current} onClick={()=>{select(palette.id);dialog.current?.close()}}>
           <span className="palette-sample" aria-hidden="true">
