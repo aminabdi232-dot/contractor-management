@@ -1,3 +1,6 @@
+import {lazy,Suspense} from "react";
+import type {EstimateSource,TenderSource} from "./projectFlow";
+const TenderContract=lazy(()=>import("./ContractBuilderPanel").then(m=>({default:m.TenderContract})));
 import {useLearningOptions} from "./ModuleLearning";
 import {collectPages} from "./workspaceData";
 import {ReportList,simpleColumn} from "./ReportControls";
@@ -14,7 +17,7 @@ import {blankPolicy,policyFor,regimeFor,regimeLabel,policyErrors,tenderTypeFor,i
 
 type TenderMode = "participating" | "issuing";
 type TenderRow = Record<string, any> & { id: string; title: string; tender_role: TenderMode };
-type Props = {
+type Props = {basis?:EstimateSource;onContract?:(source:TenderSource)=>void;onEstimate?:(id:string)=>void;
   userId: string;
   companyId: string;
   companyName: string;
@@ -144,17 +147,17 @@ function progressFor(steps: StepDef[], checklist: Record<string, boolean>) {
   return {done,total:all.length,percent:all.length?Math.round(done*100/all.length):0};
 }
 
-export function TenderWorkflowPanel({userId,companyId,companyName,mode,regime="all",archiveOnly=false,canCreate,canUpdate,canDelete,canManageDefaults,notify,onBack,onSettings}:Props) {
+export function TenderWorkflowPanel({basis,onEstimate,onContract,userId,companyId,companyName,mode,regime="all",archiveOnly=false,canCreate,canUpdate,canDelete,canManageDefaults,notify,onBack,onSettings}:Props) {
   const ordinarySteps=mode==="participating"?participatingSteps:issuingSteps;
   const newPolicy=()=>regime==="all"?(mode==="participating"&&!archiveOnly?blankPolicy("free"):null):blankPolicy(regime);
   // Leave older shared drafts untouched. Only restore drafts scoped to this user.
-  const workStateKey="eng-v2-tender-work:"+userId+":"+companyId+":"+mode+":"+(archiveOnly?"archive":"live")+(regime==="all"?"":":"+regime);
+  const workStateKey="eng-v2-tender-work:"+userId+":"+companyId+":"+mode+":"+(archiveOnly?"archive":"live")+(regime==="all"?"":":"+regime)+(basis?":"+basis.id+":"+basis.revision:"");
   const [restoredWork]=useState(()=>{try{const raw=localStorage.getItem(workStateKey);if(raw)return JSON.parse(raw);if(mode==="participating"&&regime==="all"&&!archiveOnly){const old=["regulated","free"].map(x=>localStorage.getItem(workStateKey+":"+x)).filter(Boolean).map(x=>JSON.parse(x!)).filter(x=>x.editorOpen).sort((a,b)=>Number(b.updatedAt||0)-Number(a.updatedAt||0));return old[0]||null;}return null;}catch{return null;}});
   const [records,setRecords]=useState<TenderRow[]>([]);
   const [loading,setLoading]=useState(true);
   const [selected,setSelected]=useState<TenderRow|null>(null);
-  const [editorOpen,setEditorOpen]=useState(()=>!!restoredWork?.editorOpen);
-  const [form,setForm]=useState<Record<string,string>>(()=>restoredWork?.form&&typeof restoredWork.form==="object"?{...emptyForm,...restoredWork.form}:{...emptyForm});
+  const [editorOpen,setEditorOpen]=useState(()=>!!restoredWork?.editorOpen||!!basis&&!restoredWork);
+  const [form,setForm]=useState<Record<string,string>>(()=>restoredWork?.form&&typeof restoredWork.form==="object"?{...emptyForm,...restoredWork.form}:{...emptyForm,...(basis?{title:basis.title,estimated_amount:basis.amount,project_id:basis.projectId,estimateSource:JSON.stringify(basis)}:{})});
   const [policy,setPolicy]=useState<TenderPolicy|null>(()=>restoredWork?.policy?.version===1?restoredWork.policy:newPolicy());
   const [routeEditing,setRouteEditing]=useState(false);
   const [intakePhase,setIntakePhase]=useState<"route"|"details">(()=>restoredWork?.intakePhase==="details"?"details":"route");
@@ -241,6 +244,7 @@ export function TenderWorkflowPanel({userId,companyId,companyName,mode,regime="a
 
   const scopedRecords=useMemo(()=>records.filter(r=>regime==="all"||regimeFor(r)===regime),[records,regime]);
   const filtered=useMemo(()=>scopedRecords.filter(r=>JSON.stringify(r).toLowerCase().includes(search.toLowerCase())),[scopedRecords,search]);
+  const origin:EstimateSource|undefined=form.estimateSource?JSON.parse(form.estimateSource):undefined;
   const canStart=canCreate&&(regime!=="all"||mode==="participating"&&!archiveOnly);
   const resetEditor=()=>{
     setSelected(null);setEditorOpen(false);setForm({...emptyForm,tender_type:""});setPolicy(newPolicy());setRouteEditing(false);setIntakePhase("route");setEvidenceInput({});setChecklist({});setFiles([]);setPendingFiles({});setExpanded("");setDetailTab("summary");
@@ -254,7 +258,7 @@ export function TenderWorkflowPanel({userId,companyId,companyName,mode,regime="a
       tender_no:row.tender_no||"",title:row.title||"",project_id:row.project_id||"",employer_entity_id:row.employer_entity_id||"",
       tender_type:row.tender_type||"public_single_stage",submission_deadline:row.submission_deadline||"",
       estimated_amount:row.estimated_amount===null||row.estimated_amount===undefined?"":String(row.estimated_amount).replace(/\.0+$/,""),
-      status:row.status||"draft",notes:row.notes||"",scope_summary:d.scope_summary||"",documents_delivery_deadline:d.documents_delivery_deadline||"",deadline_reminder_days:d.deadline_reminder_days||""
+      estimateSource:d.estimateSource?JSON.stringify(d.estimateSource):"",status:row.status||"draft",notes:row.notes||"",scope_summary:d.scope_summary||"",documents_delivery_deadline:d.documents_delivery_deadline||"",deadline_reminder_days:d.deadline_reminder_days||""
     });
     setChecklist(row.workflow_checklist||{});
     setFiles(Array.isArray(row.workflow_files)?row.workflow_files:[]);
@@ -264,6 +268,7 @@ export function TenderWorkflowPanel({userId,companyId,companyName,mode,regime="a
   const reminderOptions=[{value:"none",label:"بدون هشدار"},...[1,2,3,5,7,10,14].map(n=>({value:String(n),label:n.toLocaleString("fa-IR")+" روز مانده"}))];
   const reminderLearning=useLearningOptions("deadline-reminder","زمان هشدار مناقصه",reminderOptions);
   const save = async()=>{
+    if(origin?.projectId&&origin.projectId!==form.project_id){notify("پروژه باید با برآورد مبنا یکسان باشد.");return}
     if(!form.title.trim()){notify("عنوان مناقصه الزامی است.");return;}
     const normalizedAmount=normalizeTenderNumber(form.estimated_amount);
     const estimatedAmount=normalizedAmount===""?0:Number(normalizedAmount);
@@ -281,7 +286,7 @@ export function TenderWorkflowPanel({userId,companyId,companyName,mode,regime="a
         tender_type:governed&&policy?tenderTypeFor(policy):form.tender_type||"other",submission_deadline:form.submission_deadline||null,
         estimated_amount:estimatedAmount,
         status:form.status||"draft",notes:form.notes.trim()||null,
-        workflow_data:{...(selected?.workflow_data||{}),...(mode==="issuing"?{organizer_name:companyName}:{}),scope_summary:form.scope_summary,documents_delivery_deadline:form.documents_delivery_deadline||null,deadline_reminder_days:form.deadline_reminder_days||null,...(policy?{transaction_policy:{...policy,...(governed?{category:classify(form.estimated_amount,policy.thresholds),authority:authorityFor(classify(form.estimated_amount,policy.thresholds),policy.method),amount_basis:String(estimatedAmount)}:{})}}:{})}
+        workflow_data:{...(selected?.workflow_data||{}),...(origin?{estimateSource:origin}:{}),...(mode==="issuing"?{organizer_name:companyName}:{}),scope_summary:form.scope_summary,documents_delivery_deadline:form.documents_delivery_deadline||null,deadline_reminder_days:form.deadline_reminder_days||null,...(policy?{transaction_policy:{...policy,...(governed?{category:classify(form.estimated_amount,policy.thresholds),authority:authorityFor(classify(form.estimated_amount,policy.thresholds),policy.method),amount_basis:String(estimatedAmount)}:{})}}:{})}
       };
       let feedbackRecord=selected?.id;
       if(selected)await updateTender(selected,payload);
@@ -413,6 +418,11 @@ export function TenderWorkflowPanel({userId,companyId,companyName,mode,regime="a
         <div><div className="eyebrow">{mode==="participating"&&policy?.mode==="free"?"شرکت در مناقصه":regimeLabel(policy?.mode||"legacy")} · {mode==="participating"?"شرکت در مناقصه":"برگزاری / انجام معامله"}</div><h2>{selected?.title||"پرونده جدید مناقصه"}</h2><p>{selected?.tender_no||"شماره پس از ثبت تعیین می‌شود"} · {p.done.toLocaleString("fa-IR")} از {p.total.toLocaleString("fa-IR")} اقدام انجام‌شده</p></div>
         <div className="tender-head-actions">{selected&&<button className="outline-button" onClick={exportReport}><Download size={15}/> دریافت گزارش پرونده</button>}<button className="outline-button" disabled={busy} onClick={()=>{resetEditor();}}><ArrowRight size={16}/> فهرست پرونده‌ها</button><button className="primary" onClick={()=>void save()} disabled={busy||routeOnly||!(selected?canUpdate:canCreate)}><Save size={16}/> ذخیره اطلاعات پایه</button></div>
       </div>
+      {origin&&<div className="estimate-note">برآورد مبنا · {origin.title} · نسخه {origin.revision} · {formatTenderNumber(origin.amount)} ریال
+       {onEstimate&&<button className="outline-button" onClick={()=>onEstimate(origin.id)}>باز کردن آخرین نسخه برآورد</button>}</div>}
+      {selected&&mode==="issuing"&&<Suspense fallback={null}><TenderContract key={selected.id} companyId={companyId} company={companyName} tender={selected} project={projects.find(x=>x.id===selected.project_id)?.name||""} canEdit={canUpdate&&!busy} onContract={onContract} notify={notify} save={async draft=>{
+        setSaving(true);try{await updateTender(selected,{workflow_data:{...selected.workflow_data,contractDraft:draft}})}finally{setSaving(false)}
+      }}/></Suspense>}
       <div className="tender-progress"><div><span>پیشرفت چک‌لیست</span><b>{p.percent.toLocaleString("fa-IR")}٪</b></div><div className="tender-progress-track"><span style={{width:p.percent+"%"}}/></div></div>
       <div className="tender-tabs"><button className={detailTab==="summary"?"active":""} disabled={busy} onClick={()=>setDetailTab("summary")}>{governed?"۱. اطلاعات و تعیین مسیر الزامی":"۱. اطلاعات پایه مناقصه"}</button><button className={detailTab==="workflow"?"active":""} disabled={busy||!workflowAvailable} onClick={()=>setDetailTab("workflow")}>{governed?"۲. مراحل الزامی و مدارک":"۲. مراحل و مدارک"}</button>{mode==="issuing"&&<button className={detailTab==="documents"?"active":""} onClick={()=>setDetailTab("documents")} disabled={!selected||busy||!workflowAvailable}>{policy?.mode==="free"?"۳. اسناد و نتیجه معامله":"۳. اسناد و تأییدهای معامله"}</button>}</div>
       {detailTab==="documents"&&selected&&mode==="issuing"?<TenderDocumentsPanel regime={policy?.mode||"legacy"} companyId={companyId} companyName={companyName} tender={{...selected,project_name:projects.find(x=>x.id===form.project_id)?.name||""}} base={{...form,tender_type:governed&&policy?tenderTypeFor(policy):form.tender_type,project_name:projects.find(x=>x.id===form.project_id)?.name||""}} canUpdate={canUpdate} canManageDefaults={canManageDefaults} notify={notify} busy={busy} onSettings={onSettings} onSave={async workflowData=>{

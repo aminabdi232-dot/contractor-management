@@ -1426,3 +1426,8 @@ body{background:#e8edf3!important}
 .record-fields label{display:grid;gap:4px;align-content:start;color:#274459}
 .record-fields :is(input,textarea,select){min-width:0;width:100%;border:1px solid #adbeca;border-radius:6px;padding:8px;color:#183748;background:#fafcfd}
 .record-fields button{align-self:end}
+.flow-draft{padding:12px;background:var(--surface,#fff);border:1px solid #bfced6;border-radius:10px}
+.flow-draft summary{cursor:pointer;font-weight:600;padding:6px}
+.flow-draft details{border-top:1px solid #d6e0e5;padding:5px 0}
+.flow-draft textarea{display:block;width:100%;font:inherit;padding:8px;border:1px solid #a2b6c1;border-radius:6px}
+.flow-draft button{margin:6px}

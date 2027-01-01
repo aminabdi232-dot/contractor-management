@@ -773,3 +773,23 @@ th[aria-sort]:not([aria-sort=none]) .sort-cell{color:var(--accent)}
 .measure-entry td:nth-child(3) input{min-width:230px}
 .measure-entry td:last-child{min-width:140px}
 .measure-entry tr:has([aria-invalid=true]) td{background:color-mix(in srgb,#dc652a 8%,var(--surface,#fff))}
+/* Open the active tab onto the panel below, including the module colour themes. */
+.app-shell .module-workspace :is(.tender-tabs,.contract-builder-tabs,.estimate-stage-tabs,.estimate-tabs,.estimate-row-tabs,.estimate-factor-tabs,.estimate-entry-tabs){
+ display:flex!important;align-items:stretch;gap:4px!important;flex-wrap:nowrap!important;overflow-x:auto;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;background:linear-gradient(transparent calc(100% - 1px),var(--accent-line,#b2c1cc) 0)!important
+}
+.app-shell .module-workspace :is(.tender-tabs,.contract-builder-tabs,.estimate-stage-tabs,.estimate-tabs,.estimate-row-tabs,.estimate-factor-tabs,.estimate-entry-tabs) button{
+ flex:1 0 auto!important;border-radius:9px 9px 0 0!important;border:1px solid var(--accent-line,#b2c1cc)!important;white-space:nowrap;box-shadow:none!important;margin:0!important
+}
+.app-shell .module-workspace :is(.tender-tabs,.contract-builder-tabs,.estimate-stage-tabs,.estimate-tabs,.estimate-row-tabs,.estimate-factor-tabs,.estimate-entry-tabs) button:is(.active,[aria-current=step],[aria-selected=true]){
+ background:#fff!important;border-bottom:0!important;color:var(--accent-ink,#28495c)!important;box-shadow:inset 0 3px var(--accent,#587385)!important
+}
+.app-shell .module-workspace :is(.tender-tabs,.contract-builder-tabs,.estimate-factor-tabs,.estimate-entry-tabs,.estimate-tabs,.estimate-row-tabs)+*{
+ border-radius:0 0 10px 10px!important;border-top:0!important;margin-top:0!important;background:#fff
+}
+.app-shell .module-workspace .estimate-sheet{background:white;border-color:var(--accent-line)}
+.app-shell .module-workspace .estimate-sheet>.estimate-card{border:none!important;box-shadow:none!important;border-radius:0 0 12px 12px!important;background:white!important}
+.app-shell .module-workspace :is(.estimate-factor-group,.estimate-sub-sheet){padding:10px;border:1px solid var(--accent-line,#b2c1cc);min-width:0;display:grid;gap:10px;grid-template-columns:minmax(0,1fr)}
+.app-shell .module-workspace :is(.estimate-review,.estimate-collapsible-body,.estimate-entry,.tender-workspace):has(> :is(.estimate-tabs,.estimate-factor-tabs,.estimate-row-tabs,.estimate-entry-tabs,.tender-tabs)){row-gap:0}
+.app-shell .module-workspace .records-content .table-scroll th{height:auto!important;min-height:0;padding:5px 8px!important;white-space:nowrap!important;line-height:1.3!important}
+.app-shell .module-workspace .records-content .sort-cell{padding:2px 0;min-height:0;white-space:nowrap}
+.app-shell .module-workspace .records-content .table-scroll td{word-break:normal;overflow-wrap:break-word;white-space:normal;line-height:1.55}

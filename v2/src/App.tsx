@@ -1,3 +1,4 @@
+import type {EstimateSource,TenderSource} from "./projectFlow";
 import {LearningProvider,LearningHint,LearnedNativeOptions,LearnedTextInput,textLearningChoices,learnableFormFields,learningModules,optionFeedback,useLearningOptions,viewChoices} from "./ModuleLearning";
 import {recordFeedback,type LearningModule} from "./suggestionMemory";
 import "./learning.css";
@@ -262,6 +263,10 @@ export default function App() {
   const [authBusy,setAuthBusy] = useState(false);
   const [authError,setAuthError] = useState("");
   const [toast,setToast] = useState("");
+  const [basis,setBasis]=useState<EstimateSource>();
+  const [sourceTender,setSourceTender]=useState<TenderSource>();
+  const [estimateId,setEstimateId]=useState("");
+  function clearLinks(){setBasis(undefined);setSourceTender(undefined);setEstimateId("")}
   const [moduleId,setModuleId] = useState<string|null>(null);
   const [moduleScope,setModuleScope] = useState<string|null>(null);
   const [defaultRecordView,setRecordView] = useState<"table"|"cards">(() => { try { const saved=localStorage.getItem("eng-v2-record-view");return saved==="cards"||(!saved&&window.innerWidth<680)?"cards":"table"; } catch { return "table"; } });
@@ -304,7 +309,7 @@ export default function App() {
   const [addingLookupFor,setAddingLookupFor] = useState<string|null>(null);
   const [newLookup,setNewLookup] = useState<{table:string;values:Record<string,string>}>({table:"",values:{}});
   const [lookupSaving,setLookupSaving] = useState(false);
-  const [homePrefs,setHomePrefs] = useState<{visible:string[];order:string[]}>({visible:modules.map(m=>m.id),order:modules.map(m=>m.id)});
+  const [homePrefs,setHomePrefs] = useState<{visible:string[];order:string[];names?:Record<string,string>}>({visible:modules.map(m=>m.id),order:modules.map(m=>m.id)});
   const [palette,setPalette]=useState(()=>{
     try{return paletteFor(localStorage.getItem(themeKey))}catch{return paletteFor()}
   });
@@ -329,7 +334,7 @@ export default function App() {
   const workspaceRevision=useRef(0);
   const resetWorkspace=useCallback(()=>{
     workspaceRevision.current++;filterByParent("");setShowRecords(false);showDrawer(false);setSort(null);setPage(1);setRowProblem(false);setLookupsMissing(false);setPermissionsStatus("loading");
-    setModuleId(null);setModuleScope(null);setModulePermissions({});
+    clearLinks();setModuleId(null);setModuleScope(null);setModulePermissions({});
     setRows([]);setRowsLoadedKey(null);setRowsLoading(false);setLookups({});setQuery("");
     setModal(false);setEditing(null);setViewOnly(false);setForm({});setSelectedFile(null);setSaving(false);
     setAddingEntityFor(null);setEntitySaving(false);
@@ -350,13 +355,21 @@ export default function App() {
   const navigationModules = [...permittedModules].sort((a,b)=>{const ai=homePrefs.order.indexOf(a.id),bi=homePrefs.order.indexOf(b.id);return (ai<0?999:ai)-(bi<0?999:bi);});
   const visibleModules = navigationModules.filter(m=>homePrefs.visible.includes(m.id)||m.id==="learning_admin"&&!homePrefs.order.includes(m.id));
   const prefsKey="eng-v2-home-"+company?.id+"-"+user?.id;
-  const saveHomePrefs = (next:{visible:string[];order:string[]}) => {setHomePrefs(next);try{if(company)localStorage.setItem(prefsKey,JSON.stringify(next));}catch{}};
+  const saveHomePrefs = (next:{visible:string[];order:string[];names?:Record<string,string>}) => {setHomePrefs(next);try{if(company)localStorage.setItem(prefsKey,JSON.stringify(next));}catch{}};
+  function renameCard(id:string,title:string){
+    const value=window.prompt("نام کارت را وارد کنید. برای بازگشت به نام اصلی، کادر را خالی کنید.",homePrefs.names?.[id]||title);
+    if(value===null)return;
+    if(value.trim().length>45){notify("حداکثر ۴۵ نویسه وارد کنید.");return}
+    const names={...homePrefs.names};
+    if(value.trim())names[id]=value.trim();else delete names[id];
+    saveHomePrefs({...homePrefs,names});setContextModule(null);
+  }
   const toggleHomeModule = (id:string,checked:boolean) => {const current=homePrefs.visible;saveHomePrefs({...homePrefs,visible:checked?[...current,id]:current.filter(x=>x!==id)});};
   const moveHomeModule=(from:string,to:string)=>{
     const order=arrange(homePrefs.order,from,to);
     if(order!==homePrefs.order)saveHomePrefs({...homePrefs,order});
   };
-  const restoreHomeModules = () => {const all=permittedModules.map(m=>m.id);saveHomePrefs({visible:all,order:modules.map(m=>m.id)});setContextModule(null);};
+  const restoreHomeModules = () => {const all=permittedModules.map(m=>m.id);saveHomePrefs({...homePrefs,visible:all,order:modules.map(m=>m.id)});setContextModule(null);};
   const [pricingDrawing,setPricingDrawing]=useState(false);
   const measureList=moduleId==="quantities"&&moduleScope==="measurement";
   const activeModule=useMemo(()=>{
@@ -438,7 +451,7 @@ export default function App() {
 
   useEffect(()=>{
     if(!company){setHomePrefs({visible:modules.map(m=>m.id),order:modules.map(m=>m.id)});return;}
-    try {const raw=localStorage.getItem(prefsKey)??localStorage.getItem("eng-v2-home-"+company.id);if(raw){const parsed=JSON.parse(raw);const additions=["amendments","references"].filter(id=>!Array.isArray(parsed.order)||!parsed.order.includes(id));const next={visible:Array.isArray(parsed.visible)?[...new Set([...parsed.visible,...additions])]:modules.map(m=>m.id),order:Array.isArray(parsed.order)?[...new Set([...parsed.order,...additions])]:modules.map(m=>m.id)};setHomePrefs(next);if(additions.length)localStorage.setItem(prefsKey,JSON.stringify(next));}else setHomePrefs({visible:modules.map(m=>m.id),order:modules.map(m=>m.id)});}catch{setHomePrefs({visible:modules.map(m=>m.id),order:modules.map(m=>m.id)});}
+    try {const raw=localStorage.getItem(prefsKey)??localStorage.getItem("eng-v2-home-"+company.id);if(raw){const parsed=JSON.parse(raw);const additions=["amendments","references"].filter(id=>!Array.isArray(parsed.order)||!parsed.order.includes(id));const next={names:parsed.names||{},visible:Array.isArray(parsed.visible)?[...new Set([...parsed.visible,...additions])]:modules.map(m=>m.id),order:Array.isArray(parsed.order)?[...new Set([...parsed.order,...additions])]:modules.map(m=>m.id)};setHomePrefs(next);if(additions.length)localStorage.setItem(prefsKey,JSON.stringify(next));}else setHomePrefs({visible:modules.map(m=>m.id),order:modules.map(m=>m.id)});}catch{setHomePrefs({visible:modules.map(m=>m.id),order:modules.map(m=>m.id)});}
     setCustomizeHome(false);setContextModule(null);
   },[company?.id]);
 
@@ -639,7 +652,7 @@ export default function App() {
   function openModule(id:string,upstream=false,parent=""){
     showDrawer(false);
     if(!navigationModules.some(m=>m.id===id))return;
-    const scope=id==="contracts"&&upstream?"upstream":id==="quantities"&&parent?"measurement":null;
+    clearLinks();const scope=id==="contracts"&&upstream?"upstream":id==="quantities"&&parent?"measurement":null;
     filterByParent(parent);
     if(moduleId===id&&moduleScope===scope){window.scrollTo(0,0);return}
 
@@ -979,7 +992,7 @@ export default function App() {
     sidebar.current?.querySelector("button")?.focus();
     return ()=>{document.removeEventListener("keydown",key);narrow.removeEventListener("change",close);drawerButton.current?.focus()};
   },[drawer]);
-  const home=()=>{showDrawer(false);setModuleId(null);setModuleScope(null);window.scrollTo(0,0)};
+  const home=()=>{showDrawer(false);clearLinks();setModuleId(null);setModuleScope(null);window.scrollTo(0,0)};
   if(loading||companiesLoading)return <div className="loading-screen"><div className="spinner"/><span>در حال آماده‌سازی سامانه...</span></div>;
 
   if(recovery||!user)return <Account key={authMode} recovery={recovery} recover={()=>setRecovery("request")}
@@ -1041,15 +1054,15 @@ export default function App() {
           permissionsStatus==="loading"?<p role="status">بررسی دسترسی‌ها…</p>:
           !permittedModules.length?<p>بخشی برای نقش شما فعال نیست. با مدیر شرکت تماس بگیرید.</p>:
           !visibleModules.length?<button className="outline-button" onClick={restoreHomeModules}>نمایش همهٔ بخش‌ها</button>:null}
-        {customizeHome&&<div className="home-customize-panel"><div className="home-customize-head"><div><b>انتخاب میان‌برهای صفحه اصلی</b><small>با تیک زدن، آیکون‌ها را اضافه یا مخفی کن.</small></div><button className="text-button" onClick={restoreHomeModules}>بازگردانی همه</button></div><div className="home-customize-list">{permittedModules.map(m=><label key={m.id} className="home-module-check"><input type="checkbox" checked={homePrefs.visible.includes(m.id)} onChange={e=>toggleHomeModule(m.id,e.target.checked)}/><m.icon size={17}/><span>{m.title}</span></label>)}</div></div>}
+        {customizeHome&&<div className="home-customize-panel"><div className="home-customize-head"><div><b>انتخاب میان‌برهای صفحه اصلی</b><small>با مداد روی کارت نام را تغییر بده. تیک هر کارت نمایش آن را تنظیم می‌کند.</small></div><button className="text-button" onClick={restoreHomeModules}>بازگردانی همه</button></div><div className="home-customize-list">{permittedModules.map(m=><label key={m.id} className="home-module-check"><input type="checkbox" checked={homePrefs.visible.includes(m.id)} onChange={e=>toggleHomeModule(m.id,e.target.checked)}/><m.icon size={17}/><span>{m.title}</span></label>)}</div></div>}
         <div className="module-grid">{visibleModules.map((m,index)=><div className="module-tile-wrap" style={theme.style(m.id)} key={m.id} data-module-id={m.id} data-column={index%homeColumnCount} draggable onDragStart={e=>{setDraggingModule(m.id);e.dataTransfer.effectAllowed="move";e.dataTransfer.setData("text/plain",m.id);}} onDragOver={e=>{e.preventDefault();e.dataTransfer.dropEffect="move";}} onDrop={e=>{e.preventDefault();const from=e.dataTransfer.getData("text/plain")||draggingModule;if(from)moveHomeModule(from,m.id);setDraggingModule(null);}} onDragEnd={()=>setDraggingModule(null)} onContextMenu={e=>{e.preventDefault();setContextModule(contextModule===m.id?null:m.id);}}>
-          <button className={"module-tile "+(draggingModule===m.id?"is-dragging":"")} onClick={()=>openModule(m.id)}><span className="tile-icon"><m.icon size={28} strokeWidth={1.75}/></span><b>{m.title}</b><small>{m.desc}</small><span className="tile-arrow"><ChevronLeft size={16}/></span></button>
-          {customizeHome&&<div className="tile-arrange">
+          <button className={"module-tile "+(draggingModule===m.id?"is-dragging":"")} onClick={()=>openModule(m.id)}><span className="tile-icon"><m.icon size={28} strokeWidth={1.75}/></span><b style={{overflowWrap:"anywhere",whiteSpace:"normal"}}>{homePrefs.names?.[m.id]||m.title}</b><small>{m.desc}</small><span className="tile-arrow"><ChevronLeft size={16}/></span></button>
+          {customizeHome&&<div className="tile-arrange"><button title="تغییر نام" aria-label={"تغییر نام "+m.title} onClick={()=>renameCard(m.id,m.title)}>✎</button>
             <button disabled={index===0} aria-label={"جلو بردن "+m.title} onClick={()=>moveHomeModule(m.id,visibleModules[index-1].id)}><ArrowUp size={16}/></button>
             <button disabled={index===visibleModules.length-1} aria-label={"عقب بردن "+m.title} onClick={()=>moveHomeModule(m.id,visibleModules[index+1].id)}><ArrowDown size={16}/></button>
             <button aria-label={"پنهان کردن "+m.title} onClick={()=>toggleHomeModule(m.id,false)}><X size={16}/></button>
           </div>}
-          {contextModule===m.id&&<div className="module-context-menu"><button onClick={()=>{toggleHomeModule(m.id,false);setContextModule(null);}}><X size={14}/> پنهان کردن میان‌بر</button></div>}
+          {contextModule===m.id&&<div className="module-context-menu"><button title="تغییر نام" aria-label={"تغییر نام "+m.title} onClick={()=>renameCard(m.id,m.title)}>✎</button><button onClick={()=>{toggleHomeModule(m.id,false);setContextModule(null);}}><X size={14}/> پنهان کردن میان‌بر</button></div>}
         </div>)}</div></section>
       :<section className="work-content module-workspace" data-module-id={activeModule.id} data-column={theme.column(activeModule.id)}><div className="section-heading">
           <span aria-hidden="true" className="section-icon"><activeModule.icon size={28} strokeWidth={1.7}/></span>
@@ -1069,7 +1082,7 @@ export default function App() {
            ["excel","بارگذاری اکسل","دانلود نمونه و بررسی متره انجام‌شده",FileSpreadsheet]
           ] as const).map(([id,name,desc,Icon])=><button key={id} className="route-card" onClick={()=>chooseModuleScope(id)}><span className="route-icon"><Icon size={26}/></span><b>{name}</b><small>{desc}</small><span className="route-arrow"><ArrowRight size={16}/></span></button>)}</div></>
         ):activeModule.id==="quantities"&&(moduleScope==="estimate"||moduleScope==="drawing"||moduleScope==="manual"||moduleScope==="excel")?(
-          <EstimatePanel intake={moduleScope==="manual"||moduleScope==="excel"?moduleScope:undefined} onRecords={()=>chooseModuleScope("measurement")} onPricing={setPricingDrawing} drawingMode={moduleScope==="drawing"} key={company.id} companyId={company.id} companyName={company.name} canCreate={!!modulePermissions.quantities?.can_create} canUpdate={!!modulePermissions.quantities?.can_update} onBack={()=>chooseModuleScope(moduleScope==="estimate"?"":"takeoffs")}/>
+          <EstimatePanel openId={estimateId} onTender={modulePermissions.tenders?.can_view&&modulePermissions.tenders.can_create?source=>{openModule("tenders");setBasis(source);chooseModuleScope("issuing")}:undefined} intake={moduleScope==="manual"||moduleScope==="excel"?moduleScope:undefined} onRecords={()=>chooseModuleScope("measurement")} onPricing={setPricingDrawing} drawingMode={moduleScope==="drawing"} key={company.id} companyId={company.id} companyName={company.name} canCreate={!!modulePermissions.quantities?.can_create} canUpdate={!!modulePermissions.quantities?.can_update} onBack={()=>chooseModuleScope(moduleScope==="estimate"?"":"takeoffs")}/>
         ):activeModule.table&&(activeModule.id==="tenders"||activeModule.id==="contracts")&&!moduleScope?(
           <div className="route-grid">
             {activeModule.id==="tenders"?<>
@@ -1087,16 +1100,17 @@ export default function App() {
           <TenderSettingsPanel companyId={company.id} canManage={isCompanyAdmin} notify={notify} onBack={()=>chooseModuleScope("")}/>
         ):activeModule.id==="tenders"&&moduleScope==="issuing"?(
           <><div className="scope-toolbar"><button className="outline-button" onClick={()=>chooseModuleScope("")}><ChevronRight size={16}/> بازگشت به مناقصات</button><span>برگزاری مناقصه / انجام معامله</span><button className="outline-button" onClick={()=>chooseModuleScope("tender_settings")}><BookOpen size={16}/> تنظیمات معاملات</button></div><div className="route-grid">
+            {basis&&<div className="estimate-note" style={{gridColumn:"1/-1"}}>مبنای مناقصه · {basis.title} · نسخه {basis.revision} · {BigInt(basis.amount).toLocaleString("fa-IR")} ریال <button className="outline-button" onClick={()=>setBasis(undefined)}>لغو انتقال</button></div>}
             <button className="route-card" onClick={()=>chooseModuleScope("regulated_issuing")}><span className="route-icon"><FileCheck2 size={26}/></span><b>مطابق آیین‌نامه معاملات</b><small>طبقه‌بندی خودکار طبق برآورد و طی مراحل اجباری</small><span className="route-arrow"><ArrowRight size={17}/></span></button>
             <button className="route-card" onClick={()=>chooseModuleScope("free_issuing")}><span className="route-icon"><Handshake size={26}/></span><b>خارج از مسیر آیین‌نامه داخلی</b><small>انتخاب مستقیم نوع معامله و مراحل متناسب</small><span className="route-arrow"><ArrowRight size={17}/></span></button>
             <div className="tender-history-links"><button className="outline-button" onClick={()=>chooseModuleScope("issued_records")}><Archive size={16}/> همه سوابق برگزاری</button></div>
           </div></>
         ):activeModule.id==="tenders"&&moduleScope?(
-          <TenderWorkflowPanel userId={user.id} companyId={company.id} companyName={company.name} regime={moduleScope.startsWith("regulated_")?"regulated":moduleScope.startsWith("free_")?"free":"all"} mode={moduleScope==="participating"||moduleScope==="participated_records"||moduleScope.endsWith("_participating")?"participating":"issuing"} archiveOnly={moduleScope==="participated_records"||moduleScope==="issued_records"} canCreate={!!modulePermissions.tenders?.can_create} canUpdate={!!modulePermissions.tenders?.can_update} canDelete={!!modulePermissions.tenders?.can_delete} canManageDefaults={isCompanyAdmin} notify={notify} onSettings={()=>chooseModuleScope("tender_settings")} onBack={()=>{setModuleScope(moduleScope.startsWith("regulated_")||moduleScope.startsWith("free_")?"issuing":null);setRows([]);setQuery("");}}/>
+          <TenderWorkflowPanel basis={moduleScope.endsWith("_issuing")?basis:undefined} onEstimate={modulePermissions.quantities?.can_view?id=>{openModule("quantities");setEstimateId(id);chooseModuleScope("estimate")}:undefined} onContract={modulePermissions.contracts?.can_view&&modulePermissions.contracts.can_create?source=>{openModule("contracts");setSourceTender(source);chooseModuleScope("downstream")}:undefined} userId={user.id} companyId={company.id} companyName={company.name} regime={moduleScope.startsWith("regulated_")?"regulated":moduleScope.startsWith("free_")?"free":"all"} mode={moduleScope==="participating"||moduleScope==="participated_records"||moduleScope.endsWith("_participating")?"participating":"issuing"} archiveOnly={moduleScope==="participated_records"||moduleScope==="issued_records"} canCreate={!!modulePermissions.tenders?.can_create} canUpdate={!!modulePermissions.tenders?.can_update} canDelete={!!modulePermissions.tenders?.can_delete} canManageDefaults={isCompanyAdmin} notify={notify} onSettings={()=>chooseModuleScope("tender_settings")} onBack={()=>{setModuleScope(moduleScope.startsWith("regulated_")||moduleScope.startsWith("free_")?"issuing":null);setRows([]);setQuery("");}}/>
         ):activeModule.id==="contracts"&&moduleScope==="templates"?(
           <ContractTemplateGallery companyId={company.id} canManage={isCompanyAdmin} notify={notify} onBack={()=>{setModuleScope(null);setRows([]);setQuery("");}}/>
         ):activeModule.id==="contracts"&&moduleScope==="downstream"?(
-          <ContractBuilderPanel onTemplates={()=>chooseModuleScope("templates")} userId={user.id} onQuantities={navigationModules.some(m=>m.id==="quantities")?id=>openModule("quantities",false,id):undefined} canDelete={!!modulePermissions.contracts?.can_delete} companyId={company.id} canCreate={!!modulePermissions.contracts?.can_create} canUpdate={!!modulePermissions.contracts?.can_update} canCreateEntity={!!modulePermissions.entities?.can_create} notify={notify} onBack={()=>{setModuleScope(null);setRows([]);setQuery("");}}/>
+          <ContractBuilderPanel sourceTender={sourceTender} onTemplates={()=>chooseModuleScope("templates")} userId={user.id} onQuantities={navigationModules.some(m=>m.id==="quantities")?id=>openModule("quantities",false,id):undefined} canDelete={!!modulePermissions.contracts?.can_delete} companyId={company.id} canCreate={!!modulePermissions.contracts?.can_create} canUpdate={!!modulePermissions.contracts?.can_update} canCreateEntity={!!modulePermissions.entities?.can_create} notify={notify} onBack={()=>{setModuleScope(null);setRows([]);setQuery("");}}/>
         ):activeModule.id==="amendments"?(<AmendmentsPanel userId={user.id} canDelete={!!modulePermissions.contracts?.can_delete} companyId={company.id} canCreate={!!modulePermissions.contracts?.can_create} canUpdate={!!modulePermissions.contracts?.can_update} isAdmin={isCompanyAdmin} notify={notify}/>
         ):activeModule.table?<>{activeModule.id==="quantities"&&moduleScope==="measurement"&&<div className="scope-toolbar"><button className="primary" onClick={()=>chooseModuleScope("drawing")}>متره از نقشه</button><button className="outline-button" onClick={()=>{filterByParent("");chooseModuleScope("takeoffs")}}><ChevronRight size={16}/> بازگشت به متره</button><b>متره قراردادها</b></div>}{activeModule.id==="contracts"&&moduleScope==="upstream"&&<div className="scope-toolbar"><button type="button" className="outline-button" onClick={()=>{setModuleScope(null);setRows([]);setQuery("");}}><ChevronRight size={16}/> بازگشت به انتخاب دسته</button><span>قرارداد با کارفرما</span><button type="button" className="outline-button" onClick={()=>chooseModuleScope("templates")}><BookOpen size={16}/> مشاهده الگوهای پیش‌فرض</button></div>}<div className="toolbar"><div className="searchbox"><Search size={16}/><input type="search" value={query} aria-label="جست‌وجو در فهرست" onChange={e=>{setQuery(e.target.value);setPage(1)}} placeholder="جست‌وجو در فهرست…"/></div><button type="button" className="list-refresh" aria-label="تازه‌سازی فهرست" title="تازه‌سازی فهرست" disabled={rowsLoading} onClick={()=>refetch(n=>n+1)}><RotateCw size={17}/></button><div className="view-switch"><button type="button" className={recordView==="table"?"active":""} aria-label="نمایش جدولی" aria-pressed={recordView==="table"} title="نمایش جدولی" onClick={()=>changeRecordView("table")}><ListIcon size={17}/></button><button type="button" className={recordView==="cards"?"active":""} aria-label="نمایش کارتی" aria-pressed={recordView==="cards"} title="نمایش کارتی" onClick={()=>changeRecordView("cards")}><Grid2X2 size={17}/></button></div><LearningHint first={learnedView.first} apply={v=>changeRecordView(v as "table"|"cards")}/>{activeModule.id==="settings"&&isLearningAdmin&&<button type="button" className="outline-button" onClick={()=>openModule("learning_admin")}><ShieldCheck size={16}/> مرکز یادگیری</button>}{modulePermissions[permissionKey(moduleId||"")]?.can_create&&<button className="primary" onClick={()=>openForm()}><Plus size={17}/> ثبت مورد جدید</button>}</div>
           {activeModule.id==="entities"&&<div className="toolbar"><label>نوع نمایش <select aria-label="نوع نمایش اشخاص و سازمان‌ها" value={entityType} onChange={e=>changeEntityType(e.target.value as ""|"organization"|"person")}><option value="">همه اشخاص و سازمان‌ها</option><option value="organization">سازمان‌ها و شرکت‌ها</option><option value="person">اشخاص حقیقی</option></select></label></div>}
@@ -1140,7 +1154,7 @@ export default function App() {
         :activeModule.id==="team"?<TeamPanel accountId={user.id} companyName={company.name} companyId={company.id} isOwner={company.role==="owner"} notify={notify}/>
         :activeModule.id==="project_access"?<ProjectAccessPanel accountId={user.id} companyName={company.name} companyId={company.id} notify={notify}/>
         :activeModule.id==="reports"?<ReportsPanel accountId={user.id} companyName={company.name} companyId={company.id}/>
-        :<div className="coming-soon"><div className="empty-icon"><activeModule.icon size={30}/></div><h2>این ماژول در حال توسعه است</h2><p>ساختار اصلی نرم‌افزار و اتصال به پایگاه داده آماده شده است. امکانات تخصصی این بخش در مرحله بعد تکمیل می‌شود.</p><button className="outline-button" onClick={()=>{{setModuleId(null);setModuleScope(null);}}}>بازگشت به صفحه اصلی</button></div>}
+        :<div className="coming-soon"><div className="empty-icon"><activeModule.icon size={30}/></div><h2>این ماژول در حال توسعه است</h2><p>ساختار اصلی نرم‌افزار و اتصال به پایگاه داده آماده شده است. امکانات تخصصی این بخش در مرحله بعد تکمیل می‌شود.</p><button className="outline-button" onClick={()=>{{clearLinks();setModuleId(null);setModuleScope(null);}}}>بازگشت به صفحه اصلی</button></div>}
         </Suspense></SectionBoundary>
       </section>}
       <CopyrightFooter className="workspace-copyright"/>

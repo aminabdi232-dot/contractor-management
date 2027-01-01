@@ -1,7 +1,7 @@
 import {useLearningOptions,LearningHint,viewChoices,formatChoices} from "./ModuleLearning";
 import {useState,type ReactNode} from "react";
 import {Download,SlidersHorizontal,ArrowUp,ArrowDown,GripVertical,List as ListIcon,Grid2X2,ChevronDown} from "lucide-react";
-import {escapePdfHtml as esc,openPdfPrintWindow} from "./pdfExport";
+import {escapePdfHtml as esc,printTables,printTableStyle,openPdfPrintWindow} from "./pdfExport";
 import {professionalWorkbook,reportTotals,reportCell,displayMoney,type ReportColumn,type ReportCell} from "./reportWorkbook";
 export type {ReportColumn} from "./reportWorkbook";
 export function columnWidth(key:string,widths:Record<string,number>){const width=widths[key]||(/^(title|subject|description)$/.test(key)?260:/^(parent_contract_id|contract_id)$/.test(key)?220:/^(contract_no|internal_no)$/.test(key)?145:0);return width?{minWidth:width,width}:undefined}
@@ -47,7 +47,7 @@ export function ReportControls({title,companyName,columns,visible,setVisible,res
    if(format==="xlsx"||format==="raw"){
     const bytes=professionalWorkbook({company:companyName,title,date,scope:scope==="all"?"همه رکوردهای مجاز":scope==="selected"?"ردیف‌های انتخابی":"نتیجه فیلتر فعلی",raw:format==="raw",columns:chosen,records:subset});const url=URL.createObjectURL(new Blob([new Uint8Array(bytes)],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}));const a=document.createElement("a");a.href=url;a.download=title.replace(/[\\/:*?"<>|]/g,"-")+".xlsx";a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);
    }else{
-    const html='<style>@page reportList{size:A4 landscape;margin:12mm;@bottom-center{content:"صفحه " counter(page) " از " counter(pages);font:10pt "B Nazanin"}}.list-report{page:reportList;font-size:12pt}.list-report h1{font-size:18pt;margin:0;padding:0 0 3mm}.list-report td,.list-report th{padding:3px;overflow-wrap:anywhere;line-height:1.5}.list-report thead{display:table-header-group}.list-report tr{break-inside:avoid}.list-report th{background:#e8eef0}</style><article class="list-report"><h1>'+esc(companyName)+' — '+esc(title)+'</h1><p>'+esc(date)+' · تعداد: '+subset.length+'</p><table><thead><tr>'+chosen.map(c=>'<th>'+esc(c.label)+'</th>').join("")+'</tr></thead><tbody>'+subset.map(r=>'<tr>'+chosen.map(c=>'<td>'+esc(reportCell(c,r))+'</td>').join("")+'</tr>').join("")+'</tbody></table>'+totals.map(([k,v])=>'<p>جمع '+esc(k)+': '+esc(displayMoney(v,k.slice(k.lastIndexOf("(")+1,-1)))+'</p>').join("")+'</article>';
+    const html='<style>@page reportList{size:A4 landscape;margin:12mm;@bottom-center{content:"صفحه " counter(page) " از " counter(pages);font:10pt "B Nazanin"}}.list-report{page:reportList;font-size:12pt}.list-report h1{font-size:18pt;margin:0;padding:0 0 3mm}.list-report td,.list-report th{padding:3px;overflow-wrap:anywhere;line-height:1.5}.list-report thead{display:table-header-group}.list-report tr{break-inside:avoid}.list-report th{background:#e8eef0}</style><article class="list-report"><h1>'+esc(companyName)+' — '+esc(title)+'</h1><p>'+esc(date)+' · تعداد: '+subset.length+'</p>' +printTableStyle+printTables(chosen.map(c=>c.label),subset.map(r=>chosen.map(c=>String(reportCell(c,r)??""))))+''+totals.map(([k,v])=>'<p>جمع '+esc(k)+': '+esc(displayMoney(v,k.slice(k.lastIndexOf("(")+1,-1)))+'</p>').join("")+'</article>';
     if(!await openPdfPrintWindow(title,html))throw new Error("پنجره چاپ باز نشد؛ اجازه بازشدن پنجره را فعال کنید.");
    }
    void learnedFormat.remember(format);setMode(null);

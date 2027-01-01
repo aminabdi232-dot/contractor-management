@@ -75,3 +75,28 @@ ${contentHtml}
 </html>`;
   });
 }
+
+// Repeat an identifying column and row number when a report needs several bands.
+export function printTables(labels:string[],rows:string[][]){
+ const esc=escapePdfHtml;
+ const bands:number[][]=[];
+ const id=Math.max(0,labels.findIndex(x=>/کد|شماره|نام|عنوان/.test(x)));
+ const cols=labels.map((_,i)=>i);
+ if(cols.length<=8)bands.push(cols);
+ else{
+  const rest=cols.filter(i=>i!==id);
+  for(let i=0;i<rest.length;i+=6)bands.push([id,...rest.slice(i,i+6)]);
+ }
+ return bands.map((band,index)=>{
+  const weights=band.map(i=>{
+   const longest=rows.reduce((n,r)=>Math.max(n,(r[i]||"").length),0);
+   return Math.max(8,Math.min(23,labels[i].length+2),Math.min(/شرح|موضوع|توضیح|نشانی/.test(labels[i])?38:21,longest+2));
+  });
+  const total=weights.reduce((a,b)=>a+b,0);
+  return '<section class="print-band">'+(bands.length>1?'<p>بخش '+(index+1)+' از '+bands.length+'</p>':'')+
+   '<table><colgroup><col style="width:4%">'+weights.map(w=>'<col style="width:'+96*w/total+'%">').join("")+
+   '</colgroup><thead><tr><th>ردیف</th>'+band.map(i=>'<th>'+esc(labels[i])+'</th>').join("")+
+   '</tr></thead><tbody>'+rows.map((r,n)=>'<tr><td>'+(n+1).toLocaleString("fa-IR")+'</td>'+band.map(i=>'<td>'+esc(r[i]).replace(/\n/g,"<br>")+'</td>').join("")+'</tr>').join("")+'</tbody></table></section>';
+ }).join("");
+}
+export const printTableStyle='<style>.print-band+.print-band{break-before:page}.print-band table{table-layout:fixed;width:100%}.print-band table :is(th,td){line-height:1.25;padding:2px 3px;word-break:normal;overflow-wrap:break-word;white-space:normal;font-size:10.5pt;vertical-align:middle}.print-band table th{line-height:1.18;font-weight:bold;background:#e5edf2}.print-band thead{display:table-header-group}.print-band tr{break-inside:avoid}</style>';
