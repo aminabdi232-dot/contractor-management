@@ -85,7 +85,7 @@
 .estimate-price-dialog{width:min(780px,95vw);max-height:88dvh;overflow:auto;border:1px solid var(--border,#becbd3);border-radius:16px;color:inherit;background:var(--surface,#fff);padding:14px;box-shadow:0 20px 65px #132e4640}
 .estimate-price-dialog::backdrop{background:#12263970}
 .estimate-price-dialog .estimate-edit-panel{margin:0}
-.estimate-panel .inline-estimate :is(input,select){width:100%;min-width:0;max-width:100%;font:inherit;padding:6px;border:1px solid #a0b4c1;border-radius:6px;margin:3px 0}
+.estimate-panel .inline-estimate :is(input:not([type=checkbox]),select){width:100%;min-width:0;max-width:100%;font:inherit;padding:6px;border:1px solid #a0b4c1;border-radius:6px;margin:3px 0}
 .estimate-panel .inline-estimate td{vertical-align:top}
 .estimate-panel .estimate-stats>div{padding:6px 10px;gap:4px;min-height:0;display:flex;align-items:center;flex-wrap:wrap}
 .estimate-panel .estimate-stats>div b{font-size:1rem}
