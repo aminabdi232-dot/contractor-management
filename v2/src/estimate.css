@@ -82,3 +82,18 @@
 @media(max-width:700px){.estimate-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}.estimate-row-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}.estimate-row-tabs button{font-size:.8rem}}
 
 .estimate-match-progress{display:grid;gap:8px;color:var(--module-ink,#233e52);font-size:.88rem}.estimate-match-progress progress{width:100%;height:10px;accent-color:#417e70}
+.estimate-price-dialog{width:min(780px,95vw);max-height:88dvh;overflow:auto;border:1px solid var(--border,#becbd3);border-radius:16px;color:inherit;background:var(--surface,#fff);padding:14px;box-shadow:0 20px 65px #132e4640}
+.estimate-price-dialog::backdrop{background:#12263970}
+.estimate-price-dialog .estimate-edit-panel{margin:0}
+.estimate-panel .inline-estimate :is(input,select){width:100%;min-width:0;max-width:100%;font:inherit;padding:6px;border:1px solid #a0b4c1;border-radius:6px;margin:3px 0}
+.estimate-panel .inline-estimate td{vertical-align:top}
+.estimate-panel .estimate-stats>div{padding:6px 10px;gap:4px;min-height:0;display:flex;align-items:center;flex-wrap:wrap}
+.estimate-panel .estimate-stats>div b{font-size:1rem}
+.estimate-panel .estimate-stats>div span,.estimate-panel .estimate-approval-count{font-size:.78rem;padding:3px 6px}
+@media(min-width:701px){
+.estimate-panel .estimate-stage-tabs{grid-template-columns:repeat(4,minmax(0,1fr)) minmax(165px,1.6fr) minmax(80px,1fr)}
+.estimate-panel .estimate-row-tabs{grid-template-columns:repeat(5,minmax(0,1fr))}
+.estimate-panel .estimate-tabs{grid-template-columns:repeat(4,minmax(0,1fr))}
+.estimate-panel .estimate-disciplines{grid-template-columns:repeat(3,minmax(max-content,1fr));max-height:unset;overflow:auto;gap:5px;padding:5px}
+.estimate-panel .estimate-disciplines label{white-space:nowrap;font-size:.77rem;padding:7px 4px;gap:4px}
+}
