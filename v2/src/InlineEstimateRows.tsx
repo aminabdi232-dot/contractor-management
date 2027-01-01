@@ -1,4 +1,4 @@
-import {useMemo,useState} from "react";
+import {useMemo,useState,useEffect} from "react";
 import {EstimateTable} from "./EstimateTable";
 import {chapterTitle,isEstimateRow} from "./estimateBook";
 import {amount,matchesCode,money,normal,unitKey,type EstimateLine,type PriceBook,type PriceRow} from "./priceBooks";
@@ -8,8 +8,8 @@ type Draft={book:string;chapter:string;code:string;query:string;quantity:string}
 type Props={lines:EstimateLine[];visible:EstimateLine[];books:PriceBook[];disciplines:string[];pool:PriceRow[];companyId:string;
  loadCatalog:(code:string)=>Promise<PriceRow[]>;onChoose:(id:string,row:PriceRow,quantity?:string)=>void;
  onStar:(id:string)=>void;onRemove:(id:string)=>void};
-export function useInlinePicker({disciplines,books,pool,loadCatalog,onChoose}:Pick<Props,"disciplines"|"books"|"pool"|"loadCatalog"|"onChoose">){
- const [drafts,setDrafts]=useState<Record<string,Draft>>({});
+export function InlineEditor({line,index,disciplines,books,pool,loadCatalog,onChoose,onCancel}:Pick<Props,"disciplines"|"books"|"pool"|"loadCatalog"|"onChoose">&{line:EstimateLine;index:number;onCancel:()=>void}){
+
  const [extra,setExtra]=useState<Record<string,PriceRow[]>>({});
  const [errors,setErrors]=useState<Record<string,string>>({});
  async function load(book:string){
@@ -28,11 +28,12 @@ export function useInlinePicker({disciplines,books,pool,loadCatalog,onChoose}:Pi
   for(const [book,rows] of Object.entries(extra))map.set(book,rows.filter(isEstimateRow));
   return map;
  },[pool,extra]);
- return (line:EstimateLine,index:number)=>{
+
   const hint=rowHint(line,disciplines);
   const book=line.selected?.discipline||(hint&&disciplines.includes(hint.discipline)?hint.discipline:disciplines[0]||"");
-  const draft=drafts[line.id]||{book,chapter:line.selected?.code.slice(0,2)||"",code:"",query:"",quantity:""};
-  const patch=(change:Partial<Draft>)=>setDrafts(old=>({...old,[line.id]:{...draft,...change}}));
+  const [draft,setDraft]=useState<Draft>({book,chapter:line.selected?.code.slice(0,2)||"",code:"",query:"",quantity:""});
+  useEffect(()=>{void load(draft.book)},[draft.book]);
+  const patch=(change:Partial<Draft>)=>setDraft(old=>({...old,...change}));
   const rows=catalogs.get(draft.book)||[];
   const chapters=[...new Set(rows.map(r=>r.code.slice(0,2)))].sort();
   const q=normal(draft.query);
@@ -43,10 +44,10 @@ export function useInlinePicker({disciplines,books,pool,loadCatalog,onChoose}:Pi
   function apply(row:PriceRow){
    if(convert&&!confirm("واحد و مقدار این ردیف تغییر کند؟"))return;
    onChoose(line.id,row,convert?draft.quantity:undefined);
-   setDrafts(old=>{const next={...old};delete next[line.id];return next});
+   onCancel();
   }
-  return {
-   discipline:<><select aria-label={"رشته ردیف "+index} value={draft.book} onFocus={()=>{if(!rows.length)void load(draft.book)}} onChange={e=>{const book=e.target.value;patch({book,chapter:"",query:"",code:"",quantity:""});void load(book)}}>
+  const fields={
+   discipline:<><select aria-label={"رشته ردیف "+index} value={draft.book} onChange={e=>{const book=e.target.value;patch({book,chapter:"",query:"",code:"",quantity:""})}}>
    <option value="">انتخاب رشته</option>{books.filter(b=>b.status==="available").map(b=><option key={b.code} value={b.code}>{b.name}</option>)}</select>
    {errors[draft.book]&&<button onClick={()=>void load(draft.book)}>{errors[draft.book]}، تلاش مجدد</button>}</>,
    chapter:<><select aria-label={"فصل ردیف "+index} value={draft.chapter} disabled={!rows.length} onChange={e=>patch({chapter:e.target.value,code:"",query:"",quantity:""})}><option value="">همه فصل‌ها</option>{chapters.map(c=><option key={c} value={c}>{c} ـ {chapterTitle(draft.book,c)}</option>)}</select>
@@ -57,19 +58,23 @@ export function useInlinePicker({disciplines,books,pool,loadCatalog,onChoose}:Pi
    {convert&&<label>مقدار معادل ({chosen.unit})<input inputMode="decimal" value={draft.quantity} onChange={e=>patch({quantity:e.target.value})}/></label>}</>,
    action:<button className="primary" disabled={!chosen||!!convert&&amount(draft.quantity,"1")===null} onClick={()=>{if(chosen)apply(chosen)}}>اعمال ردیف</button>
   };
- };
+ return <div className="estimate-inline-editor" onKeyDown={e=>{if(e.key==="Escape")onCancel()}}>
+  <strong>اصلاح ردیف {index.toLocaleString("fa-IR")} · {line.description} · {money(line.quantity)} {line.unit} {line.selected&&<b dir="ltr">{line.selected.code}</b>}</strong>
+  <div>رشته{fields.discipline}</div><div>فصل{fields.chapter}</div><div>شماره آیتم یا شرح{fields.item}</div>
+  <footer>{fields.action}<button type="button" className="outline-button" onClick={onCancel}>انصراف</button></footer>
+ </div>
 }
 export function InlineEstimateRows({lines,visible,books,disciplines,pool,companyId,loadCatalog,onChoose,onStar,onRemove}:Props){
- const picker=useInlinePicker({disciplines,books,pool,loadCatalog,onChoose});
- const labels=["ردیف","شرح متره","واحد","مقدار","رشته","فصل","شماره آیتم و شرح","عملیات"];
- return <div className="table-card"><EstimateTable storageKey={companyId+":inline-unmatched"} className="estimate-review-table inline-estimate" labels={labels} widths={[54,195,75,80,140,150,265,150]} required={[0,4,5,6,7]}>
+ const [editing,setEditing]=useState<string|null>(null);
+ const labels=["ردیف","شرح متره","واحد","مقدار","عملیات"];
+ return <div className="table-card"><EstimateTable storageKey={companyId+":unmatched-compact"} className="estimate-review-table inline-estimate" labels={labels} widths={[60,400,90,100,170]} required={[0,4]}>
  <thead><tr>{labels.map(label=><th key={label}>{label}</th>)}</tr></thead>
  <tbody>{visible.map(line=>{
   const index=lines.findIndex(l=>l.id===line.id)+1;
-  const fields=picker(line,index);
+  if(editing===line.id)return <tr key={line.id} data-editing="true"><td><InlineEditor {...{line,index,disciplines,books,pool,loadCatalog,onChoose}} onCancel={()=>setEditing(null)}/></td></tr>;
   return <tr key={line.id}><td>{index.toLocaleString("fa-IR")}</td><td>{line.description}{line.code&&<small>{line.code}</small>}</td><td>{line.unit||"—"}</td><td>{money(line.quantity)}</td>
-   <td>{fields.discipline}</td><td>{fields.chapter}</td><td>{fields.item}</td>
-   <td><div className="estimate-row-actions">{fields.action}
+
+   <td><div className="estimate-row-actions"><button className="outline-button" onClick={()=>setEditing(line.id)}>اصلاح</button>
    <button className="outline-button" onClick={()=>onStar(line.id)}>تبدیل به قیمت جدید</button>
    <button className="outline-button estimate-delete-row" onClick={()=>onRemove(line.id)}>حذف از برآورد</button></div></td></tr>
  })}</tbody></EstimateTable></div>

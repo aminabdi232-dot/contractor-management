@@ -97,3 +97,25 @@
 .estimate-panel .estimate-disciplines{grid-template-columns:repeat(3,minmax(max-content,1fr));max-height:unset;overflow:auto;gap:5px;padding:5px}
 .estimate-panel .estimate-disciplines label{white-space:nowrap;font-size:.77rem;padding:7px 4px;gap:4px}
 }
+.estimate-panel .inline-estimate td{padding:6px 4px;font-size:.8rem}
+.estimate-panel .inline-estimate th{font-size:.77rem;padding:8px 4px!important;padding-inline-end:12px!important}
+.estimate-panel .inline-estimate :is(button,small,b,span,label){min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.estimate-panel .inline-estimate .estimate-row-actions button{width:100%;margin:0}
+.estimate-panel .inline-estimate tr[data-editing] td{background:#eff6fa!important;box-shadow:inset 0 0 0 2px #568398}
+.estimate-inline-editor{display:grid;grid-template-columns:1fr 1fr 1.6fr;gap:10px;padding:10px;text-align:right;font-size:.9rem}
+.estimate-inline-editor>div{min-width:0}
+.estimate-inline-editor>strong,.estimate-inline-editor>footer{grid-column:1/-1}
+.estimate-inline-editor>footer{display:flex;gap:8px;flex-wrap:wrap}
+.estimate-panel .inline-estimate .estimate-inline-editor :is(input,select){display:block;box-sizing:border-box}
+.estimate-panel .table-scroll:has(>.inline-estimate){container-type:inline-size}
+@container (max-width:810px){
+ .estimate-panel .inline-estimate :is(colgroup,thead){display:none}
+ .estimate-panel .inline-estimate,.estimate-panel .inline-estimate tbody,.estimate-panel .inline-estimate tr{display:block;width:100%;box-sizing:border-box}
+ .estimate-panel .inline-estimate tr{border-bottom:3px solid #94adbc}
+ .estimate-panel .inline-estimate tr:not([data-editing]) td{display:grid;grid-template-columns:25% minmax(0,1fr);column-gap:4px;text-align:right}
+ .estimate-panel .inline-estimate tr:not([data-editing]) td:before{content:attr(data-label);font-weight:600;color:#446075;grid-row:1/span 10}
+ .estimate-panel .inline-estimate tr[data-editing] td{display:block;width:100%}
+ .estimate-panel .inline-estimate .estimate-row-actions{flex-direction:row}
+ .estimate-panel .inline-estimate .estimate-row-actions button{width:auto;flex:1 1 80px}
+ .estimate-inline-editor{grid-template-columns:minmax(0,1fr)}
+}
