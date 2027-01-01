@@ -1,3 +1,4 @@
+import {structuralCandidates} from "./takeoff/pricingRows";
 import {MeasureEntry} from "./MeasureEntry";
 import {Quantities} from "./takeoff/Quantities";
 import {Takeoff,initialDrawing,type Drawing} from "./takeoff/Takeoff";
@@ -78,6 +79,30 @@ export function EstimatePanel({intake,onRecords,onPricing,drawingMode=false,comp
  async function loadCatalog(code:string){const b=books.find(b=>b.code===code);if(!b||b.status!=="available")throw Error("رشته نامعتبر است.");const key=b.code+":"+b.sha256;let cached=catalogCache.current.get(key);if(!cached){cached=getBook(b).catch(e=>{catalogCache.current.delete(key);throw e});catalogCache.current.set(key,cached)}return cached}
  async function selectedCatalogs(){return (await Promise.all(disciplines.map(loadCatalog))).flat()}
  async function fillCode(id:string,code:string){if(!code.trim()||!disciplines.length)return;try{const all=await selectedCatalogs();const rows=all.filter(r=>matchesCode(code,r.code)&&(r.unit||r.description));if(rows.length!==1)return;setInputs(a=>a.map(x=>x.id===id&&x.code===code?{...x,description:x.description||rows[0].description,unit:x.unit||rows[0].unit}:x))}catch{/* Matching reports catalog errors at submission. */}}
+ const transferring=useRef(false);
+ async function transferDrawing(rows:Measurement[],source:string,existing?:EstimateLine[]){
+  if(!canCreate||busy||saveBusy||transferring.current||!rows.length)return;
+  const name=window.prompt("نام برآورد جدید",source.replace(/\.[a-z0-9]+$/i,"").slice(0,150))?.trim();
+  if(name===undefined)return;
+  if(!name||name.length>150){setError("نام باید بین ۱ تا ۱۵۰ نویسه باشد.");return}
+  transferring.current=true;setBusy(true);setError("");setSaveNotice("");
+  try{
+   const all=await selectedCatalogs();
+   const matched=existing??(await matchInBackground({rows,catalog:all,disciplines,votes:rows.map(()=>undefined)},(done,total)=>setMatchProgress({done,total}))).map(l=>structuralCandidates(l,all));
+   const snap:EstimateSnapshot={...buildSnapshot(),drawing:drawing?{...drawing,changed:false}:undefined,inputs:rows,lines:matched,importSource:source,entryMode:"manual",stage:"factors",manuallySelected:true,review:initialReviewState()};
+   restoreEstimate(snap);
+   if(new Blob([snapshotText(snap)]).size>12*1024*1024)throw Error("حجم پرونده از سقف ذخیره‌سازی بیشتر است.");
+   const {data,error}=await supabase.from("saved_estimates").insert({title:name,company_id:companyId,project_id:projectLink||null,contract_id:contractLink||null,price_year:1404,snapshot:snap}).select(META_COLUMNS).single();
+   if(error||!data)throw error||Error("ثبت برآورد تأیید نشد.");
+   const meta=data as SavedEstimateMeta;
+   setDrawing(snap.drawing);setTitle(name);setSaved(meta);setSavedList(a=>[meta,...a]);setPool(all);setVersions(snap.catalogVersions);
+   setInputs(rows);setLines(matched);setStage("factors");setEntryMode("manual");setReview(snap.review);setReviewKey(k=>k+1);
+   setImportSource(source);setInputsOpen(false);manuallySelected.current=true;setLibraryOpen(false);
+   setBaseline(fingerprint(snap,name,projectLink,contractLink));setDrawingView("regular");
+   setSaveNotice("برآورد «"+name+"» ذخیره شد. ضرایب را تعیین کنید. پیش از خروجی، نوع میلگرد و مشخصات ردیف‌های پیشنهادی را کنترل کنید.");
+  }catch(e){setError("انتقال انجام نشد. "+String((e as Error).message||e))}
+  finally{transferring.current=false;setBusy(false);setMatchProgress(null)}
+ }
  async function match(takeoff?:Measurement[]){setError("");if(!takeoff&&lines.length&&!window.confirm("پیشنهادهای جدید جایگزین تطبیق‌ها و تأییدهای قبلی می‌شوند؛ ادامه می‌دهید؟"))return;if(!disciplines.length){setError("حداقل یک رشته فهرست بها را انتخاب کنید.");return}const list=(takeoff||inputs).filter(r=>r.description.trim()||r.code.trim()||r.quantity.trim()||r.unit.trim());const invalid=list.map((r,i)=>amount(r.quantity,"1")===null?i+1:0).filter(Boolean);if(!list.length||invalid.length){setError(invalid.length?"مقدار نامعتبر در ردیف‌های "+invalid.slice(0,20).map(n=>n.toLocaleString("fa-IR")).join("، ")+"؛ مقدار مثبت وارد کنید.":"هیچ ردیف متره‌ای وارد نشده است.");setInputsOpen(true);if(invalid.length)setInputPage(Math.ceil(invalid[0]/PAGE_SIZE));return}if(list.length>1000){setError("حداکثر ۱۰۰۰ ردیف مجاز است.");return}
  setBusy(true);resetLines();try{const all=await selectedCatalogs();const resolved=list.map(r=>{if(r.description.trim()&&r.unit.trim())return r;const exact=all.filter(x=>matchesCode(r.code,x.code)&&(!r.unit||unitKey(r.unit)===unitKey(x.unit)));return exact.length===1?{...r,description:r.description||exact[0].description,unit:r.unit||exact[0].unit}:r});setInputs(resolved);setPool(all);setVersions(Object.fromEntries(disciplines.map(d=>[d,books.find(b=>b.code===d)?.sha256||""])));setMatchProgress({done:0,total:resolved.length});
  const contexts=await Promise.all(resolved.map(estimateContext)).catch(()=>[] as string[]);
@@ -119,7 +144,7 @@ export function EstimatePanel({intake,onRecords,onPricing,drawingMode=false,comp
  <div className="scope-toolbar"><button className="outline-button" onClick={()=>{if(allowDiscard())onBack()}}><ChevronRight size={16}/> {drawingMode||intake?"بازگشت به متره":"بازگشت به متره و برآورد"}</button><b>{measuring?intake?"متره":"متره از نقشه":"تهیه برآورد از متره"}</b></div>
  {loading?<div className="panel-loading">در حال بارگذاری فهارس بها…</div>:<>
  {error&&<div className="section-error" role="alert">{wording(error)}<button className="outline-button" onClick={()=>{setError("");if(!books.length)setRetry(n=>n+1)}}>بستن / تلاش مجدد</button></div>}
- {measuring&&drawing&&<div className="estimate-actions">
+ {measuring&&drawing&&!(view==="plan"&&drawing.sheets.length)&&<div className="estimate-actions">
  {([["catalog","۱. انتخاب فهارس بها"],["plan","۲. نوع ورودی و برداشت"],["sheet","۳. خروجی متره"]] as const).map(([v,label])=><button key={v} disabled={busy||(v==="plan"&&!disciplines.length)||(v==="sheet"&&(!lines.length||drawing.changed))} className={view===v?"primary":"outline-button"} onClick={()=>setDrawingView(v)}>{label}</button>)}
  </div>}
  {measuring?<details><summary>ذخیره و بازیابی متره</summary>{savePanel}</details>:savePanel}
@@ -144,8 +169,8 @@ export function EstimatePanel({intake,onRecords,onPricing,drawingMode=false,comp
  const checked=e.target.checked;resetLines();setDisciplines(prev=>checked?[...prev,b.code]:prev.filter(x=>x!==b.code))
  }}/>{b.name}</label>)}</div>
  <button className="primary" disabled={!disciplines.length} onClick={()=>setDrawingView("plan")}>ادامه به برداشت نقشه</button></section>
- :(intake||drawing)&&view==="sheet"?<Quantities lines={lines} company={companyName} title={title} transfer={()=>{setDrawingView("regular");setStage("factors")}}/>
- :drawing&&view==="plan"?<Takeoff company={companyId} canLearn={canCreate||canUpdate} data={drawing} change={next=>setDrawing({...next,changed:next.marks!==drawing.marks||drawing.changed})} busy={busy}
+ :(intake||drawing)&&view==="sheet"?<Quantities lines={lines} company={companyName} title={title} transfer={drawing?()=>void transferDrawing(inputs,importSource||title,lines):()=>{setDrawingView("regular");setStage("factors")}} disabled={!!drawing&&(!canCreate||busy||saveBusy)}/>
+ :drawing&&view==="plan"?<Takeoff transfer={canCreate?transferDrawing:undefined} company={companyId} canLearn={canCreate||canUpdate} data={drawing} change={next=>setDrawing({...next,changed:next.marks!==drawing.marks||drawing.changed})} busy={busy||saveBusy}
  allowSend={()=>!(lines.length||inputs.some(r=>r.description||r.quantity))||window.confirm("تطبیق‌های جاری با برداشت‌های نقشه جایگزین شوند؟")} send={rows=>{
  setDrawing({...drawing,changed:false});
  manuallySelected.current=true;setInputs(rows);setImportSource("برداشت از نقشه");setInputsOpen(false);setEntryMode("manual");setStage("entry");setLines([]);void match(rows)

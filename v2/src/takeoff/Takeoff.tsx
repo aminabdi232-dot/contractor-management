@@ -16,7 +16,7 @@ const context=(s:Shape)=>fingerprint(["takeoff-v1",normal(s.layer.replace(/#\d+$
 const num=(n:number)=>Number(n.toFixed(6));
 const trades=["معماری","سازه","برق","مکانیک","راه و خاکی"];
 const types=["متر","مترمربع","مترمکعب","عدد"];
-export function Takeoff({data,change,company,canLearn,allowSend,send,busy}:{data:Drawing,change:(d:Drawing)=>void,company:string,canLearn:boolean,allowSend:()=>boolean,send:(m:Measurement[])=>void,busy:boolean}){
+export function Takeoff({data,change,company,canLearn,allowSend,send,busy,transfer}:{transfer?:(rows:Measurement[],source:string)=>void;data:Drawing,change:(d:Drawing)=>void,company:string,canLearn:boolean,allowSend:()=>boolean,send:(m:Measurement[])=>void,busy:boolean}){
  const {sheets,marks,ignored}=data;
  const [format,setFormat]=useState("");
  const formats=[[".pdf","PDF یا PDF اسکن‌شده"],[".dwg","DWG"],[".dxf","DXF"],[".ifc","IFC"],[".png,.jpg,.jpeg,.webp","تصویر اسکن‌شده"]];
@@ -103,11 +103,13 @@ export function Takeoff({data,change,company,canLearn,allowSend,send,busy}:{data
  {format&&<label>افزودن شیت یا مدل<input type="file" accept={format} onChange={e=>{const f=e.target.files?.[0];e.target.value="";if(f)void upload(f)}}/></label>}</div>
  <small>برای Revit خروجی IFC با مقادیر پایه یا DWG بگیرید. پردازش روی دستگاه انجام می‌شود. در صورت ذخیره متره، تصویر شیت و برداشت‌ها در پرونده شرکت ذخیره می‌شوند.</small>
  {status&&<p role="status" className="estimate-warning">{status}</p>}
+ {sheet?.structure&&<StructureReview key={sheet.id} sheet={sheet} sheets={sheets} transfer={transfer}/>}
+ <details key={sheet?.id} open={!sheet?.structure}><summary hidden={!sheet?.structure}>مدیریت شیت‌ها و برداشت دستی پیشرفته</summary>
  {sheet&&<>
  <div className="estimate-form"><label>شیت<select value={sheet.id} onChange={e=>reset(e.target.value)}>{sheets.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
  <label>رشته شیت<select value={sheet.trade} disabled={marks.some(m=>m.sheet===sheet.id)} onChange={e=>editSheet({trade:e.target.value})}>{trades.map(t=><option key={t}>{t}</option>)}</select></label></div>
  <div className="estimate-actions"><small>{sheet.notice}</small><button className="outline-button" disabled={marks.some(m=>m.sheet===sheet.id)} onClick={()=>{if(confirm("شیت بدون برداشت حذف شود؟")){update({sheets:sheets.filter(s=>s!==sheet)});reset("")}}}>حذف شیت</button></div>
- {sheet.structure&&<StructureReview key={sheet.id} sheet={sheet} sheets={sheets}/>}
+
  <section className="estimate-card"><strong>تشخیص اولیه • {sheet.shapes.length} مورد</strong>
  {!sheet.scale&&<p>برای محاسبه طول و مساحت، ابتدا مقیاس را با دو نقطه و فاصله معلوم ثبت کنید.</p>}
  {!!detected.length&&<><small>پیش‌نویس هندسی است. خطوط کمکی و کادر نقشه ممکن است جزو کار نباشند.</small>
@@ -151,5 +153,5 @@ export function Takeoff({data,change,company,canLearn,allowSend,send,busy}:{data
  <details open={issues.length>0}><summary>کنترل تکرار و اختلاف ابعاد متناظر • {issues.length}</summary>
  {issues.map(i=><div key={i.key} className="estimate-actions"><span>{i.text}</span>{i.ids.map(id=><button className="outline-button" key={id} onClick={()=>show(marks.find(m=>m.id===id)!)}>ردیف {marks.findIndex(m=>m.id===id)+1}</button>)}{i.ids.length>1&&<button className="outline-button" onClick={()=>update({ignored:ignored.includes(i.key)?ignored.filter(k=>k!==i.key):[...ignored,i.key]})}>{ignored.includes(i.key)?"بررسی مجدد":"نادیده گرفتن موقت"}</button>}</div>)}</details>
  <button className="primary" onClick={()=>void submit()}>تأیید برداشت‌ها و تطبیق با فهارس منتخب</button></>}
- </fieldset></section>
+ </details></fieldset></section>
 }

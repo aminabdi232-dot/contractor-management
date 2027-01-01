@@ -140,3 +140,17 @@ console.log('PASS synthetic double joist pitch + independent distribution + dupl
  assert.equal(survey(doc,section,[],[],[]).items.length,2);
  console.log("PASS leader-linked top and bottom mats, section counts and drawn cross-ties");
 }
+{
+ const {pricingRows,structuralCandidates}=await load("pricingRows");
+ const result={items:[{part:"پی",dia:16,kg:12.34},{part:"پی",dia:16,kg:3.21},{part:"تیر",dia:16,kg:5}],net:2.5,gross:8,deduction:5.5};
+ const rows=pricingRows(result);
+ assert.deepEqual(rows.map(x=>x.quantity),["15.55","5","2.5"]);
+ assert.equal(pricingRows({...result,net:null}).length,2);
+ const catalog=["070101","070102","070202","070203"].map(code=>({code,unit:"کیلوگرم",discipline:"11"}));
+ const line=structuralCandidates({...rows[0],accepted:false,candidates:[]},catalog);
+ assert.deepEqual(line.candidates.map(c=>c.row.code),["070102","070202"]);
+ assert.equal(line.accepted,false);
+ assert.equal(line.selected,undefined);
+ assert.equal(structuralCandidates(line,[]).selected,undefined);
+ console.log("PASS structural transfer groups quantities, excludes totals and uses only applicable price bands");
+}
