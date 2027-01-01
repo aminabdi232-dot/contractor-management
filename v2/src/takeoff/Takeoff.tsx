@@ -1,4 +1,4 @@
-import {useEffect,useState} from "react";
+import {useEffect,useState,useMemo} from "react";
 import {distance,measure,quantity,conflicts,type Mark,type Point,type Sheet,type Shape} from "./geometry";
 import {loadSheet} from "./loadSheet";
 import {fingerprint,recordFeedback,readRankings} from "../suggestionMemory";
@@ -17,6 +17,8 @@ const trades=["معماری","سازه","برق","مکانیک","راه و خا�
 const types=["متر","مترمربع","مترمکعب","عدد"];
 export function Takeoff({data,change,company,canLearn,allowSend,send,busy}:{data:Drawing,change:(d:Drawing)=>void,company:string,canLearn:boolean,allowSend:()=>boolean,send:(m:Measurement[])=>void,busy:boolean}){
  const {sheets,marks,ignored}=data;
+ const [format,setFormat]=useState("");
+ const formats=[[".pdf","PDF یا PDF اسکن‌شده"],[".dwg","DWG"],[".dxf","DXF"],[".ifc","IFC"],[".png,.jpg,.jpeg,.webp","تصویر اسکن‌شده"]];
  const [current,select]=useState(""),[page,setPage]=useState(1),[mode,tool]=useState("pick"),[pts,draw]=useState<Point[]>([]),[shape,pick]=useState<Shape>(),[known,setKnown]=useState(""),[unit,setUnit]=useState("متر"),[text,describe]=useState(""),[factor,setFactor]=useState("1"),[zone,setZone]=useState(""),[zoom,setZoom]=useState(1),[status,message]=useState(""),[loading,wait]=useState(false),[active,focus]=useState(""),[offset,setOffset]=useState(0),[filter,search]=useState(""),[limit,setLimit]=useState(0),[learned,hint]=useState("");
  const sheet=sheets.find(s=>s.id===current)||sheets[0],issues=conflicts(marks),start=Math.min(offset,Math.max(0,Math.floor((marks.length-1)/20)*20));
  const update=(patch:Partial<Drawing>)=>change({...data,...patch});
@@ -24,6 +26,7 @@ export function Takeoff({data,change,company,canLearn,allowSend,send,busy}:{data
  const edit=(id:string,patch:Partial<Mark>)=>update({marks:marks.map(m=>m.id===id?{...m,...patch}:m),ignored:ignored.filter(k=>!k.includes(id))});
  function reset(id:string){select(id);pick(undefined);draw([]);tool("pick");focus("");search("");setLimit(0);setZoom(1);message("");hint("")}
  async function upload(f:File){
+  if(!format.split(",").some(ext=>f.name.toLowerCase().endsWith(ext))){message("نوع فایل با انتخاب شما مطابقت ندارد.");return}
   wait(true);message("");try{const result=await loadSheet(f,page);if(sheets.some(s=>s.name===result.name)&&!confirm("این نام قبلاً وارد شده است. شیت دیگری با همین نام اضافه شود؟"))return;
   update({sheets:[...sheets,result]});reset(result.id);
   }catch(e){message(String((e as Error).message))}finally{wait(false)}
@@ -46,10 +49,10 @@ export function Takeoff({data,change,company,canLearn,allowSend,send,busy}:{data
   if(!sheet||!shape)return;
   try{
    const targets=group?sheet.shapes.filter(s=>s.layer===shape.layer&&s.closed===shape.closed&&(s.points.length===1)===(shape.points.length===1)): [shape];
-   if(!text.trim()||!targets.length||targets.length+marks.length>1000)throw Error("شرح را وارد کنید. سقف هر برآورد ۱۰۰۰ برداشت است.");
+   if(!text.trim()||!targets.length||targets.length+marks.length>1000)throw Error("شرح را وارد کنید. سقف هر متره ۱۰۰۰ برداشت است.");
    if(group&&!confirm("تعداد "+targets.length+" شکل هم‌گروه با این شرح برداشت شود؟"))return;
    const added=targets.map(s=>({id:crypto.randomUUID(),sheet:sheet.id,trade:sheet.trade,zone,shape:s,description:text.trim(),unit:s.unit||unit,base:num(measure(s,sheet.scale,s.unit||unit)),factor:Number(numberText(factor)),times:1,deduct:0}));
-   if(added.some(m=>!(quantity(m)>0&&Number.isFinite(quantity(m)))))throw Error("ابعاد و ضریب را کنترل کنید.");
+   if(added.some(m=>!(quantity(m)>0&&Number.isFinite(quantity(m)))))throw Error("ابعاد و نسبت تبدیل را کنترل کنید.");
    update({marks:[...marks,...added]});setOffset(Math.floor(marks.length/20)*20);message(added.length+" برداشت اضافه شد.");pick(undefined);focus("");hint("");
   }catch(e){message((e as Error).message)}
  }
@@ -70,15 +73,40 @@ export function Takeoff({data,change,company,canLearn,allowSend,send,busy}:{data
  }
  const shapes=sheet?.shapes.filter(s=>s.layer.toLowerCase().includes(filter.toLowerCase()))||[];
  const best=options.find(o=>o[0]===learned);
+ const detected=useMemo(()=>{
+  if(!sheet)return [];
+  const used=new Set(marks.filter(m=>m.sheet===sheet.id).map(m=>JSON.stringify(m.shape)));
+  return sheet.shapes.flatMap(s=>{
+   if(used.has(JSON.stringify(s)))return [];
+   const opt=options.find(o=>o[3].test(s.layer.toLowerCase()));
+   const u=s.unit||(s.points.length===1?"عدد":s.closed?"مترمربع":"متر");
+   if(!s.value&&u!=="عدد"&&!sheet.scale)return [];
+   const base=num(measure(s,sheet.scale,u));
+   if(!Number.isFinite(base)||base<=0)return [];
+   const label=opt?.[1]||(/^(0|محدوده بسته)$/.test(s.layer)?(s.closed?"سطح بسته":"خط"):s.layer);
+   return [{sheet:sheet.id,trade:sheet.trade,zone:"",shape:s,description:label,unit:u,base,factor:1,times:1,deduct:0}];
+  })
+ },[marks,sheet]);
+ function addDetected(){
+  const batch=detected.slice(0,1000-marks.length);
+  update({marks:[...marks,...batch.map(m=>({...m,id:crypto.randomUUID()}))]});
+  setOffset(Math.floor(marks.length/20)*20);message("پیش‌نویس افزوده شد. خطوط کمکی، مرزها و سطوح تکراری را قبل از تأیید بررسی کنید.");
+ }
  return <fieldset disabled={busy||loading} className="estimate-card takeoff"><h2>برداشت از نقشه</h2>
- <div className="estimate-form"><label>شماره صفحه PDF<input type="number" min="1" value={page} onChange={e=>setPage(+e.target.value)}/></label>
- <label>افزودن شیت یا مدل<input type="file" accept=".pdf,.dwg,.dxf,.ifc,.png,.jpg,.jpeg,.webp" onChange={e=>{const f=e.target.files?.[0];e.target.value="";if(f)void upload(f)}}/></label></div>
- <small>برای Revit خروجی IFC با مقادیر پایه یا DWG بگیرید. پردازش روی دستگاه انجام می‌شود. در صورت ذخیره برآورد، تصویر شیت و برداشت‌ها در پرونده شرکت ذخیره می‌شوند.</small>
+ <div className="estimate-form"><label>نوع ورودی<select value={format} onChange={e=>{setFormat(e.target.value);setPage(1);message("")}}><option value="">انتخاب نوع نقشه</option>{formats.map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>
+ {format===".pdf"&&<label>شماره صفحه PDF<input type="number" min="1" value={page} onChange={e=>setPage(+e.target.value)}/></label>}
+ {format&&<label>افزودن شیت یا مدل<input type="file" accept={format} onChange={e=>{const f=e.target.files?.[0];e.target.value="";if(f)void upload(f)}}/></label>}</div>
+ <small>برای Revit خروجی IFC با مقادیر پایه یا DWG بگیرید. پردازش روی دستگاه انجام می‌شود. در صورت ذخیره متره، تصویر شیت و برداشت‌ها در پرونده شرکت ذخیره می‌شوند.</small>
  {loading&&<p role="status">در حال پردازش…</p>}{status&&<p role="status" className="estimate-warning">{status}</p>}
  {sheet&&<>
  <div className="estimate-form"><label>شیت<select value={sheet.id} onChange={e=>reset(e.target.value)}>{sheets.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
  <label>رشته شیت<select value={sheet.trade} disabled={marks.some(m=>m.sheet===sheet.id)} onChange={e=>editSheet({trade:e.target.value})}>{trades.map(t=><option key={t}>{t}</option>)}</select></label></div>
  <div className="estimate-actions"><small>{sheet.notice}</small><button className="outline-button" disabled={marks.some(m=>m.sheet===sheet.id)} onClick={()=>{if(confirm("شیت بدون برداشت حذف شود؟")){update({sheets:sheets.filter(s=>s!==sheet)});reset("")}}}>حذف شیت</button></div>
+ <section className="estimate-card"><strong>تشخیص اولیه • {sheet.shapes.length} مورد</strong>
+ {!sheet.scale&&<p>برای محاسبه طول و مساحت، ابتدا مقیاس را با دو نقطه و فاصله معلوم ثبت کنید.</p>}
+ {!!detected.length&&<><small>پیش‌نویس هندسی است. خطوط کمکی و کادر نقشه ممکن است جزو کار نباشند.</small>
+ <div className="estimate-actions">{detected.slice(0,4).map((m,i)=><button key={i} className="outline-button" onClick={()=>choose(m.shape)}>{m.description} • {m.base} {m.unit}</button>)}</div>
+ <button className="primary" disabled={marks.length>=1000} onClick={addDetected}>افزودن {Math.min(1000-marks.length,detected.length)} مورد به پیش‌نویس متره</button></>}</section>
  {sheet.width!==1||sheet.height!==1?<><div className="estimate-actions">
  {["pick","scale","line","area","count"].map((t,i)=><button key={t} className={mode===t?"primary":"outline-button"} onClick={()=>{tool(t);pick(undefined);focus("");draw([]);message("")}}>{["انتخاب","تعیین مقیاس","طول","مساحت","تعداد"][i]}</button>)}
  <button className="outline-button" onClick={()=>setZoom(Math.min(8,zoom+1))}>＋</button><button className="outline-button" onClick={()=>setZoom(Math.max(1,zoom-1))}>−</button>
@@ -103,13 +131,13 @@ export function Takeoff({data,change,company,canLearn,allowSend,send,busy}:{data
  {best&&<button className="outline-button" onClick={()=>{describe(best[1]);if(!shape.unit)setUnit(best[2])}}>پیشنهاد حافظه مرکزی • {best[1]}</button>}
  <div className="estimate-form"><label>شرح عملیات<input value={text} onChange={e=>describe(e.target.value)} placeholder="مثلاً کابل مسی ۳×۲٫۵"/></label>
  <label>واحد<select disabled={!!shape.unit} value={unit} onChange={e=>setUnit(e.target.value)}>{[...new Set([...types,unit])].map(u=><option key={u}>{u}</option>)}</select></label>
- <label>{unit==="مترمکعب"&&!shape.value?"عمق یا ضخامت به متر":"ضریب تبدیل"}<input inputMode="decimal" value={factor} onChange={e=>setFactor(e.target.value)}/></label>
+ <label>{unit==="مترمکعب"&&!shape.value?"عمق یا ضخامت به متر":"ضخامت یا نسبت تبدیل واحد"}<input inputMode="decimal" value={factor} onChange={e=>setFactor(e.target.value)}/></label>
  <label>شناسه مشترک برای مقایسه شیت‌ها<input value={zone} onChange={e=>setZone(e.target.value)} placeholder="مثلاً محور A طبقه ۲"/></label></div>
  <div className="estimate-actions"><button className="primary" onClick={()=>add()}>ثبت برداشت</button>{sheet.shapes.includes(shape)&&<button className="outline-button" onClick={()=>add(true)}>برداشت گروهی شکل‌های مشابه این لایه</button>}</div>
  </>}
  </>}
- {!!marks.length&&<><h3>ریز متره نقشه • {marks.length} ردیف</h3><small>مقدار = (اندازه مبنا × ضریب یا ضخامت − کسورات) × تکرار. شناسه مشترک را برای اندازه‌های هم‌معنا وارد کنید.</small>
- <div className="table-scroll"><table><thead><tr>{["محل","شرح","شناسه مشترک","مبنا","ضریب","کسورات","تکرار","مقدار",""].map((x,i)=><th key={i}>{x}</th>)}</tr></thead><tbody>
+ {!!marks.length&&<><h3>ریز متره نقشه • {marks.length} ردیف</h3><small>مقدار = (اندازه مبنا × نسبت تبدیل یا ضخامت − کسورات) × تکرار. شناسه مشترک را برای اندازه‌های هم‌معنا وارد کنید.</small>
+ <div className="table-scroll"><table><thead><tr>{["محل","شرح","شناسه مشترک","مبنا","نسبت تبدیل","کسورات","تکرار","مقدار",""].map((x,i)=><th key={i}>{x}</th>)}</tr></thead><tbody>
  {marks.slice(start,start+20).map((m,i)=><tr key={m.id} className={active===m.id?"plan-selected":""}><td><button className="outline-button" onClick={()=>show(m)}>{start+i+1} • {m.trade}</button></td>
  {(["description","zone","base","factor","deduct","times"] as const).map(k=><td key={k}><input aria-label={k} type={typeof m[k]==="number"?"number":"text"} step="any" value={m[k]} onChange={e=>edit(m.id,{[k]:typeof m[k]==="number"?+e.target.value:e.target.value})}/></td>)}
  <td>{quantity(m)} {m.unit}</td><td><button className="outline-button" onClick={()=>{update({marks:marks.filter(x=>x!==m)});focus("");pick(undefined)}}>حذف</button></td></tr>)}</tbody></table></div>
