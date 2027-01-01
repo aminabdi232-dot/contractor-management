@@ -252,3 +252,24 @@ export function addonLine(p:AddonProposal,quantity:string):EstimateLine|null{
  // A percent item uses the referenced base unit and a derived rate; the source remains the original percentage row.
  return {id:"extra-"+p.id,code:p.row.code,description:"اضافه‌بها برای ردیف "+p.base.selected!.code+" — "+p.base.description,unit:p.unit,quantity,selected,matchOrigin:"manual",accepted:false,candidates:[],addonOf:p.base.id,addonSource:p.reason+"؛ "+(p.percent?p.row.price+" درصد":"نرخ واحد فهرست")};
 }
+
+// New prices are explicitly user-defined, not published catalog rates.
+// Preserve the original measurement description and stable row identity.
+export function customPriceRow(line:EstimateLine,discipline:string,chapter:string,price="0",description=line.description,basis="قیمت جدید ثبت‌شده توسط کاربر"):PriceRow|null{
+ if(!discipline||!/^\d{2}$/.test(chapter)||!validNonnegative(price)||!description.trim()||!line.unit.trim()||!basis.trim())return null;
+ const code=chapter+"*"+line.id.replace(/[^a-zA-Z0-9]/g,"");
+ const row:PriceRow={discipline,code,description:description.trim(),unit:line.unit,price:numberText(price),page:null,sheetRow:null,priceSource:"starred",priceBasis:basis.trim()};
+ return isEstimateRow(row)?row:null;
+}
+export function applyCustomPrice(line:EstimateLine,row:PriceRow):EstimateLine{
+ if(row.priceSource!=="starred"||!validNonnegative(row.price)||!isEstimateRow(row)||unitKey(line.unit)!==unitKey(row.unit)||line.addonOf)return line;
+ return {...line,selected:row,rate:row.price!,matchOrigin:"manual",accepted:false,candidates:[]};
+}
+export function addonAtBaseQuantity(p:AddonProposal):EstimateLine|null{
+ if(unitKey(p.unit)!==unitKey(p.base.unit))return null;
+ return addonLine(p,p.base.quantity);
+}
+export function syncAddonQuantity(line:EstimateLine,base:EstimateLine|undefined,approve=false):EstimateLine{
+ if(!line.addonOf||!base||line.addonOf!==base.id||unitKey(line.unit)!==unitKey(base.unit))return line;
+ const updated={...line,quantity:base.quantity,accepted:false};return {...updated,accepted:approve&&eligible(updated)};
+}

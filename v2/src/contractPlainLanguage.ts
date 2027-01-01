@@ -2,6 +2,8 @@
 // saved contracts. Only the built-in text is rewritten; user-entered text is not.
 import type {LegalField,LegalForm} from "./contractLegalTemplates";
 
+import {referenceContractTypes,referenceProfiles} from "./contractReferenceProfiles";
+
 type DraftArticle=[string,string,string[]];
 type Slot=(name:LegalField)=>string;
 type Roles={buyer:string;seller:string;work:boolean};
@@ -139,7 +141,8 @@ const types:Record<string,TypeText>={
  }
 };
 
-const execution=new Set(["اجرایی","دستمزدی","تهیه و اجرا"]);
+for(const type of referenceContractTypes){const d=referenceProfiles[type];types[type]={subject:d.subject,price:d.price,buyer:d.buyerTerms,general:d.general,special:d.special,accept:d.accept,warranty:d.warranty,end:d.end,private:d.private};}
+const execution=new Set(["اجرایی","دستمزدی","تهیه و اجرا","پیمان با شرایط عمومی"]);
 const private4311=[
  "اگر نشریه ۴۳۱۱ (بخشنامه ۵۴/۸۴۲-۱۰۲/۱۰۸۸ مورخ ۱۳۷۸/۰۳/۰۳) بر این پیمان حاکم است، نسخه سند، اصلاحیه‌ها و بندهای مشخص قرارداد مادر که در این پیمان لازم است را درج کنید. شرایط خصوصی فقط مواردی را تکمیل می‌کند که شرایط عمومی اجازه داده است.",
  "ماده ۱۷ (الف) ـ کارشناس خارجی: در صورت نیاز، تخصص، تعداد نفرماه و صلاحیت.",
@@ -170,6 +173,7 @@ export function plainSubjectObligations(f:Pick<LegalForm,"contract_type"|"title"
  if(f.specific_obligations?.trim())return f.specific_obligations.trim();
  const s=(f.title+" "+f.scope).replace(/ي/g,"ی").replace(/ك/g,"ک").replace(/آ/g,"ا").toLowerCase(),type=f.contract_type;
  const rows:string[]=[];
+ if(referenceContractTypes.includes(type as typeof referenceContractTypes[number]))rows.push(...referenceProfiles[type as typeof referenceContractTypes[number]].specific);
  if(type==="خرید کالا"||type==="تأمین تجهیزات"){
   if(/کتاب|نشریه|کتب|جزوه/.test(s))rows.push("فروشنده کتاب‌ها را طبق فهرست عنوان، نویسنده، ناشر، شابک، نوبت چاپ، زبان و تعداد تحویل می‌دهد. تغییر عنوان یا چاپ نیاز به تأیید خریدار دارد.","کتاب‌ها باید اصل، کامل، سالم و بدون پارگی، رطوبت، کسری صفحه یا آسیب جلد باشند. نسخه الکترونیکی در صورت سفارش باید مجوز و قالب مورد توافق را داشته باشد.","کتاب‌های مشمول معافیت ماده ۹ قانون مالیات بر ارزش افزوده مصوب ۱۴۰۰ و اصلاحات آن، جدا از سایر کالاها و خدمات در فاکتور مشخص می‌شوند.");
   if(/اهن|فولاد|میلگرد|تیراهن|ورق|نبشی|ناودانی|پروفیل|شمش/.test(s))rows.push("فروشنده آهن و فولاد را طبق نوع مقطع، سایز، طول، ضخامت، گرید، استاندارد، کارخانه، شماره ذوب و مقدار سفارش تحویل می‌دهد. تغییر گرید یا کارخانه بدون تأیید کتبی ممنوع است.","وزن قابل پرداخت طبق باسکول معتبر یا وزن نظری مورد توافق محاسبه می‌شود. اختلاف وزن و ابعاد بر اساس استاندارد معرفی‌شده بررسی و ثبت می‌شود.","فروشنده فاکتور، حواله، گواهی آنالیز و باسکول مورد نیاز را ارائه می‌دهد. اقلام با زنگ‌زدگی غیرعادی، تغییر شکل یا مشخصات مغایر جدا می‌شوند. مسئول بارگیری، مهار بار و تخلیه در شرایط خصوصی تعیین می‌شود.");
@@ -192,7 +196,7 @@ export function plainSubjectObligations(f:Pick<LegalForm,"contract_type"|"title"
  return rows.join("\n");
 }
 
-export function plainContractArticles(old:DraftArticle[],type:string,p:Roles,slot:Slot):DraftArticle[]{
+export function plainContractArticles(old:DraftArticle[],type:string,p:Roles,slot:Slot,revision=3):DraftArticle[]{
  const t=types[type]||types["سایر"],B=p.buyer,S=p.seller;
  const content:Record<string,[string,string[]]>={
   parties:["مشخصات و نمایندگان طرفین",[slot("طرف اول"),slot("طرف دوم"),"طرفین درستی مشخصات، اختیار امضا و مجوزهای لازم را بررسی می‌کنند. مدارک نمایندگی به قرارداد پیوست می‌شود و تغییر نشانی یا نماینده باید کتبی اعلام شود. شرایط قانونی اعتبار قرارداد، از جمله مواد ۱۰ و ۱۹۰ قانون مدنی، رعایت می‌شود."]],
@@ -231,5 +235,12 @@ export function plainContractArticles(old:DraftArticle[],type:string,p:Roles,slo
   "در معاملات مشمول مقررات عمومی، قانون مناقصات، آیین‌نامه تضمین معاملات دولتی (۱۲۳۴۰۲/ت۵۰۶۵۹هـ مورخ ۱۳۹۴/۰۹/۲۲ و اصلاحات آن، از جمله ۱۴۰۵/۰۴/۳۱ در موارد مشمول) و بخشنامه‌های تعدیل، تأخیر و قیمت جدید طبق اسناد مناقصه و تاریخ ارجاع کار بررسی می‌شوند. این ضوابط خودکار بر قرارداد خصوصی حاکم نیستند."
  ]];
  if(type==="EPC")content.regulatory=["مقررات مربوط به پیمان EPC",["در پیمان EPC رسمی، فرم معتبر صنعتی یا غیرصنعتی و ضوابط تغییر کار، پرداخت، آزمون، تمدید، فسخ و حل اختلاف از همان اسناد بررسی می‌شود. شرایط خصوصی فقط موارد مجاز آن فرم را تکمیل می‌کند."]];
+ if(revision>=4){
+  content.parties[1].push("برای شخص حقوقی، آخرین مدارک ثبتی و حدود اختیار صاحب امضا و در صورت نیاز مصوبه یا وکالت معتبر کنترل شود. برای شخص حقیقی، هویت و اختیار تصرف یا انجام تعهد احراز شود. دریافت وجه توسط شخص دیگر به اختیار معتبر نیاز دارد.");
+  content.documents[1].push("فهرست پیوست‌ها با شماره، تاریخ و نسخه ثبت شود. تغییرات پس از امضا فقط با ثبت و امضای مجاز طرفین معتبر خواهند بود؛ تأیید دریافت یا بازدید به معنی قبول تغییر مالی نیست.");
+  content.particular[1].push("پیش از امضا جای خالی و پیوست‌های نامرتبط تعیین تکلیف شود. صفحات و پیوست‌ها طبق روش مورد توافق تأیید و نسخه کامل در اختیار هر طرف قرار گیرد.");
+  if(type==="خرید کالا"||type==="تأمین تجهیزات")content.seller[1].push("پیش از ارسال، بسته‌بندی و شناسه اقلام، مدارک اصالت، رسید حمل و شرایط نگهداری کنترل شوند. تحویل جزئی، کسری و مغایرت هر قلم جدا ثبت شود. در خرید کالای دارای تاریخ مصرف، حداقل عمر باقی‌مانده توافق شود.");
+  if(type==="پیمان با شرایط عمومی")content.private[1].push("برای نشریه ۴۳۱۱، مواد ۱۶، ۳۰، ۳۴ تا ۳۶، ۴۶ تا ۵۰ و ۵۳ نیز از نظر مدارک، فرآیند و حدود اختیار بررسی شوند؛ صرف درج این عنوان مجوز تغییر متن رسمی یا تعیین نرخ خارج از ضابطه نیست.");
+ }
  return old.map(([id,title,lines])=>content[id]?[id,content[id][0],content[id][1]]:[id,title,lines]);
 }

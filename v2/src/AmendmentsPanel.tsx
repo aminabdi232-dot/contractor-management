@@ -24,7 +24,7 @@ const defaultTitle=(s:string)=>({financial:"افزایش یا اصلاح مبل�
 const hasFinancial=(s:string)=>["financial","combined","increase_25"].includes(s);
 const hasTiming=(s:string)=>["time","combined"].includes(s);
 const isStandard=(s:string)=>["financial","time","combined","increase_25"].includes(s);
-const counterpartyRole=(contract:any)=>{const type=contract?.contract_data?.form?.contract_type||contract?.contract_data?.contract_type||contract?.contract_kind||"";return type==="تأمین تجهیزات"?"تأمین‌کننده":type==="خرید کالا"?"فروشنده":type==="اجاره ماشین‌آلات"?"اجاره‌دهنده":type==="خدمات"?"ارائه‌دهنده خدمات":type==="مشاوره"?"مشاور":type==="مدیریت پیمان"?"مدیر پیمان":"پیمانکار";};
+const counterpartyRole=(contract:any)=>{const type=contract?.contract_data?.form?.contract_type||contract?.contract_data?.contract_type||contract?.contract_kind||"";return ["تأمین تجهیزات","تأمین خودرو رفت‌وبرگشت","تأمین خودرو در اختیار"].includes(type)?"تأمین‌کننده":type==="خرید کالا"?"فروشنده":["اجاره ماشین‌آلات","اجاره جرثقیل","اجاره خودرو بدون راننده"].includes(type)?"اجاره‌دهنده":["خدمات","اجاره آمبولانس"].includes(type)?"ارائه‌دهنده خدمات":type==="مشاوره"?"مشاور":type==="مدیریت پیمان"?"مدیر پیمان":"پیمانکار";};
 const contractParties=(contract:any,company:any,party:any,employerName="")=>{const role=counterpartyRole(contract);const companyName=employerName||company?.legal_name||company?.name||"طرف قرارداد";if(contract?.contract_role==="upstream")return {first:party?.display_name||"کارفرما",second:companyName,firstRole:"کارفرما",secondRole:role};return {first:companyName,second:party?.display_name||role,firstRole:"کارفرما",secondRole:role};};
 const dateFa=(v:string)=>v?formatJalaliDate(v):"....................";
 const esc=(v:any)=>escapePdfHtml(String(v??""));
@@ -43,6 +43,10 @@ function makeArticles(f:Form,contract:any,company:any,party:any,base:number,prio
  "۱- این الحاقیه جزء لاینفک قرارداد پایه محسوب می‌شود و باید همراه آن نگهداری و تفسیر شود.\n۲- در صورت تعارض مفاد این الحاقیه با قرارداد پایه، صرفاً در محدوده موضوعی که صریحاً اصلاح شده است، مفاد این الحاقیه ملاک عمل خواهد بود.\n۳- در سایر موارد، متن قرارداد پایه، شرایط خصوصی و اسناد و پیوست‌های معتبر آن به قوت خود باقی است.\n۴- هیچ‌یک از مفاد این الحاقیه به‌منزله اسقاط حقوق یا مطالبات ایجادشده پیش از تاریخ اثر آن نیست، مگر آنکه به‌صراحت و با امضای طرفین تعیین شده باشد.",
  "۱- این الحاقیه از تاریخ امضای معتبر طرفین یا تاریخ اثر صریحاً تعیین‌شده در آن لازم‌الاجرا است.\n۲- این سند در نسخه‌های متحدالمتن با اعتبار یکسان تنظیم و پس از امضا و مبادله، جزء اسناد قرارداد پایه خواهد بود.\n۳- سایر ترتیبات مربوط به ابلاغ، حل اختلاف، تضمین‌ها، مسئولیت‌ها و مکاتبات مطابق قرارداد پایه معتبر است، مگر در مواردی که صریحاً در این الحاقیه اصلاح شده باشد.\n۴- صاحبان امضای زیر اقرار می‌نمایند اختیار لازم برای امضای این الحاقیه را دارند."
  ];
+ if(f.kind==="time")values[2]+="\n۴- تمدید مدت به تنهایی موجب افزایش مبلغ یا تغییر نرخ نمی‌شود؛ مگر توافق مالی جداگانه و معتبر.";
+ if(f.kind==="financial"||f.kind==="increase_25")values[1]+="\n۵- این تغییر مبلغ به خودی خود تمدید مدت نیست.";
+ const type=contract?.contract_data?.form?.contract_type||contract?.contract_data?.contract_type||"";
+ if(hasTiming(f.kind)&&["اجاره جرثقیل","اجاره آمبولانس","تأمین خودرو رفت‌وبرگشت","تأمین خودرو در اختیار","اجاره خودرو بدون راننده"].includes(type))values[2]+="\nمدارک مالکیت و اختیار، مجوزها، بیمه، گواهینامه و برنامه خدمت یا اجاره برای دوره تمدید کنترل شوند؛ محدوده و نرخ قبلی جز در صورت توافق صریح تغییر نمی‌کند.";
  const all=values.map((text,i)=>({id:"amendment_"+(i+1),title:articleTitles[i],text,defaultText:text,enabled:true,suggestions:[{label:"متن پیشنهادی سامانه",text}]}));
  const keep=f.kind==="financial"||f.kind==="increase_25"?[0,1,4,5]:f.kind==="time"?[0,2,4,5]:f.kind==="combined"?[0,1,2,4,5]:[0,3,4,5];
  return all.filter((_,i)=>keep.includes(i));

@@ -46,3 +46,4 @@ migrations/20261231145236_company_contract_templates.sql
 migrations/20261231194158_saved_estimate_drafts.sql
 migrations/20261231210329_suggestion_memory.sql
 migrations/20261231211929_learning_admin_and_all_modules.sql
+migrations/20270101082839_expand_contract_template_types.sql

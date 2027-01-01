@@ -7,7 +7,7 @@ const xml = (value: string) => value.replace(/&/g, "&amp;").replace(/</g, "&lt;"
 // on optional B Nazanin fonts. Use logical start with bidi (rather than physical
 // right, which some Word-compatible editors mirror a second time).
 const WORD_NS="http://schemas.openxmlformats.org/wordprocessingml/2006/main";
-const PAGE_W=11906,MARGIN=1080,CONTENT_W=PAGE_W-2*MARGIN;
+const PAGE_W=11906,MARGIN=1360,CONTENT_W=PAGE_W-2*MARGIN;
 const FONT='<w:rFonts w:ascii="Tahoma" w:hAnsi="Tahoma" w:eastAsia="Tahoma" w:cs="Tahoma"/>';
 type ParagraphOptions={bold?:boolean;size?:number;align?:"right"|"center"|"left"|"both";before?:number;after?:number;keep?:boolean;fill?:string;bottomBorder?:string;pageBreak?:boolean;color?:string;style?:string};
 const clean=(s:string)=>s.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,"");
@@ -104,7 +104,7 @@ export function buildContractDocx(markup: string): Blob {
    if(el.classList.contains("preamble")){content.push(paragraph(el.textContent||"",{bold:true,size:23,after:140,before:90,color:"805324"}));return;}
    if(el.classList.contains("article")){
     const heading=el.querySelector("h2");
-    if(heading)content.push(paragraph(heading.textContent||"",{bold:true,size:26,before:200,after:110,keep:true,style:"Heading1",fill:"EDF2F5",bottomBorder:"A2B2BA",color:"243643"}));
+    if(heading)content.push(paragraph(heading.textContent||"",{bold:true,size:26,before:200,after:110,keep:true,style:"Heading1",fill:"EDF2F5",bottomBorder:"A2B2BA",color:"243643",align:"right"}));
     const blocks=el.querySelectorAll(".article-body p, .article-body li");
     blocks.forEach(p=>{const sub=p.classList.contains("subheading");content.push(paragraph(p.textContent||"",{bold:sub,size:24,before:sub?100:0,after:sub?70:75,keep:sub}));});
     if(!blocks.length){const body=el.querySelector(".article-body");if(body?.textContent?.trim())content.push(paragraph(body.textContent.trim(),{size:24}));}

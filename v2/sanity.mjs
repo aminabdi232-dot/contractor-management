@@ -121,7 +121,7 @@ assert.equal(reportCell(money,sample[0]),"۱٬۲۳۴");
 console.log("PASS styled RTL workbook, safe data, totals, integer rial and raw variant");
 
 const {contractTypes,legalProfile,newLegalTerms,generateLegalArticles,legalTemplateValues,renderTemplateClauses,upgradeCompanyTemplate,storedLegalRevision,validTemplateClauses,isLegalArticle,legalReviewMissing}=await tested("contractLegalTemplates");
-assert.equal(contractTypes.length,11);
+assert.equal(contractTypes.length,17);
 const templateBodies=new Set();
 for(const type of contractTypes){
  const f={contract_type:type,title:"عنوان آزمایشی",scope:"شرح آزمایشی",location:"کارگاه نمونه",amount:"1234",currency:"IRR",sign_date:"2026-01-01",start_date:"2026-01-02",end_date:"2026-01-03",duration:"۲ روز",vat_mode:"طبق شمول قانونی",description:"",employer_name:"شرکت نمونه",contractor_name:"طرف نمونه",...newLegalTerms(type)};
@@ -136,7 +136,7 @@ for(const type of contractTypes){
  assert(rendered.find(a=>a.id==="legal_v1_subject").text.includes("شرط شرکت: موضوع تازه — ۹٬۹۹۹"));
  assert(!validTemplateClauses(editable.map(a=>({...a,enabled:false}))));
  assert(!validTemplateClauses([...editable,editable[0]]));
- const regulated=["اجرایی","دستمزدی","تهیه و اجرا","EPC"].includes(type);
+ const regulated=["اجرایی","دستمزدی","تهیه و اجرا","EPC","پیمان با شرایط عمومی"].includes(type);
  assert.equal(articles.length,regulated?29:28,type);
  assert(articles.find(a=>a.id==="legal_v1_seller").title.startsWith("تعهدات عمومی"));
  assert(articles.find(a=>a.id==="legal_v1_seller_specific").title.startsWith("تعهدات اختصاصی"));
@@ -163,6 +163,9 @@ for(const type of contractTypes){
  assert.equal(updated2.find(a=>a.id==="legal_v1_seller").enabled,false);
  assert.equal(storedLegalRevision({legalContentRevision:2}),2);
  assert.equal(storedLegalRevision({legalContentRevision:3}),3);
+ assert.equal(storedLegalRevision({legalContentRevision:4}),4);
+ const old3=generateLegalArticles(f,ctx,fmt,true,3).map(({id,title,text,enabled})=>({id,title,text,enabled}));
+ assert.deepEqual(upgradeCompanyTemplate(f,fmt,old3),editable);
  assert.equal(storedLegalRevision({articles:old2}),2);
  if(["اجرایی","دستمزدی","تهیه و اجرا"].includes(type)){
   const priv=articles.find(a=>a.id==="legal_v1_private").text;
@@ -189,8 +192,8 @@ for(const type of contractTypes){
  if(type==="مدیریت پیمان")assert(text.includes("وجوه امانی")&&text.includes("حدود اختیار"));
  if(type==="EPC")assert(text.includes("آزمون عملکرد")&&text.includes("طراحی پیمانکار"));
 }
-assert.equal(templateBodies.size,11);assert(!isLegalArticle({id:"article_1"}));assert(!isLegalArticle(null));
-console.log("PASS 11 plain-language templates without legal-nature classification; role-specific obligations, private terms, preserved revision 1/2 and custom edits");
+assert.equal(templateBodies.size,17);assert(!isLegalArticle({id:"article_1"}));assert(!isLegalArticle(null));
+console.log("PASS 17 plain-language templates without legal-nature classification; role-specific obligations, private terms, preserved revision 1/2 and custom edits");
 
 const tp=await tested("tenderPolicy");
 const thresholds={basis:"approved test",small:"100",medium:"1000",major:"5000"};
@@ -328,6 +331,10 @@ assert.equal(eqBook.equipment,1000000n);assert.equal(eqBook.withCoefficients,623
 const related={...priceRow,code:"020201",description:"اضافه‌بها به ردیف ۰۲۰۱۰۱ تا ۰۲۰۱۰۳، در صورت تحقق شرط",unit:"درصد",price:"10"};
 const extras=eb.proposeAddons([demoLines[0]],[priceRow,related,equipmentRow]);
 assert.equal(extras.length,1);assert.equal(extras[0].rate,"177400");
+const fullExtra=eb.addonAtBaseQuantity(extras[0]);
+assert(fullExtra&&fullExtra.quantity===demoLines[0].quantity&&!fullExtra.accepted);
+assert.equal(eb.addonAtBaseQuantity({...extras[0],unit:"کیلوگرم"}),null);
+assert(eb.syncAddonQuantity(fullExtra,demoLines[0],true).accepted);
 const extraLine=eb.addonLine(extras[0],"2.5");
 assert(extraLine&&eb.eligible(extraLine));assert.equal(eb.summarize([extraLine])[0].total,"443500");
 assert.equal(eb.proposeAddons([demoLines[0],extraLine],[priceRow,related]).length,0);
@@ -454,3 +461,16 @@ console.log("PASS learned catalog choice priority, exact code protection, unit g
 await import("./tools/match-benchmark.mjs");
 
 process.env.ENFORCE_FIELD="1";process.env.AUDIT_BOOKS="1";await import("./tools/field-benchmark.mjs");
+
+// New price and add-on quantity controls preserve the measured quantity and state.
+const custom=ebRepair.customPriceRow(groupedBase,priceRow.discipline,"01");
+assert(custom && custom.price==="0" && custom.description===groupedBase.description && custom.priceSource==="starred");
+const converted=ebRepair.applyCustomPrice(groupedBase,custom);
+assert.equal(converted.quantity,groupedBase.quantity);assert.equal(converted.accepted,false);
+assert.equal(ebRepair.customPriceRow(groupedBase,priceRow.discipline,"01","21","شرح جدید").description,"شرح جدید");
+assert.equal(ebRepair.customPriceRow(groupedBase,priceRow.discipline,"01","-1"),null);
+const addonTest={...converted,id:"addon-test",addonOf:groupedBase.id,quantity:"1",accepted:true};
+assert.equal(ebRepair.syncAddonQuantity(addonTest,groupedBase).quantity,groupedBase.quantity);
+assert.equal(ebRepair.syncAddonQuantity(addonTest,groupedBase).accepted,false);
+assert.equal(ebRepair.syncAddonQuantity(addonTest,{...groupedBase,unit:"کیلوگرم"}).quantity,"1");
+console.log("PASS bulk custom price primitives and linked add-on quantity safeguards");

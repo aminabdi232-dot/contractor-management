@@ -1,10 +1,11 @@
+import {referenceContractTypes,referenceProfiles} from "./contractReferenceProfiles";
 import {plainContractArticles,plainSubjectObligations} from "./contractPlainLanguage";
 import {generalObligations,subjectObligations,privateConditionLines,executionRegulatoryReview} from "./contractLegalReview";
 /** Editable Iranian-law-oriented drafting templates. These are private contract drafts,
  * not official forms, nor a determination of statutory rates or legal sufficiency. */
 export const LEGAL_TEMPLATE_VERSION=1; // stable document format
-export const LEGAL_CONTENT_REVISION=3; // plain-language wording, separate from saved format
-export const contractTypes=["اجرایی","دستمزدی","تهیه و اجرا","تأمین تجهیزات","خرید کالا","اجاره ماشین‌آلات","خدمات","مدیریت پیمان","EPC","مشاوره","سایر"] as const;
+export const LEGAL_CONTENT_REVISION=4; // plain-language wording, separate from saved format
+export const contractTypes=["اجرایی","دستمزدی","تهیه و اجرا","تأمین تجهیزات","خرید کالا","اجاره ماشین‌آلات","خدمات","مدیریت پیمان","EPC","مشاوره","سایر",...referenceContractTypes] as const;
 export type ContractType=typeof contractTypes[number];
 export type TemplateClause={id:string;title:string;text:string;enabled:boolean};
 export type LegalArticle={id:string;title:string;text:string;defaultText:string;enabled:boolean;suggestions:{label:string;text:string}[]};
@@ -12,7 +13,7 @@ type Party={display_name?:string;name?:string;legal_name?:string;entity_type?:st
 export type LegalContext={projectName?:string;employer?:Party|null;counterparty?:Party|null;technicalObligations?:string[]};
 export type LegalForm={contract_type:string;title:string;scope:string;location:string;amount:string;currency:string;sign_date:string;start_date:string;end_date:string;duration:string;pricing_method:string;payment_method:string;payment_days:string;advance_percent:string;retention_percent:string;insurance_percent:string;guarantee_months:string;material_supply:string;vat_mode:string;description:string;employer_name:string;contractor_name:string;employer_signer?:string;counterparty_signer?:string;performance_security?:string;delay_penalty?:string;acceptance_days?:string;dispute_terms?:string;change_terms?:string;delivery_terms?:string;specific_obligations?:string;private_conditions?:string};
 type Profile={title:string;buyer:string;seller:string;basis:string;pricing:string;payment:string;material:string;subject:string;pricingRule:string;performer:string;customer:string;acceptance:string;defects:string;termination:string;special:[string,string][];annex:[string,string][];work:boolean;};
-const profiles:Record<ContractType,Profile>={
+const profiles:Record<string,Profile>={
  "اجرایی":{
   title:"پیمان اجرای عملیات ساختمانی و عمرانی",buyer:"کارفرما",seller:"پیمانکار",basis:"پیمان اجرای عملیات معین بر مبنای قواعد عمومی قراردادها",pricing:"فهرست‌بهایی",payment:"صورت‌وضعیت ماهانه",material:"طبق توافق طرفین و شرح کار",work:true,
   subject:"اجرای عملیات مشخص، تجهیز و جمع‌آوری کارگاه در محدوده مقرر، کنترل کیفیت، ارائه مدارک و تحویل نتیجه قابل استفاده مطابق نقشه‌ها و مقادیر مصوب؛ عملیات خارج از محدوده صرفاً با دستور تغییر معتبر انجام می‌شود.",
@@ -146,6 +147,10 @@ const profiles:Record<ContractType,Profile>={
   annex:[["دامنه و خروجی","ردیف | تعهد | معیار قابل سنجش | موعد | مسئول"],["شرایط مالی","مبلغ/نرخ | مبنا | پرداخت | هزینه‌های جانبی | مستند"],["تحویل، مجوز و شرایط خاص","مدرک/مجوز | مسئول | موعد | نحوه پذیرش | ملاحظات"]]
  }
 };
+for(const type of referenceContractTypes){
+ const d=referenceProfiles[type],base=profiles[d.base];
+ profiles[type]={...base,title:d.title,buyer:d.buyer,seller:d.seller,work:d.work,subject:d.subject,pricingRule:d.price,performer:d.general.join(" "),customer:d.buyerTerms.join(" "),acceptance:d.accept,defects:d.warranty,termination:d.end,special:d.special,annex:d.annex.concat(base.annex.slice(0,1))};
+}
 export function legalProfile(type:string):Profile{return Object.hasOwn(profiles,type)?profiles[type as ContractType]:profiles["سایر"]}
 const missing="....................";
 const fill=(value:unknown)=>String(value??"").trim()||missing;
@@ -254,22 +259,22 @@ export function generateLegalArticles(f:LegalForm,ctx:LegalContext={},formatted:
   const regulatory=executionRegulatoryReview(f.contract_type);
   if(regulatory.length)arr.splice(arr.indexOf(privateArticle),0,["regulatory","کنترل انطباق با شرایط عمومی پیمان و بخشنامه‌های مرتبط",regulatory]);
  }
- const output=revision>=3?plainContractArticles(arr,f.contract_type,p,slot):arr;
+ const output=revision>=3?plainContractArticles(arr,f.contract_type,p,slot,revision):arr;
  return output.map(([id,title,lines])=>{const text=lines.join("\n");return {id:"legal_v1_"+id,title,text,defaultText:text,enabled:true,suggestions:[{label:"متن پیشنهادی اختصاصی این تیپ",text}]};});
 }
 /** Preserve stored drafts and custom fields. Upgrade unedited default clauses
  * from either older revision, and remove the built-in legal-nature phrase even
  * when a company appended its own text to the subject article. */
 export function storedLegalRevision(data:{legalContentRevision?:unknown;articles?:unknown}):number{
- if(data.legalContentRevision===1||data.legalContentRevision===2||data.legalContentRevision===3)return data.legalContentRevision;
+ if(data.legalContentRevision===1||data.legalContentRevision===2||data.legalContentRevision===3||data.legalContentRevision===4)return data.legalContentRevision;
  return Array.isArray(data.articles)&&data.articles.some(a=>a?.id==="legal_v1_seller_specific")?2:1;
 }
 export function upgradeCompanyTemplate(f:LegalForm,formatted:FormattedLegal,custom:TemplateClause[]|null):TemplateClause[]|null{
  if(!custom)return null;
- const old1=generateLegalArticles(f,{},formatted,true,1),old2=generateLegalArticles(f,{},formatted,true,2),next=generateLegalArticles(f,{},formatted,true,LEGAL_CONTENT_REVISION);
+ const old1=generateLegalArticles(f,{},formatted,true,1),old2=generateLegalArticles(f,{},formatted,true,2),old3=generateLegalArticles(f,{},formatted,true,3),next=generateLegalArticles(f,{},formatted,true,LEGAL_CONTENT_REVISION);
  const compact=(a:LegalArticle):TemplateClause=>({id:a.id,title:a.title,text:a.text,enabled:a.enabled});
  const rows=custom.map(a=>{
-  const previous=[old1,old2].map(revision=>revision.find(x=>x.id===a.id)).filter(Boolean);
+  const previous=[old1,old2,old3].map(revision=>revision.find(x=>x.id===a.id)).filter(Boolean);
   const after=next.find(x=>x.id===a.id);
   if(!after)return {...a};
   const title=previous.some(x=>x?.title===a.title)?after.title:a.title;

@@ -168,7 +168,7 @@ const contractDocumentStyles=`
 .contract-document .meta td{border:1px solid #9eaaa7;padding:5px 8px;width:50%}
 .contract-document .preamble{margin:12px 0 18px;text-align:justify}
 .contract-document .article{margin:15px 0;break-inside:auto;page-break-inside:auto}\n.contract-document .appendix{page-break-before:always;break-before:page;page-break-after:always;break-after:page;margin:0;padding:4px 0}\n.contract-document .appendix h2{font-size:16pt;text-align:center;border-bottom:1px solid #b8c3c0;padding-bottom:8px}\n.contract-document .appendix p{font-size:13pt;line-height:1.55;margin:5px 0}
-.contract-document .article h2{font-family:'B Nazanin',serif;font-size:14pt;font-weight:bold;text-align:center;margin:15px 0 8px;padding:5px 0;border-bottom:1px solid #b8c3c0;break-after:avoid}
+.contract-document .article h2{font-family:Tahoma,Arial,sans-serif;font-size:13pt;font-weight:bold;text-align:right;margin:17px 0 9px;padding:7px 9px;background:#eff3f5;border-right:3px solid #405762;border-bottom:1px solid #b8c3c0;break-after:avoid}
 .contract-document .article-body{white-space:normal;text-align:justify;line-height:1.9}
 .contract-document .article-body p{margin:0 0 7px;text-indent:0}\n.contract-document .article-body p.subheading{font-weight:bold;margin:12px 0 7px;color:#243f49}
 .contract-document .signatures{display:grid;grid-template-columns:1fr 1fr;gap:28px;margin-top:34px;break-inside:avoid}
