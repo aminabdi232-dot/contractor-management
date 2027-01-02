@@ -1,0 +1,60 @@
+name: Build Windows installer
+on:
+  push:
+    branches: [main]
+    paths:
+      - "v2/**"
+      - ".github/workflows/windows-installer.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: write
+concurrency:
+  group: windows-installer-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            v2/package-lock.json
+            v2/desktop/package-lock.json
+      - name: Install web dependencies
+        working-directory: v2
+        run: npm ci
+      - name: Build web application
+        working-directory: v2
+        shell: pwsh
+        run: |
+          Get-Content deploy/pages.env | ForEach-Object {
+            if ($_ -match '^\s*([^#=\s]+)=(.*)$') {
+              [Environment]::SetEnvironmentVariable($matches[1], $matches[2], 'Process')
+            }
+          }
+          npm run build
+      - name: Install desktop dependencies
+        working-directory: v2/desktop
+        run: npm ci
+      - name: Test desktop packaging policy
+        working-directory: v2/desktop
+        run: npm test
+      - name: Build Windows installer
+        working-directory: v2/desktop
+        run: npm run dist:win
+      - name: Upload Windows installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: Engineering-V2-Windows-x64
+          path: |
+            v2/desktop/release/*.exe
+            v2/desktop/release/*.blockmap
+          if-no-files-found: error
+          retention-days: 30
